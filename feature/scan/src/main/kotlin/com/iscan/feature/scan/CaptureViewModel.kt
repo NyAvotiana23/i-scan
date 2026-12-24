@@ -57,7 +57,7 @@ internal class CaptureViewModel
                 mutableState.value = CaptureState.LowSpace
                 return
             }
-            val limit = pageLimit()
+            val limit = session.pageLimit(categories, documents)
             if (limit == null || limit < 1) {
                 mutableState.value = CaptureState.TargetMissing
             } else {
@@ -95,12 +95,16 @@ internal class CaptureViewModel
             }
         }
 
+        /** The scanner always answers before the screen comes back: without an answer, it is no longer there. */
+        fun onScreenResumed() {
+            if (state.value == CaptureState.Scanning) onScanResult(ScanResult.Failed)
+        }
+
         fun save() {
-            val images = session.images
             session.step = CaptureSession.Step.SAVING
-            mutableState.value = CaptureState.Saving(images.size)
+            mutableState.value = CaptureState.Saving(session.images.size)
             viewModelScope.launch {
-                when (val outcome = saveImages(images)) {
+                when (val outcome = session.saveImages(documents)) {
                     is Outcome.Success -> {
                         session.images = emptyList()
                         session.saved = outcome.value
@@ -115,10 +119,14 @@ internal class CaptureViewModel
             }
         }
 
-        /** Gives up images that could not be saved, or a scan that was cancelled. */
+        /** Deletes the images that could not be saved. */
+        fun discardScan() {
+            state.value.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
+            leaveScan()
+        }
+
+        /** Images already kept on the phone stay there: the home screen offers to save them. */
         fun leaveScan() {
-            val error = (state.value as? CaptureState.NotSaved)?.error as? DocumentError.Storage
-            error?.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
             session.images = emptyList()
             if (session.saved == null) {
                 mutableState.value = CaptureState.Closed
@@ -137,38 +145,6 @@ internal class CaptureViewModel
             retryPreparation(session.ignoresLowSpace)
         }
 
-        private suspend fun pageLimit(): Int? =
-            when (session.target) {
-                ScanTarget.NEW_DOCUMENT -> {
-                    categories
-                        .observe(session.targetId)
-                        .first()
-                        ?.settings
-                        ?.scanLimit
-                }
-
-                ScanTarget.MORE_PARTS -> {
-                    documents.observe(session.targetId).first()?.scanLimit
-                }
-
-                ScanTarget.MORE_IMAGES, ScanTarget.REPLACE_PART -> {
-                    1
-                }
-            }
-
-        /** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
-        private suspend fun saveImages(images: List<ImageUri>): Outcome<SavedScan?, DocumentError> {
-            val id = session.targetId
-            val batch = session.batchId
-            val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
-            return when (session.target) {
-                ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
-                ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
-                ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
-                ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
-            }
-        }
-
         private suspend fun showSaved() {
             val missing = session.saved?.missingImages.orEmpty()
             val document = session.saved?.let { documents.observe(it.documentId).first() }
@@ -181,6 +157,41 @@ internal class CaptureViewModel
                 if (document == null || isSingleAddition) CaptureState.Closed else CaptureState.Saved(document, missing)
         }
     }
+
+private suspend fun CaptureSession.pageLimit(
+    categories: CategoryRepository,
+    documents: DocumentRepository,
+): Int? =
+    when (target) {
+        ScanTarget.NEW_DOCUMENT -> {
+            categories
+                .observe(targetId)
+                .first()
+                ?.settings
+                ?.scanLimit
+        }
+
+        ScanTarget.MORE_PARTS -> {
+            documents.observe(targetId).first()?.scanLimit
+        }
+
+        ScanTarget.MORE_IMAGES, ScanTarget.REPLACE_PART -> {
+            1
+        }
+    }
+
+/** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
+private suspend fun CaptureSession.saveImages(documents: DocumentRepository): Outcome<SavedScan?, DocumentError> {
+    val id = targetId
+    val batch = batchId
+    val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
+    return when (target) {
+        ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
+        ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
+        ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
+        ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
+    }
+}
 
 private fun Outcome<Unit, DocumentError>.withoutDocument(): Outcome<SavedScan?, DocumentError> =
     when (this) {

@@ -1,0 +1,184 @@
+package com.iscan.app
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Bundle
+import android.util.Log
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
+import com.iscan.core.model.CategoryRepository
+import com.iscan.core.model.ContentRepository
+import com.iscan.core.model.CustomFieldDefinition
+import com.iscan.core.model.DocumentContent
+import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.FieldRef
+import com.iscan.core.model.FieldRepository
+import com.iscan.core.model.FieldType
+import com.iscan.core.model.ImageUri
+import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.Outcome
+import com.iscan.core.model.ScanPreparation
+import com.iscan.core.model.ScannerProblem
+import com.iscan.core.model.SearchRepository
+import com.iscan.core.scanner.DocumentScanner
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
+
+private const val TAG = "SelfCheck"
+private val PROVIDED_CATEGORIES = setOf("carte", "flyer", "livre")
+private const val PHONE = "01 23 45 67 89"
+private const val REDUCED_WIDTH = 3_000
+private const val QR_CONTENT = "https://exemple.fr/salon"
+
+/**
+ * Checks the application as R8 leaves it: start, database, recognition, codes, values, search and scanner.
+ *
+ * It is part of the application, not of a separate test package: a test package would need rules that keep code
+ * R8 removes from the published version.
+ */
+class SelfCheck : Instrumentation() {
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface Dependencies {
+        fun categories(): CategoryRepository
+
+        fun documents(): DocumentRepository
+
+        fun contents(): ContentRepository
+
+        fun fields(): FieldRepository
+
+        fun search(): SearchRepository
+
+        fun scanner(): DocumentScanner
+    }
+
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        start()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Any failure, of any kind, must reach the output read by the CI.
+        val result = runCatching { check() }
+        result.exceptionOrNull()?.let { Log.e(TAG, "Failed", it) }
+        val message = result.fold({ "SELF_CHECK_OK, scanner: $it" }, { "SELF_CHECK_FAILED: $it" })
+        finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, message) })
+    }
+
+    /** Returns how the preparation of the scanner ended. */
+    private fun check(): String {
+        val intent = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = startActivitySync(intent)
+        val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
+        return runBlocking {
+            withTimeout(5.minutes) {
+                dependencies.checkReading(drawCard(targetContext))
+                dependencies.checkScanner(activity)
+            }
+        }
+    }
+
+    private suspend fun Dependencies.checkReading(card: File) {
+        val prefixes =
+            categories()
+                .observeAll()
+                .first()
+                .map { it.settings.prefix }
+        check(prefixes.toSet() == PROVIDED_CATEGORIES) { "Categories $prefixes" }
+        // Before the scan, so that its rule is applied by the queue, with the engine of the personal expressions.
+        val custom = fields().create("Gérant", CustomFieldDefinition.Expression("Boulangerie (\\p{Lu}\\p{L}+)"))
+        check(custom is Outcome.Success) { "Field refused: $custom" }
+        val content = readCard(card)
+        val image =
+            content.parts
+                .single()
+                .images
+                .single()
+        check(image.status == OcrStatus.DONE) { "Status ${image.status}" }
+        check(image.codes.map { it.content } == listOf(QR_CONTENT)) { "Codes ${image.codes}" }
+        val phones = content.valuesOf(FieldRef.BuiltIn(FieldType.PHONE))
+        check(phones == listOf(PHONE)) { "Phones $phones in ${image.text}" }
+        val sites = content.valuesOf(FieldRef.BuiltIn(FieldType.WEBSITE))
+        check(sites == listOf(QR_CONTENT)) { "Sites $sites" }
+        val names = content.valuesOf(FieldRef.Custom(custom.value))
+        check(names == listOf("Martin")) { "Personal field $names" }
+        // Fails by the time limit if the image is not reduced to the quality of the category.
+        documents().observe(content.documentId).first { document ->
+            document?.parts?.all { part -> part.images.all { it.widthPx == REDUCED_WIDTH } } == true
+        }
+        val found = search().search("0123456789").first()
+        check(found.any { it.id == content.documentId }) { "Not found by its number" }
+    }
+
+    private suspend fun Dependencies.checkScanner(activity: Activity): String {
+        val steps = scanner().prepare(activity, pageLimit = 2)
+        val end = steps.onEach { Log.i(TAG, "Scanner: ${it.name()}") }.last()
+        // The scanner turns any exception into UNKNOWN: that is how a class removed by R8 shows.
+        check(end != ScanPreparation.Unavailable(ScannerProblem.UNKNOWN)) { "Scanner failed" }
+        return end.name()
+    }
+
+    // R8 renames the classes.
+    private fun ScanPreparation.name(): String =
+        when (this) {
+            is ScanPreparation.Downloading -> "downloading $percent"
+            is ScanPreparation.Ready -> "ready"
+            is ScanPreparation.Unavailable -> "unavailable, $problem"
+        }
+
+    private suspend fun Dependencies.readCard(card: File): DocumentContent {
+        val category = categories().observeAll().first().first()
+        val result = documents().create(category.id, listOf(ImageUri(card.toUri().toString())))
+        check(result is Outcome.Success) { "Not saved: $result" }
+        val ended = setOf(OcrStatus.DONE, OcrStatus.NO_TEXT, OcrStatus.ERROR)
+        return contents()
+            .observe(result.value.documentId)
+            .mapNotNull { it }
+            .first { content -> content.parts.all { part -> part.images.all { it.status in ended } } }
+    }
+
+    private fun DocumentContent.valuesOf(field: FieldRef): List<String> =
+        sheets
+            .single()
+            .fields
+            .first { it.field == field }
+            .values
+            .map { it.value }
+
+    /** A card with readable text and a QR code, larger than the limit of the category to be reduced as well. */
+    private fun drawCard(context: Context): File {
+        val card = createBitmap(width = 3_400, height = 2_000)
+        val code = checkNotNull(BitmapFactory.decodeResource(context.resources, R.raw.self_check_qr, unscaled()))
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 160f }
+        Canvas(card).apply {
+            drawColor(Color.WHITE)
+            drawText("Boulangerie Martin", 200f, 400f, text)
+            drawText(PHONE, 200f, 700f, text)
+            drawBitmap(code, 200f, 1_000f, null)
+        }
+        return File(context.cacheDir, "self-check.jpg").also { file ->
+            file.outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        }
+    }
+
+    private fun unscaled() = BitmapFactory.Options().apply { inScaled = false }
+}

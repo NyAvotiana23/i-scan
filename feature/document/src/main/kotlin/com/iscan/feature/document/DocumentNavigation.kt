@@ -17,9 +17,11 @@ data class DocumentScans(
     val replacePart: (partId: Long) -> Unit,
 )
 
+/** [onDeleted] closes the screen by itself, [onBack] at the request of the user. */
 fun NavGraphBuilder.documentScreen(
     onBack: () -> Unit,
+    onDeleted: () -> Unit,
     scans: DocumentScans,
 ) {
-    composable<DocumentRoute> { DocumentScreen(onBack, scans) }
+    composable<DocumentRoute> { DocumentScreen(onBack, onDeleted, scans) }
 }

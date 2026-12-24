@@ -78,7 +78,7 @@ jobs:
 
       # Compilé avant le démarrage de l'émulateur, pour ne pas partager la mémoire avec lui.
       - name: Compiler les tests
-        run: ./gradlew assembleDebug assembleDebugAndroidTest
+        run: ./gradlew assembleDebug assembleDebugAndroidTest :app:assembleMinified
 
       - name: Lancer les tests sur émulateur
         uses: reactivecircus/android-emulator-runner@v2
@@ -90,7 +90,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew connectedDebugAndroidTest --continue
+          script: |
+            ./gradlew connectedDebugAndroidTest --continue
+            sh .github/scripts/check-minified.sh
 
       - name: Publier les captures d'écran
         if: ${{ !cancelled() }}

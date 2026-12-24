@@ -36,11 +36,11 @@ internal class RoomScanRecovery
         override val recovered = MutableStateFlow(emptyList<SavedScan>())
 
         override suspend fun resumeAtStartup() {
-            resumeAll(isForced = false)
+            resume(isForced = false) { true }
             transaction.clean()
         }
 
-        override suspend fun retry() = resumeAll(isForced = true)
+        override suspend fun retry(batchId: BatchId) = resume(isForced = true) { it == batchId }
 
         override suspend fun discard(batchId: BatchId) =
             transaction.claims.claim(batchId) {
@@ -62,20 +62,22 @@ internal class RoomScanRecovery
             database.writeSafely({ it }) { Outcome.Success(database.savedBatches().setReported(ids)) }
         }
 
-        private suspend fun resumeAll(isForced: Boolean) =
-            resuming.withLock {
-                // A batch being saved right now is not an interrupted one.
-                store.stagedBatches().filterNot { transaction.claims.isActive(it.id) }.forEach { staged ->
-                    runCatching { transaction.finish(staged.id, isForced) }.onFailure { failure ->
-                        if (failure !is Exception || failure is CancellationException) throw failure
-                        // One batch must not prevent the others from being saved.
-                        Log.w(TAG, "Batch not finished: ${failure.javaClass.simpleName}")
-                        val cause = DocumentError.Storage(StorageError.WRITE_FAILED, staged.id)
-                        transaction.setPending(staged.id, cause)
-                    }
+        private suspend fun resume(
+            isForced: Boolean,
+            isWanted: (BatchId) -> Boolean,
+        ) = resuming.withLock {
+            // A batch being saved right now is not an interrupted one.
+            store.stagedBatches().filter { isWanted(it.id) && !transaction.claims.isActive(it.id) }.forEach { staged ->
+                runCatching { transaction.finish(staged.id, isForced) }.onFailure { failure ->
+                    if (failure !is Exception || failure is CancellationException) throw failure
+                    // One batch must not prevent the others from being saved.
+                    Log.w(TAG, "Batch not finished: ${failure.javaClass.simpleName}")
+                    val cause = DocumentError.Storage(StorageError.WRITE_FAILED, staged.id)
+                    transaction.setPending(staged.id, cause)
                 }
-                showRecovered()
             }
+            showRecovered()
+        }
 
         private suspend fun showRecovered() {
             val found = database.writeSafely({ it }) { Outcome.Success(database.savedBatches().toReport()) }

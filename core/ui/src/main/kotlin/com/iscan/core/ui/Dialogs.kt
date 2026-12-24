@@ -47,6 +47,21 @@ fun DeleteDialog(
     )
 }
 
+/** Asked before giving up a scan whose images could not be saved. */
+@Composable
+fun DiscardScanDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DeleteDialog(
+        title = stringResource(R.string.ui_discard_title),
+        message = stringResource(R.string.ui_discard_message),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmLabel = stringResource(R.string.ui_discard),
+    )
+}
+
 /** Explains why an action was refused. */
 @Composable
 fun RefusalDialog(

@@ -35,6 +35,16 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Bilan :** si une image échoue, son document n'est pas créé et toutes ses images sont citées.
 - **Reprise d'un import :** le plan est écrit une seule fois et ne contient pas d'avancement. Chaque document a une clé unique, enregistrée dans la même transaction que lui.
 
+## Extraction
+
+- **SIRET :** la clé de Luhn est contrôlée sur les 14 chiffres et sur le SIREN qu'ils contiennent. Exception de La Poste (`356 000 000`) : somme des chiffres multiple de 5. Sources, deux dépôts de l'État : [Annuaire des Entreprises](https://github.com/annuaire-entreprises-data-gouv-fr/site/blob/main/src/utils/helpers/siren-and-siret.ts) pour l'exception, [SignalConso](https://github.com/betagouv/signalconso-siret-extractor/blob/main/src/siret.ts) pour la règle.
+- **SIREN :** neuf chiffres annoncés comme un téléphone (`Tél : 732 829 320`) ne donnent pas de SIREN.
+- **TVA :** format et clé pour la France, clé en chiffres seulement. Pour les autres pays, format seul, et uniquement après un libellé comme « TVA » sur la même ligne.
+- **Sites :** un domaine sans `www.` ni `http` doit avoir une extension courante. Une extension inconnue (`.corn`) est refusée. Les réseaux sociaux vont dans leur propre champ.
+- **Ville :** elle doit commencer par une majuscule, sinon `12000 visiteurs` serait une adresse.
+- **Champ par mot-clé :** la valeur est tout le reste de la ligne après le premier mot-clé.
+- **Libellé sans lettre latine :** `sans-texte`, car il n'y a pas de translittération.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :
@@ -60,6 +70,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
+- **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
 - **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.
 
@@ -70,8 +81,8 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Fréquence d'usage :** nombre de numéros attribués par la catégorie, documents supprimés ou déplacés compris.
 - **Lots d'images :** chaque enregistrement passe par un dossier de travail, dont la description est écrite avant la première copie. Toutes les images sont copiées, puis traitées, publiées et ajoutées à la base en une transaction. Un lot interrompu est repris au démarrage, dans l'ordre des scans ; la table `SavedBatch` évite d'enregistrer deux fois le même.
 - **Lot qui échoue :** faute de place ou à cause de la base, il est gardé et l'utilisateur peut réessayer. S'il arrête l'application trois fois de suite pendant sa reprise, il attend une demande de l'utilisateur, pour ne pas empêcher l'application de s'ouvrir.
-- **Lot repris mais refusé :** si son document a disparu ou est plein, il reste en attente avec la raison. L'utilisateur peut réessayer ou abandonner, sans choisir une autre destination. Une catégorie visée par un lot en attente ne peut pas être supprimée.
-- **Ordre des lots :** un ajout attend les lots plus anciens du même document ou de la même face. Refaire une face annule au contraire ses lots plus anciens : un vieux scan ne remplace jamais un scan plus récent.
+- **Lot repris mais refusé :** si son document a disparu ou est plein, il reste en attente avec la raison. L'utilisateur peut réessayer ou abandonner chaque lot, sans choisir une autre destination. Une catégorie visée par un lot en attente ne peut pas être supprimée.
+- **Ordre des lots :** un ajout attend les lots plus anciens du même document ou de la même face, que « Réessayer » relance aussi. Refaire une face annule au contraire ses lots plus anciens : un vieux scan ne remplace jamais un scan plus récent.
 - **Image illisible :** elle est signalée par sa position, et les autres images du lot sont enregistrées. Si l'image semble valable mais que son décodage échoue, un second essai a lieu avant de la déclarer illisible. Sa copie est mise en quarantaine.
 - **Résultat d'une reprise :** il est gardé en base jusqu'à ce que l'utilisateur l'ait vu, avec les pages manquantes.
 - **Journal `TRUNCATE` :** le journal par défaut de Room peut perdre les dernières transactions lors d'une coupure de courant. Celui-ci est plus lent en écriture, sans effet visible à ce volume.
@@ -91,3 +102,29 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.
 - **Faux dépôts des tests :** dans les `testFixtures` de `:core:ui`, partagés par les modules d'écran.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
+
+## Lecture et corrections
+
+- **Une seule table pour les corrections :** chaque ligne est une décision de l'utilisateur (texte, libellé, valeur ajoutée, changée ou supprimée). Rien d'automatique n'y écrit. Les valeurs trouvées par les règles sont dans une autre table, et la fusion se fait à la lecture (`mergeValues`).
+- **Valeur supprimée ou remplacée :** elle est reconnue par sa forme comparable et par sa forme écrite, car la première change avec la région des téléphones.
+- **Rétablir une valeur que l'OCR ne trouve plus :** elle revient comme valeur manuelle, sinon elle disparaîtrait.
+- **Annuler :** historique de 50 modifications par document. Il est vidé quand une face est refaite ou supprimée, et quand la catégorie change.
+- **Texte corrigé d'une face refaite :** il reste en place, « à vérifier », et les règles continuent de le lire. Si la face avait plusieurs photos, leurs textes sont réunis.
+- **Libellé pendant l'attente :** tant qu'une image non lue précède la première ligne lisible, l'ancien libellé reste.
+- **Faces vers pages :** le nom corrigé de l'entreprise devient aussi le libellé manuel, sinon le nom des fichiers exportés reviendrait au texte mal lu. Les champs libres vont sur la page de leur source, sinon sur la page 1.
+- **Champ désactivé pour une catégorie :** l'effet est immédiat, car les valeurs sont filtrées à l'affichage. Une valeur manuelle reste visible.
+- **Champ personnalisé supprimé :** ses valeurs manuelles deviennent des champs libres.
+- **Ordre de la file :** document le plus récent d'abord, pour qu'une carte n'attende pas la fin d'un livre. Une image en échec passe après les autres ; après 3 essais, elle attend une relance manuelle.
+- **Réduction impossible** (mémoire ou place) : l'image reste à sa taille d'origine, sans nouvel essai.
+- **Recherche :** FTS4 avec contenu externe, entretenu par les déclencheurs de Room. Une entrée par document en mode faces, une par page en mode pages, pour ne pas indexer tout un livre à chaque page lue.
+- **`OcrWorker` sans `HiltWorkerFactory` :** il prend ses dépendances par un `EntryPoint`, ce qui évite de remplacer l'initialisation de WorkManager.
+- **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
+- **Règle R8 pour ML Kit** (`core/ocr/consumer-rules.pro`) : sans elle, R8 retire les constructeurs que ML Kit appelle par réflexion, et la lecture échoue seulement dans l'APK publié.
+- **Erreur imprévue de ML Kit :** elle compte comme un essai raté de l'image et la file continue. Seul le type de l'erreur est journalisé.
+- **Téléphone plein :** toutes les écritures des corrections, champs et brouillons renvoient une erreur au lieu de fermer l'application.
+- **Décision prise pendant une nouvelle lecture :** elle s'applique à la valeur que l'utilisateur avait sous les yeux, même si le texte a changé entre-temps.
+- **Pages vers faces, valeur supprimée d'une seule page :** elle reste visible si une autre page l'affiche encore.
+- **Pages vers faces, libellé manuel :** en mode faces, le libellé suit l'entreprise. Le libellé tapé reste en base et revient si le document repasse en pages.
+- **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
+- **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
+- **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.
