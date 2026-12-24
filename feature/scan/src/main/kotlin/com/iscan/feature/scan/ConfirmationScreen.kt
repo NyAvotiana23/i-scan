@@ -1,0 +1,135 @@
+package com.iscan.feature.scan
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.iscan.core.model.Document
+import com.iscan.core.model.Organization
+import com.iscan.core.model.Part
+import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.Thumbnail
+import com.iscan.core.ui.R as UiR
+
+private val THUMBNAIL_MIN_WIDTH = 136.dp
+private const val THUMBNAIL_RATIO = 1.2f
+
+/** Shown after each saved scan: one tap opens the scanner for the next one. */
+@Composable
+internal fun ConfirmationScreen(
+    document: Document,
+    onNext: () -> Unit,
+    onView: () -> Unit,
+    onFinish: () -> Unit,
+) {
+    val isBook = document.category.settings.organization == Organization.PAGES
+    BackHandler(onBack = onFinish)
+    Scaffold(
+        bottomBar = {
+            BottomActions {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideAction(stringResource(R.string.scan_view), onView, Modifier.weight(1f))
+                    SideAction(stringResource(R.string.scan_finish), onFinish, Modifier.weight(1f))
+                }
+                PrimaryAction(
+                    text = stringResource(if (isBook) R.string.scan_continue_book else R.string.scan_next),
+                    onClick = onNext,
+                    icon = UiR.drawable.ui_document_scanner,
+                )
+            }
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(THUMBNAIL_MIN_WIDTH),
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook) }
+            items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmationHeader(
+    document: Document,
+    isBook: Boolean,
+) {
+    val count = document.parts.size
+    val plural = if (isBook) R.plurals.scan_saved_pages else R.plurals.scan_saved_faces
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+                .semantics(mergeDescendants = true) {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.scan_saved_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = "${document.code} · ${pluralStringResource(plural, count, count)}",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PartPreview(
+    part: Part,
+    isBook: Boolean,
+) {
+    val fallback = stringResource(if (isBook) R.string.scan_page else R.string.scan_face, part.position)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Thumbnail(
+            file = part.images.firstOrNull()?.thumbnail,
+            modifier = Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_RATIO),
+        )
+        Text(
+            text = part.name ?: fallback,
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SideAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp)) { Text(text) }
+}
