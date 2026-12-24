@@ -1,4 +1,4 @@
-package com.iscan.core.export.provisional
+package com.iscan.core.export.testing
 
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ExportDestination
@@ -12,12 +12,7 @@ import com.iscan.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/**
- * Exports nothing: a test chooses [overview] and moves [state] itself.
- *
- * It also stands for the real service until that one is written: with its empty overview, the
- * application does not let anyone start an export.
- */
+/** Exports nothing: a test chooses [overview] and moves [state] itself. */
 class FakeExportService : ExportService {
     val overview = MutableStateFlow(ExportOverview(0, 0, 0, emptySet()))
     override val state = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -28,6 +23,7 @@ class FakeExportService : ExportService {
     /** Exports started, oldest first. */
     val started = mutableListOf<ExportOptions>()
     val destinations = mutableListOf<ExportDestination>()
+    var isShared = false
     var refusal: ExportError? = null
 
     override fun observeOverview(
@@ -60,7 +56,13 @@ class FakeExportService : ExportService {
         return refusal?.let { Outcome.Failure(it) } ?: Outcome.Success(Unit)
     }
 
+    override suspend fun markShared() {
+        isShared = true
+    }
+
     override suspend fun dismiss() {
         state.value = ExportState.Idle
     }
+
+    override suspend fun resume() = Unit
 }

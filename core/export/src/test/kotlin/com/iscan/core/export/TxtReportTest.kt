@@ -1,5 +1,6 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.OcrStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,9 +14,10 @@ class TxtReportTest {
                     listOf(
                         ExportPart(
                             1,
-                            listOf(front.copy(fields = mapOf(ExportField.PHONES to listOf("01 23 45 67 89")))),
+                            listOf(front),
+                            fields = mapOf(PHONE to listOf("01 23 45 67 89")),
                         ),
-                        ExportPart(2, listOf(image("verso", null, ExportOcrStatus.SANS_TEXTE))),
+                        ExportPart(2, listOf(image("verso", null, OcrStatus.NO_TEXT))),
                     ),
             )
         val expected =

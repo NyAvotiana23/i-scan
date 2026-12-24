@@ -1,5 +1,11 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.CategorySettings
+import com.iscan.core.model.CustomField
+import com.iscan.core.model.DetectedCode
+import com.iscan.core.model.FieldRef
+import com.iscan.core.model.FieldType
+import com.iscan.core.model.Organization
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,14 +29,14 @@ private val prettyJson = Json { prettyPrint = true }
 
 /** `meta-data-ocr.json`: original values, then the corrections apart. */
 internal class MetadataReport(
-    private val customFields: List<ExportCustomField>,
+    private val customFields: List<CustomField>,
 ) {
     fun of(
-        scope: ExportScope,
+        row: ExportRow,
         part: ExportPart,
         image: ExportImage,
     ): String {
-        val document = scope.document
+        val document = row.document
         val json =
             buildJsonObject {
                 put("schema_version", SCHEMA_VERSION)
@@ -51,34 +57,34 @@ internal class MetadataReport(
                 put("ocr", ocr(image.ocr))
                 put("codes", codes(image.codes))
                 putJsonObject("champs") {
-                    ExportField.entries.forEach { put(it.header, strings(image.fields[it].orEmpty())) }
+                    FieldType.entries.forEach { put(it.header, strings(part.fields[FieldRef.BuiltIn(it)].orEmpty())) }
                 }
                 putJsonObject("champs_personnalises") {
-                    customFields.forEach { put(it.key, strings(image.customFields[it.key].orEmpty())) }
+                    customFields.forEach { put(it.key, strings(part.fields[FieldRef.Custom(it.id)].orEmpty())) }
                 }
-                put("entreprise", companies(scope.edits.companies))
-                put("corrections", corrections(scope, image))
+                put("entreprise", companies(row.edits.companies))
+                put("corrections", corrections(row, image))
             }
         return prettyJson.encodeToString(JsonObject.serializer(), json)
     }
 
     /** A null field was not corrected; an empty list means that the user removed its values. */
     private fun corrections(
-        scope: ExportScope,
+        row: ExportRow,
         image: ExportImage,
     ): JsonElement {
-        val modifiedAt = scope.modifiedAt(image) ?: return JsonNull
+        val modifiedAt = row.modifiedAt(image) ?: return JsonNull
         return buildJsonObject {
-            put("libelle", scope.document.run { label.takeIf { labelModifiedAt != null } })
+            put("libelle", row.document.run { label.takeIf { labelModifiedAt != null } })
             put("texte", image.textCorrection?.text)
             putJsonObject("champs") {
-                ExportField.entries.forEach { put(it.header, corrected(scope.edits.fields[it])) }
+                FieldType.entries.forEach { put(it.header, corrected(row.edits.fields[FieldRef.BuiltIn(it)])) }
             }
             putJsonObject("champs_personnalises") {
-                customFields.forEach { put(it.key, corrected(scope.edits.customFields[it.key])) }
+                customFields.forEach { put(it.key, corrected(row.edits.fields[FieldRef.Custom(it.id)])) }
             }
             putJsonArray("champs_libres") {
-                scope.edits.freeFields.forEach { field ->
+                row.edits.freeFields.forEach { field ->
                     addJsonObject {
                         put("nom", field.name)
                         put("valeur", field.value)
@@ -93,7 +99,7 @@ internal class MetadataReport(
 /** Everything in `index.json` but the documents, which are written one by one. */
 internal fun indexHeader(
     request: ExportRequest,
-    categories: Collection<ExportCategory>,
+    categories: Collection<CategorySettings>,
 ): JsonObject =
     buildJsonObject {
         put("schema_version", SCHEMA_VERSION)
@@ -109,7 +115,7 @@ internal fun indexHeader(
                 addJsonObject {
                     putIdentity(category)
                     put("dossier", category.folder)
-                    put("nombre_max_faces", category.maxFaces)
+                    put("nombre_max_faces", category.maxFaces.takeIf { category.organization == Organization.FACES })
                 }
             }
         }
@@ -141,7 +147,7 @@ internal fun indexEntry(
         }
     }
 
-private fun JsonObjectBuilder.putIdentity(category: ExportCategory) {
+private fun JsonObjectBuilder.putIdentity(category: CategorySettings) {
     put("nom", category.name)
     put("prefixe", category.prefix)
     put("organisation", category.organization.name)
@@ -149,7 +155,7 @@ private fun JsonObjectBuilder.putIdentity(category: ExportCategory) {
 
 private fun ocr(ocr: ExportOcr) =
     buildJsonObject {
-        put("statut", ocr.status.name)
+        put("statut", ocr.status.exportName)
         put("moteur", ocr.engine)
         put("traite_le", ocr.processedAt?.toIso())
         put("premiere_ligne", ocr.firstLine)
@@ -173,7 +179,7 @@ private fun ocr(ocr: ExportOcr) =
 /** NaN and infinity do not exist in JSON. */
 private fun number(value: Float?): JsonPrimitive = JsonPrimitive(value?.takeIf { it.isFinite() })
 
-private fun codes(codes: List<ExportCode>) =
+private fun codes(codes: List<DetectedCode>) =
     buildJsonArray {
         codes.forEach { code ->
             addJsonObject {
@@ -188,7 +194,7 @@ private fun companies(companies: List<ExportCompany>) =
         companies.forEach { company ->
             addJsonObject {
                 put("valeur", company.value)
-                put("origine", company.origin.name)
+                put("origine", company.origin.exportName)
                 put("a_verifier", company.toVerify)
             }
         }
@@ -202,7 +208,7 @@ private fun corrected(values: List<ExportValue>?): JsonElement =
             values.forEach { value ->
                 addJsonObject {
                     put("valeur", value.value)
-                    put("origine", value.origin.name)
+                    put("origine", value.origin.exportName)
                 }
             }
         }

@@ -13,7 +13,7 @@ import androidx.core.content.IntentCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iscan.core.export.provisional.FakeExportService
+import com.iscan.core.export.testing.FakeExportService
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ExportDestination
 import com.iscan.core.model.ExportOverview

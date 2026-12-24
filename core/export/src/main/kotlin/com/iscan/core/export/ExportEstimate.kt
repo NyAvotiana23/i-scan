@@ -1,5 +1,7 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.ExportContent
+
 // ponytail: rough averages, good enough to warn about a large export. Measure real exports to refine them.
 private const val ROW_BYTES = 250L
 private const val METADATA_BYTES = 1_500L

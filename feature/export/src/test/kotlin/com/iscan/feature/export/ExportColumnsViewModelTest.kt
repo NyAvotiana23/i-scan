@@ -1,6 +1,6 @@
 package com.iscan.feature.export
 
-import com.iscan.core.export.provisional.InMemoryExportSettings
+import com.iscan.core.export.testing.InMemoryExportSettings
 import com.iscan.core.model.ExportColumn
 import com.iscan.core.model.ExportColumn.Provided
 import com.iscan.core.model.ExportField

@@ -1,6 +1,6 @@
 package com.iscan.feature.export
 
-import com.iscan.core.export.provisional.InMemoryPromptRepository
+import com.iscan.core.export.testing.InMemoryPromptRepository
 import com.iscan.core.model.ExportOverview
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.Prompt

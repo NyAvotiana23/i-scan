@@ -39,8 +39,8 @@ private const val LABEL_STEP = 5
 @Composable
 internal fun SettingsScreen(
     onBack: () -> Unit,
-    onCategories: () -> Unit,
     onFields: () -> Unit,
+    links: SettingsLinks,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val reading by viewModel.reading.collectAsStateWithLifecycle()
@@ -55,7 +55,7 @@ internal fun SettingsScreen(
                 LinkRow(
                     title = stringResource(R.string.settings_categories),
                     help = stringResource(R.string.settings_categories_help),
-                    onClick = onCategories,
+                    onClick = links.onCategories,
                 )
                 LinkRow(
                     title = stringResource(R.string.settings_fields),
@@ -67,10 +67,31 @@ internal fun SettingsScreen(
                 HorizontalDivider()
                 LabelLength(settings.labelLength, viewModel::setLabelLength)
                 HorizontalDivider()
+                ExportRows(links)
+                HorizontalDivider()
                 VersionRow()
             }
         }
     }
+}
+
+@Composable
+private fun ExportRows(links: SettingsLinks) {
+    LinkRow(
+        title = stringResource(R.string.settings_prompts),
+        help = stringResource(R.string.settings_prompts_help),
+        onClick = links.onPrompts,
+    )
+    LinkRow(
+        title = stringResource(R.string.settings_presets),
+        help = stringResource(R.string.settings_presets_help),
+        onClick = links.onPresets,
+    )
+    LinkRow(
+        title = stringResource(R.string.settings_columns),
+        help = stringResource(R.string.settings_columns_help),
+        onClick = links.onColumns,
+    )
 }
 
 @Composable

@@ -14,5 +14,6 @@ class EmptyDatabaseRule : ExternalResource() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.databaseList().forEach { context.deleteDatabase(it) }
         File(context.filesDir, "staging").deleteRecursively()
+        File(context.filesDir, "export.json").delete()
     }
 }

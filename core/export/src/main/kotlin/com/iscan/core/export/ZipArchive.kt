@@ -1,5 +1,7 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.CategorySettings
+import com.iscan.core.model.ExportContent
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.Closeable
@@ -36,7 +38,7 @@ internal class ZipArchive(
     private val csvWriter = csvFile.bufferedWriter()
     private val txtWriter = txtFile.bufferedWriter()
     private val indexWriter = indexFile.bufferedWriter()
-    private val categories = linkedSetOf<ExportCategory>()
+    private val categories = linkedSetOf<CategorySettings>()
 
     var documentCount = 0
         private set
@@ -49,10 +51,10 @@ internal class ZipArchive(
         document: ExportDocument,
         onImage: () -> Unit,
     ) {
-        document.scopes().forEach { scope ->
-            scope.parts.forEach { part ->
+        document.rows().forEach { row ->
+            row.parts.forEach { part ->
                 part.images.forEach { image ->
-                    addImage(scope, part, image)
+                    addImage(row, part, image)
                     onImage()
                 }
             }
@@ -85,12 +87,12 @@ internal class ZipArchive(
     }
 
     private suspend fun addImage(
-        scope: ExportScope,
+        row: ExportRow,
         part: ExportPart,
         image: ExportImage,
     ) {
         currentCoroutineContext().ensureActive()
-        val folder = scope.document.imagePath(part, image)
+        val folder = row.document.imagePath(part, image)
         if (withImages) {
             // Compressing a JPEG again costs time and saves nothing.
             zip.setLevel(Deflater.NO_COMPRESSION)
@@ -99,7 +101,7 @@ internal class ZipArchive(
             zip.closeEntry()
             zip.setLevel(Deflater.DEFAULT_COMPRESSION)
         }
-        addText("$folder/$METADATA_FILE", metadata.of(scope, part, image))
+        addText("$folder/$METADATA_FILE", metadata.of(row, part, image))
     }
 
     private suspend fun copyToZip(input: InputStream) {

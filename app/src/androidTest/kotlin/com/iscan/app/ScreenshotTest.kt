@@ -22,13 +22,17 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
-import com.iscan.core.export.provisional.FakeExportService
+import com.iscan.core.export.ExportServiceModule
+import com.iscan.core.export.testing.FakeExportService
+import com.iscan.core.model.ExportService
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.ScanResult
 import com.iscan.core.scanner.FakeDocumentScanner
+import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -42,6 +46,7 @@ private const val SEARCH_TIMEOUT_MS = 15_000L
 
 /** Takes pictures of the main screens, published by the CI. Fails only if a screen cannot be reached. */
 @HiltAndroidTest
+@UninstallModules(ExportServiceModule::class)
 class ScreenshotTest {
     @get:Rule(order = 0)
     val emptyDatabase = EmptyDatabaseRule()
@@ -55,11 +60,14 @@ class ScreenshotTest {
     @get:Rule(order = 3)
     val compose = createEmptyComposeRule()
 
-    @Inject
-    lateinit var scanner: FakeDocumentScanner
+    private val exports = FakeExportService()
+
+    @BindValue
+    @JvmField
+    val exportService: ExportService = exports
 
     @Inject
-    lateinit var exports: FakeExportService
+    lateinit var scanner: FakeDocumentScanner
 
     @Inject
     lateinit var store: ImageStore

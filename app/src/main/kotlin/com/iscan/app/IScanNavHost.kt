@@ -14,7 +14,10 @@ import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
+import com.iscan.feature.export.ExportColumnsRoute
 import com.iscan.feature.export.ExportRoute
+import com.iscan.feature.export.PresetListRoute
+import com.iscan.feature.export.PromptListRoute
 import com.iscan.feature.export.exportScreens
 import com.iscan.feature.importer.ImportRoute
 import com.iscan.feature.importer.importScreen
@@ -27,6 +30,7 @@ import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
 import com.iscan.feature.settings.CustomFieldRoute
+import com.iscan.feature.settings.SettingsLinks
 import com.iscan.feature.settings.SettingsRoute
 import com.iscan.feature.settings.settingsScreens
 
@@ -82,7 +86,13 @@ private fun NavGraphBuilder.managementScreens(
         onBack = onBack,
         onOpen = onOpen,
         onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
-        onCategories = { onOpen(CategoryListRoute) },
+        links =
+            SettingsLinks(
+                onCategories = { onOpen(CategoryListRoute) },
+                onPrompts = { onOpen(PromptListRoute) },
+                onPresets = { onOpen(PresetListRoute) },
+                onColumns = { onOpen(ExportColumnsRoute) },
+            ),
     )
     exportScreens(navController, onOpen, onBack)
 }

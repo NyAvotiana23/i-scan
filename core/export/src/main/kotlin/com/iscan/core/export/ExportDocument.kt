@@ -1,31 +1,16 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.CategorySettings
+import com.iscan.core.model.DetectedCode
+import com.iscan.core.model.DocumentSource
+import com.iscan.core.model.FieldRef
+import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.Organization
+import com.iscan.core.model.ValueOrigin
 import java.io.InputStream
 import java.time.OffsetDateTime
 
 private val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
-
-enum class ExportOrganization { FACES, PAGES }
-
-enum class ExportSource { SCAN, IMPORT }
-
-/** Declared by priority: the status of a document is the first one found among its images. */
-enum class ExportOcrStatus { ERREUR, EN_COURS, EN_ATTENTE, TERMINE, SANS_TEXTE }
-
-enum class ExportOrigin { OCR, REGLE, MANUEL }
-
-/** @property maxFaces null when the category is organised in pages. */
-data class ExportCategory(
-    val name: String,
-    val prefix: String,
-    val folder: String,
-    val organization: ExportOrganization,
-    val maxFaces: Int?,
-) {
-    init {
-        requireSafeName(folder)
-    }
-}
 
 /**
  * One document, with everything its export needs except the image bytes.
@@ -39,11 +24,11 @@ data class ExportCategory(
  */
 data class ExportDocument(
     val id: String,
-    val category: ExportCategory,
+    val category: CategorySettings,
     val number: Int,
     val name: String,
     val label: String,
-    val source: ExportSource,
+    val source: DocumentSource,
     val addedAt: OffsetDateTime,
     val parts: List<ExportPart>,
     val edits: ExportEdits = ExportEdits(),
@@ -51,7 +36,8 @@ data class ExportDocument(
 ) {
     init {
         requireSafeName(name)
-        if (category.organization == ExportOrganization.PAGES) {
+        requireSafeName(category.folder)
+        if (category.organization == Organization.PAGES) {
             require(edits == ExportEdits()) { "In pages, corrections belong to each page" }
         } else {
             require(parts.all { it.edits == ExportEdits() }) { "In faces, corrections belong to the document" }
@@ -60,30 +46,30 @@ data class ExportDocument(
     }
 }
 
-/** @property name name given to the face by the category, such as `Recto`. */
+/**
+ * @property name name given to the face by the category, such as `Recto`.
+ * @property fields values found in the original texts of its images, never in the corrected ones.
+ */
 data class ExportPart(
     val number: Int,
     val images: List<ExportImage>,
     val name: String? = null,
+    val fields: Map<FieldRef, List<String>> = emptyMap(),
     val edits: ExportEdits = ExportEdits(),
 )
 
 /**
  * @property source `SCAN` for an imported face that was scanned again.
- * @property fields values found in the original OCR text, never the corrected ones.
- * @property customFields same, by [ExportCustomField.key].
  * @property open opens the JPEG. Called once, only when the export contains images.
  */
 data class ExportImage(
     val number: Int,
     val fileName: String,
-    val source: ExportSource,
+    val source: DocumentSource,
     val widthPx: Int,
     val heightPx: Int,
     val ocr: ExportOcr,
-    val codes: List<ExportCode> = emptyList(),
-    val fields: Map<ExportField, List<String>> = emptyMap(),
-    val customFields: Map<String, List<String>> = emptyMap(),
+    val codes: List<DetectedCode> = emptyList(),
     val textCorrection: ExportTextCorrection? = null,
     val originalFileName: String? = null,
     val originalDate: OffsetDateTime? = null,
@@ -96,7 +82,7 @@ data class ExportImage(
 
 /** The untouched OCR result. Everything but [status] is null until the OCR has run. */
 data class ExportOcr(
-    val status: ExportOcrStatus,
+    val status: OcrStatus,
     val engine: String? = null,
     val processedAt: OffsetDateTime? = null,
     val firstLine: String? = null,
@@ -114,11 +100,6 @@ data class ExportBlock(
     val height: Float,
 )
 
-data class ExportCode(
-    val format: String,
-    val content: String,
-)
-
 data class ExportTextCorrection(
     val text: String,
     val modifiedAt: OffsetDateTime,
@@ -129,36 +110,33 @@ data class ExportTextCorrection(
  *
  * @property fields final values of the fields that differ from the original ones. An empty list means
  * that the user removed every value.
- * @property customFields same, by [ExportCustomField.key].
  * @property modifiedAt last change: a manual one, a confirmed or removed company, or values found again in a
  * corrected text. Null if there is none.
  */
 data class ExportEdits(
     val companies: List<ExportCompany> = emptyList(),
-    val fields: Map<ExportField, List<ExportValue>> = emptyMap(),
-    val customFields: Map<String, List<ExportValue>> = emptyMap(),
+    val fields: Map<FieldRef, List<ExportValue>> = emptyMap(),
     val freeFields: List<ExportFreeField> = emptyList(),
     val modifiedAt: OffsetDateTime? = null,
 ) {
     init {
         val hasChanges =
             fields.isNotEmpty() ||
-                customFields.isNotEmpty() ||
                 freeFields.isNotEmpty() ||
-                companies.any { it.origin == ExportOrigin.MANUEL }
+                companies.any { it.origin == ValueOrigin.MANUAL }
         require(modifiedAt != null || !hasChanges) { "Corrections need a date" }
     }
 }
 
 data class ExportCompany(
     val value: String,
-    val origin: ExportOrigin,
+    val origin: ValueOrigin,
     val toVerify: Boolean,
 )
 
 data class ExportValue(
     val value: String,
-    val origin: ExportOrigin,
+    val origin: ValueOrigin,
 )
 
 data class ExportFreeField(

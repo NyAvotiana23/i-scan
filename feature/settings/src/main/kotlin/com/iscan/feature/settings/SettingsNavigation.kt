@@ -22,6 +22,14 @@ data class CustomFieldRoute(
     val fieldId: Long? = null,
 )
 
+/** Screens of other modules opened from the settings. */
+class SettingsLinks(
+    val onCategories: () -> Unit,
+    val onPrompts: () -> Unit,
+    val onPresets: () -> Unit,
+    val onColumns: () -> Unit,
+)
+
 /**
  * The settings and every screen that is only reached from them.
  *
@@ -31,9 +39,9 @@ fun NavGraphBuilder.settingsScreens(
     onBack: () -> Unit,
     onOpen: (route: Any) -> Unit,
     onSaved: () -> Unit,
-    onCategories: () -> Unit,
+    links: SettingsLinks,
 ) {
-    composable<SettingsRoute> { SettingsScreen(onBack, onCategories, onFields = { onOpen(FieldListRoute) }) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onFields = { onOpen(FieldListRoute) }, links) }
     composable<FieldListRoute> {
         FieldListScreen(
             onBack = onBack,

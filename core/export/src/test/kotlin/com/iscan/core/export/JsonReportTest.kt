@@ -1,5 +1,8 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.DocumentSource
+import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.ValueOrigin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -30,7 +33,7 @@ class JsonReportTest {
 
     @Test
     fun `writes missing values as null and missing lists as empty`() {
-        val pending = ExportOcr(ExportOcrStatus.EN_ATTENTE)
+        val pending = ExportOcr(OcrStatus.PENDING)
         val waiting = metadata(documentWith(image("a", null).copy(ocr = pending)))["ocr"]
         assertEquals(
             """{"statut":"EN_ATTENTE","moteur":null,"traite_le":null,"premiere_ligne":null,"texte":null,"blocs":[]}""",
@@ -61,8 +64,8 @@ class JsonReportTest {
                         companies = listOf(company("Boulangerie Martine")),
                         fields =
                             mapOf(
-                                ExportField.EMAILS to listOf(ExportValue("a@b.fr", ExportOrigin.MANUEL)),
-                                ExportField.SITES to emptyList(),
+                                EMAIL to listOf(ExportValue("a@b.fr", ValueOrigin.MANUAL)),
+                                WEBSITE to emptyList(),
                             ),
                         freeFields = listOf(ExportFreeField("Hall", "4")),
                         modifiedAt = later,
@@ -87,8 +90,8 @@ class JsonReportTest {
 
     @Test
     fun `writes corrected custom fields`() {
-        val stand = listOf(ExportValue("C3", ExportOrigin.MANUEL))
-        val edits = ExportEdits(customFields = mapOf("stand" to stand), modifiedAt = ADDED_AT)
+        val stand = listOf(ExportValue("C3", ValueOrigin.MANUAL))
+        val edits = ExportEdits(fields = mapOf(STAND_FIELD to stand), modifiedAt = ADDED_AT)
         val json = metadata(BAKERY.copy(edits = edits))
         assertEquals("""{"stand":["B12"]}""", json["champs_personnalises"].toString())
         assertEquals(
@@ -121,7 +124,7 @@ class JsonReportTest {
     fun `describes the second face and the origin of an imported file`() {
         val imported =
             image("verso", "Dos").copy(
-                source = ExportSource.IMPORT,
+                source = DocumentSource.IMPORT,
                 originalFileName = "scan 2.png",
                 originalDate = ADDED_AT.minusDays(1),
             )
@@ -148,15 +151,16 @@ class JsonReportTest {
 
     private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
 
-    private fun documentWith(image: ExportImage) = BAKERY.copy(parts = listOf(ExportPart(1, listOf(image), "Recto")))
+    private fun documentWith(image: ExportImage) =
+        BAKERY.copy(parts = listOf(ExportPart(1, listOf(image), "Recto", BAKERY_FIELDS)))
 
     private fun metadata(
         document: ExportDocument,
         partIndex: Int = 0,
     ): JsonObject {
         val part = document.parts[partIndex]
-        val scope = document.scopes().first { part in it.parts }
-        val text = MetadataReport(listOf(STAND)).of(scope, part, part.images.first())
+        val row = document.rows().first { part in it.parts }
+        val text = MetadataReport(listOf(STAND)).of(row, part, part.images.first())
         return Json.parseToJsonElement(text).jsonObject
     }
 

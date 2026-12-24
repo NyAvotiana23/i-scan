@@ -1,7 +1,7 @@
 package com.iscan.feature.export
 
 import androidx.lifecycle.SavedStateHandle
-import com.iscan.core.export.provisional.FakeExportService
+import com.iscan.core.export.testing.FakeExportService
 import com.iscan.core.model.ExportDestination
 import com.iscan.core.model.ExportError
 import com.iscan.core.model.ExportState
@@ -44,6 +44,7 @@ class ExportRunViewModelTest {
         service.state.value = ExportState.Failed(ExportError.WRITE_FAILED)
         viewModel.markShared()
 
+        assertTrue(service.isShared)
         viewModel.dismiss()
 
         assertEquals(ExportState.Idle, viewModel.state.value)

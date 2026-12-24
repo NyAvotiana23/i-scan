@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
 
+    androidTestImplementation(testFixtures(project(":core:export")))
     androidTestImplementation(testFixtures(project(":core:scanner")))
     androidTestImplementation(libs.androidx.core.ktx)
     androidTestImplementation(libs.androidx.test.espresso.core)

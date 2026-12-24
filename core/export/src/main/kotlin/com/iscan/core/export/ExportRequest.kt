@@ -1,5 +1,8 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.CustomField
+import com.iscan.core.model.ExportColumn
+import com.iscan.core.model.ExportContent
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -8,15 +11,6 @@ import java.util.Locale
 private val FILE_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)
 private val SCOPE_NAME = Regex("[a-z0-9-]+")
 private const val LOT_DIGITS = 3
-
-enum class ExportContent(
-    internal val extension: String,
-) {
-    FULL_ZIP("zip"),
-    ZIP_WITHOUT_IMAGES("zip"),
-    CSV("csv"),
-    TXT("txt"),
-}
 
 /**
  * @property prompt text written to `prompt-recherche.txt`.
@@ -30,8 +24,8 @@ data class ExportRequest(
     val exportedAt: OffsetDateTime,
     val filters: ExportFilters,
     val prompt: String,
-    val customFields: List<ExportCustomField> = emptyList(),
-    val columns: List<ExportColumn> = defaultColumns(customFields),
+    val customFields: List<CustomField> = emptyList(),
+    val columns: List<ExportColumn> = ExportColumn.defaults(customFields.map { it.id }),
     val documentsPerLot: Int? = null,
     val phoneRegion: String = "FR",
 ) {

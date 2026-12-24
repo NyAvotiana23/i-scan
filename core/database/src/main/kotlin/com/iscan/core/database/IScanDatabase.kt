@@ -30,12 +30,18 @@ import androidx.room3.migration.Migration
         SearchIndexEntity::class,
         ImportBatchEntity::class,
         ImportedDocumentEntity::class,
+        PromptEntity::class,
+        CategoryPromptEntity::class,
+        ExportPresetEntity::class,
+        PresetCategoryEntity::class,
     ],
     version = IScanDatabase.VERSION,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = AddReading::class),
         // Imports: two tables, and the file of origin of each image.
         AutoMigration(from = 2, to = 3),
+        // Prompts and presets of the exports. ProvidedPrompt fills the first table.
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @Suppress("TooManyFunctions") // One accessor per group of queries: it holds no logic.
@@ -72,8 +78,14 @@ internal abstract class IScanDatabase : RoomDatabase() {
 
     abstract fun imports(): ImportDao
 
+    abstract fun exports(): ExportDao
+
+    abstract fun prompts(): PromptDao
+
+    abstract fun presets(): ExportPresetDao
+
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val FILE_NAME = "i-scan.db"
         val MIGRATIONS = emptyList<Migration>()
     }

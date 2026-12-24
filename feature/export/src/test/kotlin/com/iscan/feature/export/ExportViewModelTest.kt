@@ -1,9 +1,9 @@
 package com.iscan.feature.export
 
 import androidx.lifecycle.SavedStateHandle
-import com.iscan.core.export.provisional.FakeExportService
-import com.iscan.core.export.provisional.InMemoryExportSettings
-import com.iscan.core.export.provisional.InMemoryPresetRepository
+import com.iscan.core.export.testing.FakeExportService
+import com.iscan.core.export.testing.InMemoryExportSettings
+import com.iscan.core.export.testing.InMemoryPresetRepository
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ExportScope
 import com.iscan.core.model.ExportState

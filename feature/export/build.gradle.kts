@@ -19,8 +19,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
 
-    // Its repositories in memory.
-    testImplementation(project(":core:export"))
+    testImplementation(testFixtures(project(":core:export")))
     testImplementation(testFixtures(project(":core:ui")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -30,9 +30,15 @@ interface ExportService {
     /** Copies the files of the finished export to a place chosen by the user. */
     suspend fun save(destination: ExportDestination): Outcome<Unit, ExportError>
 
+    /** The files of the finished export were given to another application, which may read them for a while. */
+    suspend fun markShared()
+
     /**
-     * Goes back to [ExportState.Idle] after an export finished or failed. Its files stay until the next one:
-     * an application that received them may still be reading them.
+     * Goes back to [ExportState.Idle] after an export finished or failed, and deletes its files: at once, or an hour
+     * later when they were shared.
      */
     suspend fun dismiss()
+
+    /** Finds the last export again and continues it if it was interrupted. Call it when the application starts. */
+    suspend fun resume()
 }

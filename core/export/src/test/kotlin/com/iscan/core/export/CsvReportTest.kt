@@ -1,5 +1,10 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.ExportColumn
+import com.iscan.core.model.ExportColumn.Provided
+import com.iscan.core.model.FieldRef
+import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.ValueOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -37,31 +42,31 @@ class CsvReportTest {
 
     @Test
     fun `uses corrected values and formats numbers`() {
-        val values = listOf("+33 1 23 45 67 89", "+44 20 7946 0958").map { ExportValue(it, ExportOrigin.MANUEL) }
+        val values = listOf("+33 1 23 45 67 89", "+44 20 7946 0958").map { ExportValue(it, ValueOrigin.MANUAL) }
         val corrected = BAKERY_IMAGE.copy(textCorrection = ExportTextCorrection("Corrigé", ADDED_AT))
         val document =
             BAKERY.copy(
-                parts = listOf(ExportPart(1, listOf(corrected))),
+                parts = listOf(ExportPart(1, listOf(corrected), fields = BAKERY_FIELDS)),
                 edits =
                     ExportEdits(
                         companies = listOf(company("Boulangerie Martine")),
                         fields =
                             mapOf(
-                                ExportField.PHONES to values,
-                                ExportField.SITES to emptyList(),
-                                ExportField.SIRET to listOf(ExportValue("12345678900012", ExportOrigin.MANUEL)),
+                                PHONE to values,
+                                WEBSITE to emptyList(),
+                                SIRET to listOf(ExportValue("12345678900012", ValueOrigin.MANUAL)),
                             ),
                         modifiedAt = ADDED_AT,
                     ),
             )
         val columns =
             listOf(
-                FaceTextColumns,
-                StandardColumn.COMPANY,
-                ExportField.PHONES,
-                ExportField.SITES,
-                ExportField.SIRET,
-                StandardColumn.CORRECTED,
+                Provided.FACE_TEXTS,
+                Provided.COMPANY,
+                Provided.PHONES,
+                Provided.WEBSITES,
+                Provided.SIRET,
+                Provided.CORRECTED,
             )
         assertEquals(
             "flyer-001;Corrigé;Boulangerie Martine;01 23 45 67 89 | +44 20 7946 0958;;123 456 789 00012;oui\r\n",
@@ -73,21 +78,20 @@ class CsvReportTest {
     fun `writes a number once when it is spelled in two ways`() {
         val phones = listOf("0123456789", "01 23 45 67 89", "+33123456789")
         val numbers = listOf("123 456 789 00012", "12345678900012")
-        val image =
-            BAKERY_IMAGE.copy(fields = mapOf(ExportField.PHONES to phones, ExportField.SIRET to numbers))
-        val report = CsvReport(request().copy(columns = listOf(ExportField.PHONES, ExportField.SIRET)), maxFaces = 1)
+        val part = ExportPart(1, listOf(BAKERY_IMAGE), fields = mapOf(PHONE to phones, SIRET to numbers))
+        val report = CsvReport(request().copy(columns = listOf(Provided.PHONES, Provided.SIRET)), maxFaces = 1)
         assertEquals(
             "flyer-001;01 23 45 67 89;123 456 789 00012\r\n",
-            report.rows(BAKERY.copy(parts = listOf(ExportPart(1, listOf(image))))),
+            report.rows(BAKERY.copy(parts = listOf(part))),
         )
     }
 
     @Test
     fun `uses corrected custom fields and marks every page of a book with a typed label`() {
-        val stand = mapOf("stand" to listOf(ExportValue("C3", ExportOrigin.MANUEL)))
-        val columns = listOf(CustomFieldColumn(STAND), StandardColumn.LABEL, StandardColumn.CORRECTED)
+        val stand = mapOf<FieldRef, List<ExportValue>>(STAND_FIELD to listOf(ExportValue("C3", ValueOrigin.MANUAL)))
+        val columns = listOf(ExportColumn.Custom(STAND.id), Provided.LABEL, Provided.CORRECTED)
         val report = CsvReport(request(customFields = listOf(STAND)).copy(columns = columns), maxFaces = 1)
-        val corrected = BAKERY.copy(edits = ExportEdits(customFields = stand, modifiedAt = ADDED_AT))
+        val corrected = BAKERY.copy(edits = ExportEdits(fields = stand, modifiedAt = ADDED_AT))
         assertEquals("flyer-001;C3;boulangerie-martin;oui\r\n", report.rows(corrected))
         assertEquals(
             "livre-001;;habitat;oui\r\n".repeat(2),
@@ -100,29 +104,32 @@ class CsvReportTest {
         val images =
             listOf(
                 image("a", "Haut"),
-                image("b", null, ExportOcrStatus.SANS_TEXTE).copy(number = 2),
+                image("b", null, OcrStatus.NO_TEXT).copy(number = 2),
                 image("c", "Bas").copy(number = 3),
             )
-        val columns = listOf(FaceTextColumns, StandardColumn.OCR_STATUS)
+        val columns = listOf(Provided.FACE_TEXTS, Provided.OCR_STATUS)
         val report = CsvReport(request().copy(columns = columns), maxFaces = 1)
 
-        fun row(more: List<ExportOcrStatus>) =
+        fun row(more: List<OcrStatus>) =
             report.rows(BAKERY.copy(parts = listOf(ExportPart(1, images + more.map { image("d", null, it) }))))
         assertEquals("flyer-001;\"Haut\nBas\";TERMINE\r\n", row(emptyList()))
-        assertEquals("flyer-001;\"Haut\nBas\";EN_ATTENTE\r\n", row(listOf(ExportOcrStatus.EN_ATTENTE)))
-        val all = ExportOcrStatus.entries.reversed()
-        assertEquals("flyer-001;\"Haut\nBas\";EN_COURS\r\n", row(all - ExportOcrStatus.ERREUR))
+        assertEquals("flyer-001;\"Haut\nBas\";EN_ATTENTE\r\n", row(listOf(OcrStatus.PENDING)))
+        val all = OcrStatus.entries
+        assertEquals("flyer-001;\"Haut\nBas\";EN_COURS\r\n", row(all - OcrStatus.ERROR))
         assertEquals("flyer-001;\"Haut\nBas\";ERREUR\r\n", row(all))
     }
 
     @Test
     fun `keeps the chosen order and always has the document id`() {
+        val clash = STAND.copy(key = "emails", name = "Emails")
+
         fun header(vararg columns: ExportColumn) =
-            CsvReport(request().copy(columns = columns.toList()), maxFaces = 0).header()
-        assertEquals("\uFEFFdocument_id;emails;libelle\r\n", header(ExportField.EMAILS, StandardColumn.LABEL))
-        assertEquals("\uFEFFlibelle;document_id\r\n", header(StandardColumn.LABEL, StandardColumn.DOCUMENT_ID))
-        val clash = CustomFieldColumn(ExportCustomField("emails", "Emails"))
-        assertEquals("\uFEFFdocument_id;champ_emails\r\n", header(clash))
+            CsvReport(request(customFields = listOf(clash)).copy(columns = columns.toList()), maxFaces = 0).header()
+        assertEquals("\uFEFFdocument_id;emails;libelle\r\n", header(Provided.EMAILS, Provided.LABEL))
+        assertEquals("\uFEFFlibelle;document_id\r\n", header(Provided.LABEL, Provided.DOCUMENT_ID))
+        assertEquals("\uFEFFdocument_id;champ_emails\r\n", header(ExportColumn.Custom(clash.id)))
+        // Its field was deleted since the columns were chosen.
+        assertEquals("\uFEFFdocument_id\r\n", header(ExportColumn.Custom(99)))
     }
 
     @Test
@@ -135,10 +142,13 @@ class CsvReportTest {
 
     @Test
     fun `neutralises formulas`() {
-        listOf("=1+1", "+33", "-1", "@SUM(A1)", "\tx", "＝1").forEach { assertEquals("'$it", csvCell(it)) }
+        listOf("=1+1", "+33", "+33123456789", "+33 612 345 678", "+33 1+1", "-1", "@SUM(A1)", "\tx", "＝1").forEach {
+            assertEquals("'$it", csvCell(it))
+        }
         assertEquals("\"'=1+2\"\";=1+2\"", csvCell("=1+2\";=1+2"))
         assertEquals("\"'\r=1\"", csvCell("\r=1"))
         assertEquals("a=1", csvCell("a=1"))
+        listOf("+33 1 23 45 67 89", "+44 20 7946 0958 | +33 1 23 45 67 89").forEach { assertEquals(it, csvCell(it)) }
     }
 
     @Test
@@ -147,12 +157,19 @@ class CsvReportTest {
     }
 
     @Test
-    fun `formats only the numbers it recognises`() {
-        assertEquals("06 12 34 56 78", formatPhone("06.12.34.56.78", "FR"))
-        assertEquals("01 23 45 67 89", formatPhone("+33 (0)1 23 45 67 89", "BE"))
-        assertEquals("0470123456", formatPhone("0470123456", "BE"))
-        assertEquals("3630", formatPhone("3630", "FR"))
-        assertEquals("123 456 789", formatCompanyNumber("123456789"))
-        assertEquals("1234", formatCompanyNumber("1234"))
+    fun `formats the numbers of any country`() {
+        fun phones(
+            region: String,
+            vararg values: String,
+        ): String {
+            val part = ExportPart(1, listOf(BAKERY_IMAGE), fields = mapOf(PHONE to values.toList()))
+            val request = request().copy(columns = listOf(Provided.PHONES), phoneRegion = region)
+            return CsvReport(request, maxFaces = 1).rows(BAKERY.copy(parts = listOf(part))).trim()
+        }
+        assertEquals("flyer-001;06 12 34 56 78", phones("FR", "06.12.34.56.78"))
+        assertEquals("flyer-001;01 23 45 67 89", phones("BE", "+33 (0)1 23 45 67 89"))
+        assertEquals("flyer-001;+32 470 12 34 56", phones("BE", "0470123456"))
+        assertEquals("flyer-001;+44 20 7946 0958 | 01 23 45 67 89", phones("FR", "+442079460958", "0123456789"))
+        assertEquals("flyer-001;3630", phones("FR", "3630"))
     }
 }

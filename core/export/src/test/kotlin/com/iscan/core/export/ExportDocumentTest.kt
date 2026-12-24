@@ -22,7 +22,7 @@ class ExportDocumentTest {
     fun `refuses corrections without a date`() {
         assertRefused { edits.copy(modifiedAt = null) }
         assertRefused { ExportEdits(freeFields = listOf(ExportFreeField("Hall", "4"))) }
-        assertRefused { ExportEdits(fields = mapOf(ExportField.EMAILS to emptyList())) }
+        assertRefused { ExportEdits(fields = mapOf(EMAIL to emptyList())) }
     }
 
     private fun assertRefused(create: () -> Unit) {

@@ -89,7 +89,7 @@ private fun ScanImageEntity.origin(): ImageOrigin? =
 
 internal fun DocumentReferenceRow.toModel() = DocumentReference(id, documentCode(prefix, number))
 
-private fun dateOf(
+internal fun dateOf(
     epochMillis: Long,
     zoneId: String,
 ): ZonedDateTime = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.of(zoneId))

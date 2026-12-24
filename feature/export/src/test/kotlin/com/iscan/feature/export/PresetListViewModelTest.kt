@@ -1,6 +1,6 @@
 package com.iscan.feature.export
 
-import com.iscan.core.export.provisional.InMemoryPresetRepository
+import com.iscan.core.export.testing.InMemoryPresetRepository
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.PresetError
 import com.iscan.core.model.PresetOptions

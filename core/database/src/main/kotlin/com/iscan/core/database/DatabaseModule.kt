@@ -8,9 +8,12 @@ import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DraftRepository
+import com.iscan.core.model.ExportPresetRepository
+import com.iscan.core.model.ExportStore
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ImportStore
 import com.iscan.core.model.OcrTaskStore
+import com.iscan.core.model.PromptRepository
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.SearchRepository
 import com.iscan.core.model.ValueRepository
@@ -56,6 +59,15 @@ internal interface DatabaseModule {
     @Binds
     fun importStore(store: RoomImportStore): ImportStore
 
+    @Binds
+    fun exportStore(store: RoomExportStore): ExportStore
+
+    @Binds
+    fun promptRepository(repository: RoomPromptRepository): PromptRepository
+
+    @Binds
+    fun presetRepository(repository: RoomExportPresetRepository): ExportPresetRepository
+
     companion object {
         @Provides
         @Singleton
@@ -82,4 +94,5 @@ internal fun openDatabase(
         .setQueryCoroutineContext(Dispatchers.IO)
         .apply { IScanDatabase.MIGRATIONS.forEach { addMigrations(it) } }
         .addCallback(ProvidedCategories(context))
+        .addCallback(ProvidedPrompt(context))
         .build()

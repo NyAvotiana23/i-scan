@@ -1,4 +1,4 @@
-package com.iscan.core.export
+package com.iscan.core.database
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -15,7 +15,7 @@ class DefaultPromptTest {
         val nextSection = "\nRésultat attendu :"
         assertEquals(
             specification.replace(nextSection, rule + nextSection),
-            File("src/main/res/raw/export_default_prompt.txt").readText(),
+            File("src/main/res/raw/research_prompt.txt").readText(),
         )
     }
 }

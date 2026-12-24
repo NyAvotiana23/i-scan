@@ -21,10 +21,14 @@ private val PHONE_REGION = stringPreferencesKey("phone_region")
 private val LABEL_LENGTH = intPreferencesKey("label_length")
 
 /** A damaged file gives the default settings: they must never prevent from opening the documents. */
-private val Context.settings by preferencesDataStore(
+internal val Context.settings by preferencesDataStore(
     name = "settings",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
+
+/** Same rule for a file that cannot be read. */
+internal fun DataStore<Preferences>.readSafely(): Flow<Preferences> =
+    data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
 
 internal class DataStoreSettings(
     private val store: DataStore<Preferences>,
@@ -32,8 +36,8 @@ internal class DataStoreSettings(
     constructor(context: Context) : this(context.settings)
 
     override val reading: Flow<ReadingSettings> =
-        store.data
-            .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        store
+            .readSafely()
             .map { saved ->
                 ReadingSettings(
                     phoneRegion = saved[PHONE_REGION] ?: ReadingSettings.DEFAULT_PHONE_REGION,

@@ -1,5 +1,6 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.ExportContent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext

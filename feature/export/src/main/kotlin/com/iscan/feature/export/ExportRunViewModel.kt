@@ -68,6 +68,7 @@ internal class ExportRunViewModel
 
         fun markShared() {
             savedState[IS_DELIVERED] = true
+            viewModelScope.launch { service.markShared() }
         }
 
         /** Closes the result or the failure. */

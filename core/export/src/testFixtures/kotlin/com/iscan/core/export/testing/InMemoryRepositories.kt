@@ -1,4 +1,4 @@
-package com.iscan.core.export.provisional
+package com.iscan.core.export.testing
 
 import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.ExportColumn
@@ -16,8 +16,6 @@ import com.iscan.core.model.PromptError
 import com.iscan.core.model.PromptRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-
-// Until the tables exist, the application uses these too. They will then only serve the tests.
 
 /** Keeps prompts in memory, with the rules of [PromptRepository]. */
 class InMemoryPromptRepository(

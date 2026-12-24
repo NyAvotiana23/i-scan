@@ -5,6 +5,9 @@
     <string name="category_seed_flyer">Flyer</string>
     <string name="category_seed_book">Livre de salon</string>
 
+    <!-- Nom de départ du prompt fourni. L'utilisateur peut ensuite le changer. -->
+    <string name="prompt_seed_name">Recherche d’entreprises</string>
+
     <!-- Champ libre créé quand un livre avec plusieurs entreprises passe dans une catégorie à faces. Exemple : Entreprise 2. -->
     <string name="extra_company_name">Entreprise %1$d</string>
 </resources>

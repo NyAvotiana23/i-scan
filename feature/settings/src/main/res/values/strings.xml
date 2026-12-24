@@ -10,6 +10,12 @@
     <string name="settings_region_search">Chercher un pays</string>
     <string name="settings_label_length">Longueur du libellé</string>
     <string name="settings_label_length_help">Nombre maximum de caractères du libellé dans les noms des fichiers exportés.</string>
+    <string name="settings_prompts">Prompts</string>
+    <string name="settings_prompts_help">Texte de recherche joint aux exports, pour tous les documents ou par catégorie.</string>
+    <string name="settings_presets">Modèles d’export</string>
+    <string name="settings_presets_help">Exports habituels, à renommer ou à supprimer.</string>
+    <string name="settings_columns">Colonnes du CSV</string>
+    <string name="settings_columns_help">Colonnes à garder et leur ordre.</string>
     <string name="settings_restore_value">Rétablir : %1$s</string>
     <string name="settings_version">Version</string>
 

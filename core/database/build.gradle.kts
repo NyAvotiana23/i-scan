@@ -13,6 +13,11 @@ room3 {
     schemaDirectory("$projectDir/schemas")
 }
 
+// A test reads the shipped prompt from the sources, which Gradle does not track by itself.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/main/res/raw").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:extraction"))

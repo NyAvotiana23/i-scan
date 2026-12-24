@@ -9,7 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
-import com.iscan.core.export.provisional.FakeExportService
+import com.iscan.core.export.testing.FakeExportService
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ExportError
 import com.iscan.core.model.ExportOverview

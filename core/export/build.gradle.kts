@@ -1,23 +1,30 @@
 plugins {
     id("iscan.android.library")
     id("iscan.hilt")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
     namespace = "com.iscan.core.export"
-}
 
-// A test reads the shipped prompt from the sources, which Gradle does not track by itself.
-tasks.withType<Test>().configureEach {
-    inputs.dir("src/main/res/raw").withPathSensitivity(PathSensitivity.RELATIVE)
+    // Fake service and repositories in memory, for the tests of the other modules.
+    testFixtures.enable = true
+
+    // The logs do nothing in unit tests.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {
     api(project(":core:model"))
     // Flow is part of the public API.
     api(libs.kotlinx.coroutines.core)
+    implementation(project(":core:extraction"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(testFixtures(project(":core:export")))
+    testImplementation(testFixtures(project(":core:ui")))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

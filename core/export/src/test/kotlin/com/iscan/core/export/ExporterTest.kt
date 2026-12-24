@@ -1,5 +1,6 @@
 package com.iscan.core.export
 
+import com.iscan.core.model.ExportContent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
