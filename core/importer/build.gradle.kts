@@ -6,6 +6,9 @@ plugins {
 
 android {
     namespace = "com.iscan.core.importer"
+
+    // Fake service and reader, for the view model tests of the feature.
+    testFixtures.enable = true
 }
 
 dependencies {
@@ -14,6 +17,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(testFixtures(project(":core:importer")))
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)

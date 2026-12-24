@@ -51,7 +51,7 @@ class ImportImagePreparerTest {
 
     private suspend fun planOf(vararg sources: File): ImportPlan {
         val files =
-            ImportFileReader(context).read(sources.map { it.uri }).toList().map { (it as Outcome.Success).value }
+            ContentImportFileReader(context).read(sources.map { it.uri }).toList().map { (it as Outcome.Success).value }
         val preview = groupFiles(files, book, Grouping.AllInOneDocument) as Outcome.Success
         return preview.value.toPlan("test", categoryId = 1)
     }

@@ -10,7 +10,8 @@ data object LibraryRoute
 fun NavGraphBuilder.libraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
+    onImport: () -> Unit,
     onCategories: () -> Unit,
 ) {
-    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onCategories) }
+    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onImport, onCategories) }
 }

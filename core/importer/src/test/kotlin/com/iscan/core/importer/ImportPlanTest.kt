@@ -7,8 +7,8 @@ import org.junit.Test
 import java.time.OffsetDateTime
 
 class ImportPlanTest {
-    private val a = image("a.jpg").copy(originalDate = OffsetDateTime.parse("2026-12-05T14:32:10+01:00"))
-    private val book = pdf("p.pdf", 3)
+    private val a = sampleImage("a.jpg").copy(originalDate = OffsetDateTime.parse("2026-12-05T14:32:10+01:00"))
+    private val book = samplePdf("p.pdf", 3)
     private val failed = FailedFile(ImageUri("content://test/x"), "x.pdf", ImportError.PDF_PROTECTED)
     private val plan =
         groupFiles(listOf(a, book), faces(), Grouping.OneFilePerDocument, pdfPagesPerDocument = 2)
@@ -51,5 +51,18 @@ class ImportPlanTest {
             assertThrows(IllegalArgumentException::class.java) { ImportPlan.fromJson(json) }
         }
         assertThrows(IllegalArgumentException::class.java) { plan.copy(files = listOf(a)) }
+    }
+
+    @Test
+    fun `every file of a failed document is reported`() {
+        val b = sampleImage("b.jpg")
+        val pair = groupFiles(listOf(a, b), faces(), Grouping.AllInOneDocument).value().toPlan("pair", categoryId = 7)
+
+        val failures = pair.failuresOf(pair.documents.single(), b.uri, ImportError.UNREADABLE)
+
+        assertEquals(
+            listOf("a.jpg" to ImportError.DOCUMENT_INCOMPLETE, "b.jpg" to ImportError.UNREADABLE),
+            failures.map { it.name to it.error },
+        )
     }
 }

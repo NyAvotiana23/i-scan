@@ -11,6 +11,8 @@ import com.iscan.feature.category.categoryListScreen
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
+import com.iscan.feature.importer.ImportRoute
+import com.iscan.feature.importer.importScreen
 import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
@@ -29,11 +31,18 @@ fun IScanNavHost() {
         libraryScreen(
             onScan = { navController.navigate(CategoryPanelRoute) },
             onDocument = { navController.navigate(DocumentRoute(it)) },
+            onImport = { navController.navigate(ImportRoute) },
             onCategories = { navController.navigate(CategoryListRoute) },
         )
         categoryPanelScreen(
             onBack = back,
             onCategory = { scan(ScanTarget.NEW_DOCUMENT, it) },
+            onNewCategory = { navController.navigate(CategoryEditRoute()) },
+            // The import has its own choice of category: going back from it must lead to the library.
+            onImport = { navController.navigate(ImportRoute) { popUpTo<LibraryRoute>() } },
+        )
+        importScreen(
+            onClose = back,
             onNewCategory = { navController.navigate(CategoryEditRoute()) },
         )
         captureScreen(

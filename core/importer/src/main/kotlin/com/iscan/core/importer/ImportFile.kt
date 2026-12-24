@@ -30,6 +30,12 @@ enum class ImportError {
 
     /** Usually a full phone. */
     WRITE_FAILED,
+
+    /** The category was deleted, or its face limit lowered, after the import was confirmed. */
+    CATEGORY_CHANGED,
+
+    /** The file is fine, but another one of the same document failed. */
+    DOCUMENT_INCOMPLETE,
 }
 
 /** A file chosen by the user that can be imported. The file itself is never changed. */
@@ -64,6 +70,7 @@ data class FailedFile(
 )
 
 /** One image to import: a whole image file, or one page of a PDF. */
+@Serializable
 data class SourcePage(
     val file: ImportFile,
     /** Starts at 0. */

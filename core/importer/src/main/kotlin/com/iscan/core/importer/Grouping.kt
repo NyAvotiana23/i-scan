@@ -3,15 +3,20 @@ package com.iscan.core.importer
 import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
+import kotlinx.serialization.Serializable
 
 /** How the files of a batch become documents. [groupFiles] explains what happens to PDF files. */
+@Serializable
 sealed interface Grouping {
+    @Serializable
     data object OneFilePerDocument : Grouping
 
+    @Serializable
     data class ImagesPerDocument(
         val count: Int,
     ) : Grouping
 
+    @Serializable
     data object AllInOneDocument : Grouping
 
     companion object {

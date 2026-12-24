@@ -4,6 +4,8 @@
     <string name="scan_no_category_title">Aucune catégorie visible</string>
     <string name="scan_no_category_message">Créez une catégorie, ou réaffichez-en une depuis le menu Catégories de l’accueil.</string>
 
+    <string name="scan_import_existing">Importer des scans existants</string>
+
     <string name="scan_title">Scan</string>
     <string name="scan_opening">Ouverture du scanner…</string>
     <string name="scan_downloading_title">Installation du scanner</string>

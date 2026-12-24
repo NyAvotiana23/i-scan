@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportPreviewTest {
-    private val files = ('a'..'e').map { image("$it") }
+    private val files = ('a'..'e').map { sampleImage("$it") }
 
     /** Documents `[a, b]`, `[c, d]` and `[e]`, with identifiers 0, 1 and 2. */
     private val preview = groupFiles(files, faces(), Grouping.ImagesPerDocument(2)).value()
@@ -15,24 +15,21 @@ class ImportPreviewTest {
 
     @Test
     fun `documents can be reordered`() {
-        assertEquals(listOf(2, 0, 1), preview.moveDocument(2, toIndex = 0).documents.map { it.id })
-        assertEquals(listOf(1, 0, 2), preview.moveDocument(0, toIndex = 1).documents.map { it.id })
-        assertEquals(listOf(1, 2, 0), preview.moveDocument(0, toIndex = 99).documents.map { it.id })
+        assertEquals(listOf(2, 0, 1), preview.reorderDocuments(listOf(2, 0, 1)).documents.map { it.id })
+        // An order that forgets, repeats or invents a document is outdated.
+        for (ids in listOf(listOf(0, 1), listOf(0, 0, 1), listOf(0, 1, 3))) {
+            assertEquals(preview, preview.reorderDocuments(ids))
+        }
     }
 
     @Test
     fun `pages can be reordered in their document`() {
         assertEquals(
             listOf(listOf("b", "a"), listOf("c", "d"), listOf("e")),
-            preview.movePage(page(0), toIndex = 1).names,
+            preview.reorderPages(0, listOf(page(1), page(0))).names,
         )
-        assertTrue(
-            preview
-                .movePage(page(4), toIndex = 0)
-                .documents
-                .last()
-                .isIncomplete,
-        )
+        assertEquals(preview, preview.reorderPages(0, listOf(page(1))))
+        assertEquals(preview, preview.reorderPages(0, listOf(page(1), page(2))))
     }
 
     @Test
@@ -84,7 +81,7 @@ class ImportPreviewTest {
         val removed = preview.removeDocument(1)
 
         assertEquals(removed, removed.removeDocument(1))
-        assertEquals(removed, removed.moveDocument(1, toIndex = 0))
+        assertEquals(removed, removed.reorderDocuments(listOf(1, 0, 2)))
         assertEquals(removed, removed.split(1, atIndex = 1))
         assertEquals(removed, removed.removePage(page(2)))
     }
@@ -109,7 +106,7 @@ class ImportPreviewTest {
 
     @Test
     fun `a restored pdf respects the face limit`() {
-        val long = pdf("p.pdf", 3)
+        val long = samplePdf("p.pdf", 3)
 
         assertEquals(GroupingError.PdfSplitRequired(listOf(long), 1..2), preview.restore(long).error())
         assertEquals(

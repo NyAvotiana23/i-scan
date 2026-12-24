@@ -6,13 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GroupingTest {
-    private val a = image("a.jpg")
-    private val b = image("b.jpg")
-    private val c = image("c.jpg")
+    private val a = sampleImage("a.jpg")
+    private val b = sampleImage("b.jpg")
+    private val c = sampleImage("c.jpg")
 
     @Test
     fun `a hundred images front and back give fifty documents in order`() {
-        val files = (1..100).map { image("scan $it.jpg") }.shuffled().sortedNaturally()
+        val files = (1..100).map { sampleImage("scan $it.jpg") }.shuffled().sortedNaturally()
 
         val preview = groupFiles(files, faces(), Grouping.ImagesPerDocument(2)).value()
 
@@ -60,7 +60,7 @@ class GroupingTest {
 
     @Test
     fun `a pdf gives one document in a category with pages`() {
-        val preview = groupFiles(listOf(pdf("book.pdf", 200)), pages, Grouping.OneFilePerDocument).value()
+        val preview = groupFiles(listOf(samplePdf("book.pdf", 200)), pages, Grouping.OneFilePerDocument).value()
 
         assertEquals(1, preview.documents.size)
         assertEquals(
@@ -76,13 +76,13 @@ class GroupingTest {
     fun `a pdf within the face limit gives one document`() {
         assertEquals(
             listOf(listOf("p.pdf#1", "p.pdf#2")),
-            groupFiles(listOf(pdf("p.pdf", 2)), faces(), Grouping.OneFilePerDocument).value().names,
+            groupFiles(listOf(samplePdf("p.pdf", 2)), faces(), Grouping.OneFilePerDocument).value().names,
         )
     }
 
     @Test
     fun `a pdf above the face limit must be split`() {
-        val long = pdf("p.pdf", 5)
+        val long = samplePdf("p.pdf", 5)
         val files = listOf(a, long)
 
         assertEquals(
@@ -103,7 +103,7 @@ class GroupingTest {
 
     @Test
     fun `a pdf between images stays apart and ends their group`() {
-        val files = listOf(a, pdf("p.pdf", 1), b, c)
+        val files = listOf(a, samplePdf("p.pdf", 1), b, c)
 
         val preview = groupFiles(files, faces(), Grouping.ImagesPerDocument(2)).value()
 
@@ -115,7 +115,7 @@ class GroupingTest {
     fun `images and pdf pages follow each other in a single document`() {
         assertEquals(
             listOf(listOf("a.jpg", "p.pdf#1", "p.pdf#2", "b.jpg")),
-            groupFiles(listOf(a, pdf("p.pdf", 2), b), pages, Grouping.AllInOneDocument).value().names,
+            groupFiles(listOf(a, samplePdf("p.pdf", 2), b), pages, Grouping.AllInOneDocument).value().names,
         )
     }
 
@@ -129,7 +129,7 @@ class GroupingTest {
 
     @Test
     fun `the default grouping depends on the organization`() {
-        val book = pdf("p.pdf", 9)
+        val book = samplePdf("p.pdf", 9)
         assertEquals(Grouping.OneFilePerDocument, Grouping.defaultFor(Organization.FACES, listOf(a, b)))
         assertEquals(Grouping.AllInOneDocument, Grouping.defaultFor(Organization.PAGES, listOf(a, b)))
         assertEquals(Grouping.AllInOneDocument, Grouping.defaultFor(Organization.PAGES, listOf(a, book)))

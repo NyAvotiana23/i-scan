@@ -23,7 +23,7 @@ import java.time.OffsetDateTime
 class ImportFileReaderTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val created = mutableListOf<File>()
-    private val reader = ImportFileReader(context)
+    private val reader = ContentImportFileReader(context)
 
     private fun newFile(name: String): File = File(context.cacheDir, name).also { created += it }
 

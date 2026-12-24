@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DuplicatesTest {
-    private val new = image("new.jpg")
-    private val known = image("known.jpg")
-    private val copy = image("copy.jpg").copy(sha256 = new.sha256)
+    private val new = sampleImage("new.jpg")
+    private val known = sampleImage("known.jpg")
+    private val copy = sampleImage("copy.jpg").copy(sha256 = new.sha256)
     private val files = listOf(new, known, copy)
     private val duplicates = findDuplicates(files, setOf(known.sha256))
 

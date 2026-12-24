@@ -9,7 +9,7 @@ class NaturalOrderTest {
             expected.toList(),
             expected
                 .reversed()
-                .map(::image)
+                .map(::sampleImage)
                 .sortedNaturally()
                 .map { it.name },
         )
@@ -18,7 +18,7 @@ class NaturalOrderTest {
             expected
                 .toList()
                 .shuffled()
-                .map(::image)
+                .map(::sampleImage)
                 .sortedNaturally()
                 .map { it.name },
         )

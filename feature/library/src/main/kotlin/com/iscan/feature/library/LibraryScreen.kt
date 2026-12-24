@@ -35,6 +35,7 @@ private enum class LibraryDialog { DELETE, MOVE }
 internal fun LibraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
+    onImport: () -> Unit,
     onCategories: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -53,7 +54,7 @@ internal fun LibraryScreen(
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
             } else {
-                LibraryTopBar(onCategories)
+                LibraryTopBar(onImport, onCategories)
             }
         },
         bottomBar = {

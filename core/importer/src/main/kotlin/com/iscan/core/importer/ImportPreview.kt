@@ -1,8 +1,10 @@
 package com.iscan.core.importer
 
 import com.iscan.core.model.Outcome
+import kotlinx.serialization.Serializable
 
 /** A document of the preview: one face or page per element of [pages]. */
+@Serializable
 data class DocumentDraft(
     /** Stays the same through every change and is never given again in the same preview. */
     val id: Int,
@@ -17,26 +19,37 @@ data class DocumentDraft(
  * A change that no longer makes sense, for example on a document removed by a first tap, returns the same
  * preview. A document never becomes empty: it disappears with its last page.
  */
+@Serializable
 data class ImportPreview(
     val documents: List<DocumentDraft>,
     /** Null when the category has no limit. */
     val maxFaces: Int?,
     private val nextId: Int = 0,
 ) {
-    /** Moves a document to [toIndex] in the list. */
-    fun moveDocument(
-        id: Int,
-        toIndex: Int,
-    ): ImportPreview {
-        val moved = documents.find { it.id == id } ?: return this
-        return copy(documents = (documents - moved).inserting(moved, toIndex))
+    /** Gives the documents a new order; [ids] must list them all. */
+    fun reorderDocuments(ids: List<Int>): ImportPreview {
+        val byId = documents.associateBy { it.id }
+        return if (ids.size == byId.size &&
+            ids.toSet() == byId.keys
+        ) {
+            copy(documents = ids.map(byId::getValue))
+        } else {
+            this
+        }
     }
 
-    /** Moves a page to [toIndex] in its document. */
-    fun movePage(
-        page: SourcePage,
-        toIndex: Int,
-    ): ImportPreview = editDocumentOf(page) { it.copy(pages = (it.pages - page).inserting(page, toIndex)) }
+    /** Gives the pages of a document a new order; [pages] must list them all. */
+    fun reorderPages(
+        id: Int,
+        pages: List<SourcePage>,
+    ): ImportPreview =
+        copy(
+            documents =
+                documents.map {
+                    val isSameContent = it.pages.size == pages.size && it.pages.toSet() == pages.toSet()
+                    if (it.id == id && isSameContent) it.copy(pages = pages) else it
+                },
+        )
 
     /** Cuts a document in two; the page at [atIndex] becomes the first of the new one. */
     fun split(
@@ -115,8 +128,3 @@ data class ImportPreview(
                     .filter { it.pages.isNotEmpty() },
         )
 }
-
-private fun <T> List<T>.inserting(
-    element: T,
-    index: Int,
-): List<T> = toMutableList().apply { add(index.coerceIn(0, size), element) }

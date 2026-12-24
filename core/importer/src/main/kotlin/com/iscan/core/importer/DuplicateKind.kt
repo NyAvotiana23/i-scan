@@ -2,6 +2,7 @@ package com.iscan.core.importer
 
 import com.iscan.core.model.ImageUri
 
+/** Why a file is left out at first. */
 enum class DuplicateKind {
     /** Its fingerprint belongs to a document already in the library. */
     ALREADY_IMPORTED,

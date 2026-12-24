@@ -20,6 +20,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.Organization
+import com.iscan.core.ui.HelpText
+import com.iscan.core.ui.RadioRow
+import com.iscan.core.ui.SectionTitle
 import com.iscan.core.ui.R as UiR
 
 /** The only questions asked for a new category. */

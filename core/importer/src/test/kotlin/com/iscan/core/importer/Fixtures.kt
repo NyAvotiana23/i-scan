@@ -1,18 +1,9 @@
 package com.iscan.core.importer
 
 import com.iscan.core.model.CategorySettings
-import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
 import org.junit.Assert.assertTrue
-
-internal fun image(name: String): ImportFile =
-    ImportFile(ImageUri("content://test/$name"), name, ImportFormat.JPEG, sizeBytes = 1, sha256 = "hash of $name")
-
-internal fun pdf(
-    name: String,
-    pageCount: Int,
-): ImportFile = image(name).copy(format = ImportFormat.PDF, pageCount = pageCount)
 
 internal fun faces(maxFaces: Int = 2) =
     CategorySettings("Carte", Organization.FACES, prefix = "carte", folder = "cartes", maxFaces = maxFaces)

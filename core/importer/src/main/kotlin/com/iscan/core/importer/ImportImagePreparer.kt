@@ -73,7 +73,7 @@ class ImportImagePreparer
         ): ImageUri {
             if (file.format == ImportFormat.JPEG) return file.uri
             if (file.format == ImportFormat.PDF) {
-                pdfs.open(file.uri).renderPage(page).writeJpegAndRecycle(target)
+                pdfs.open(file.uri).renderPage(page, ImportConfig.PDF_PAGE_LONG_SIDE_PX).writeJpegAndRecycle(target)
             } else {
                 decodeOpaque(file.uri).writeJpegAndRecycle(target)
                 copyOrientation(file.uri, target)
@@ -123,10 +123,13 @@ internal fun sampleSizeFor(
     return sample
 }
 
-private fun PdfRenderer.renderPage(index: Int): Bitmap =
+internal fun PdfRenderer.renderPage(
+    index: Int,
+    longSidePx: Int,
+): Bitmap =
     try {
         openPage(index).use { page ->
-            val scale = ImportConfig.PDF_PAGE_LONG_SIDE_PX.toDouble() / max(page.width, page.height)
+            val scale = longSidePx.toDouble() / max(page.width, page.height)
             val bitmap =
                 createBitmap(
                     (page.width * scale).roundToInt().coerceAtLeast(1),

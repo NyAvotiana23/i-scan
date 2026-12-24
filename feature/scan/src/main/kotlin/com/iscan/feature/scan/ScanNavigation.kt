@@ -40,8 +40,9 @@ fun NavGraphBuilder.categoryPanelScreen(
     onBack: () -> Unit,
     onCategory: (Long) -> Unit,
     onNewCategory: () -> Unit,
+    onImport: () -> Unit,
 ) {
-    composable<CategoryPanelRoute> { CategoryPanelScreen(onBack, onCategory, onNewCategory) }
+    composable<CategoryPanelRoute> { CategoryPanelScreen(onBack, onCategory, onNewCategory, onImport) }
 }
 
 /** [onClose] leaves without showing a document, [onFinish] once the user has saved what they wanted. */
