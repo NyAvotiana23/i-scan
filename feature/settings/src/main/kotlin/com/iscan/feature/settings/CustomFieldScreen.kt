@@ -45,10 +45,11 @@ import com.iscan.core.ui.R as UiR
 @Composable
 internal fun CustomFieldScreen(
     onBack: () -> Unit,
+    onSaved: () -> Unit,
     viewModel: CustomFieldViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val close by rememberUpdatedState(onBack)
+    val close by rememberUpdatedState(onSaved)
     LaunchedEffect(state.step) { if (state.step == CustomFieldState.Step.CLOSED) close() }
     Scaffold(
         topBar = {

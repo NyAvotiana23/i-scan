@@ -34,6 +34,11 @@ class LibraryViewModelTest {
             categories = listOf(card, flyer, empty),
         )
     private val recovery = FakeScanRecovery()
+    private val twoPending =
+        listOf(
+            PendingScan(BatchId("a"), DocumentError.NotFound),
+            PendingScan(BatchId("b"), DocumentError.CategoryNotFound),
+        )
     private val viewModel by lazy {
         LibraryViewModel(
             SavedStateHandle(),
@@ -101,14 +106,25 @@ class LibraryViewModelTest {
         }
 
     @Test
-    fun retriesInterruptedScans() =
+    fun retriesOneInterruptedScanAtATime() =
         runTest {
-            recovery.pending.value = listOf(PendingScan(BatchId("a"), DocumentError.NotFound))
-            viewModel.interrupted.first { it.pending.size == 1 }
+            recovery.pending.value = twoPending
 
-            viewModel.retryInterrupted()
+            viewModel.retryInterrupted(BatchId("b"))
 
-            viewModel.interrupted.first { it.pending.isEmpty() && it.recoveredCount == 1 }
+            val interrupted = viewModel.interrupted.first { it.recoveredCount == 1 }
+            assertEquals(twoPending.take(1), interrupted.pending)
+        }
+
+    @Test
+    fun givesUpOnlyTheChosenScan() =
+        runTest {
+            recovery.pending.value = twoPending
+
+            viewModel.discardInterrupted(BatchId("a"))
+
+            assertEquals(listOf(BatchId("a")), recovery.discarded)
+            assertEquals(twoPending.drop(1), viewModel.interrupted.first { it.pending.size == 1 }.pending)
         }
 
     @Test

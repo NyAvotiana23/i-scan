@@ -2,6 +2,7 @@ package com.iscan.feature.document
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,13 +34,14 @@ internal class ContentModels(
 @Composable
 internal fun DocumentScreen(
     onBack: () -> Unit,
+    onDeleted: () -> Unit,
     scans: DocumentScans,
     startsCorrecting: Boolean = false,
     viewModel: DocumentViewModel = hiltViewModel(),
     models: ContentModels = rememberContentModels(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val close by rememberUpdatedState(onBack)
+    val close by rememberUpdatedState(onDeleted)
     when (val current = state) {
         DocumentState.Loading -> {
             Scaffold(topBar = { BackTopBar("", onBack) }) { LoadingState(Modifier.padding(it)) }
@@ -82,6 +84,8 @@ private fun DocumentViews(
     models: ContentModels,
     scans: DocumentScans,
 ) {
+    // Kept here to find the same page again after closing one.
+    val pageListState = rememberLazyGridState()
     val document = state.document
     val menu: @Composable (Long?) -> Unit = { partId ->
         DocumentMenu(document, partId) { action ->
@@ -115,6 +119,7 @@ private fun DocumentViews(
                     ),
                 menu = { menu(null) },
                 messages = messageHost,
+                gridState = pageListState,
             )
         }
 

@@ -34,14 +34,8 @@
         <item quantity="one">Un scan interrompu a été enregistré.</item>
         <item quantity="other">%1$d scans interrompus ont été enregistrés.</item>
     </plurals>
-    <plurals name="library_pending">
-        <item quantity="one">Un scan est en attente d’enregistrement.</item>
-        <item quantity="other">%1$d scans sont en attente d’enregistrement.</item>
-    </plurals>
-    <plurals name="library_discard_title">
-        <item quantity="one">Abandonner le scan en attente ?</item>
-        <item quantity="other">Abandonner %1$d scans en attente ?</item>
-    </plurals>
-    <string name="library_discard">Abandonner</string>
-    <string name="library_discard_message">Les images qui n’ont pas pu être enregistrées seront effacées du téléphone.</string>
+    <string name="library_pending">Un scan est en attente d’enregistrement.</string>
+    <string name="library_pending_of">Scan en attente %1$d/%2$d.</string>
+    <string name="library_pending_document_missing">Le document ou la page à compléter a été supprimé.</string>
+    <string name="library_pending_category_missing">Sa catégorie a été supprimée.</string>
 </resources>

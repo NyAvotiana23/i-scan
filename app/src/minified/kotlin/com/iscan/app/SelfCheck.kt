@@ -22,13 +22,18 @@ import com.iscan.core.model.FieldType
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.ScanPreparation
+import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.SearchRepository
+import com.iscan.core.scanner.DocumentScanner
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -39,7 +44,8 @@ private const val PHONE = "01 23 45 67 89"
 private const val QR_CONTENT = "https://exemple.fr/salon"
 
 /**
- * Checks the application as R8 leaves it: start, real recognition, codes, values and search.
+ * Checks the application as R8 leaves it: start, real recognition, codes, values, search, and preparation
+ * of the real scanner.
  *
  * It is part of the application, not of a separate test package: a test package would need rules that keep code
  * R8 removes from the published version.
@@ -55,6 +61,8 @@ class SelfCheck : Instrumentation() {
         fun contents(): ContentRepository
 
         fun search(): SearchRepository
+
+        fun scanner(): DocumentScanner
     }
 
     override fun onCreate(arguments: Bundle?) {
@@ -65,34 +73,47 @@ class SelfCheck : Instrumentation() {
     override fun onStart() {
         super.onStart()
         // Any failure, of any kind, must reach the output read by the CI.
-        val problem = runCatching { check() }.exceptionOrNull()
-        problem?.let { Log.e(TAG, "Failed", it) }
-        val message = if (problem == null) "SELF_CHECK_OK" else "SELF_CHECK_FAILED: $problem"
+        val result = runCatching { check() }
+        result.exceptionOrNull()?.let { Log.e(TAG, "Failed", it) }
+        val message = result.fold({ "SELF_CHECK_OK, scanner: $it" }, { "SELF_CHECK_FAILED: $it" })
         finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, message) })
     }
 
-    private fun check() {
+    /** Returns how the preparation of the scanner ended. */
+    private fun check(): String {
         val intent = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivitySync(intent)
+        val activity = startActivitySync(intent)
         val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
-        runBlocking {
-            withTimeout(2.minutes) {
-                val content = dependencies.readCard(drawCard(targetContext))
-                val image =
-                    content.parts
-                        .single()
-                        .images
-                        .single()
-                check(image.status == OcrStatus.DONE) { "Status ${image.status}" }
-                check(image.codes.map { it.content } == listOf(QR_CONTENT)) { "Codes ${image.codes}" }
-                val phones = content.valuesOf(FieldType.PHONE)
-                check(phones == listOf(PHONE)) { "Phones $phones in ${image.text}" }
-                val sites = content.valuesOf(FieldType.WEBSITE)
-                check(sites == listOf(QR_CONTENT)) { "Sites $sites" }
-                val found = dependencies.search().search("0123456789").first()
-                check(found.any { it.id == content.documentId }) { "Not found by its number" }
+        return runBlocking {
+            withTimeout(3.minutes) {
+                dependencies.checkReading()
+                dependencies.scanner().check(activity)
             }
         }
+    }
+
+    private suspend fun Dependencies.checkReading() {
+        val content = readCard(drawCard(targetContext))
+        val image =
+            content.parts
+                .single()
+                .images
+                .single()
+        check(image.status == OcrStatus.DONE) { "Status ${image.status}" }
+        check(image.codes.map { it.content } == listOf(QR_CONTENT)) { "Codes ${image.codes}" }
+        val phones = content.valuesOf(FieldType.PHONE)
+        check(phones == listOf(PHONE)) { "Phones $phones in ${image.text}" }
+        val sites = content.valuesOf(FieldType.WEBSITE)
+        check(sites == listOf(QR_CONTENT)) { "Sites $sites" }
+        val found = search().search("0123456789").first()
+        check(found.any { it.id == content.documentId }) { "Not found by its number" }
+    }
+
+    private suspend fun DocumentScanner.check(activity: Activity): String {
+        val end = prepare(activity, pageLimit = 2).onEach { Log.i(TAG, "Scanner: ${it.name()}") }.last()
+        // The scanner turns any exception into UNKNOWN: that is how a class removed by R8 shows.
+        check(end != ScanPreparation.Unavailable(ScannerProblem.UNKNOWN)) { "Scanner failed" }
+        return end.name()
     }
 
     private suspend fun Dependencies.readCard(card: File): DocumentContent {
@@ -131,4 +152,12 @@ class SelfCheck : Instrumentation() {
     }
 
     private fun unscaled() = BitmapFactory.Options().apply { inScaled = false }
+
+    // R8 renames the classes.
+    private fun ScanPreparation.name(): String =
+        when (this) {
+            is ScanPreparation.Downloading -> "downloading $percent"
+            is ScanPreparation.Ready -> "ready"
+            is ScanPreparation.Unavailable -> "unavailable, $problem"
+        }
 }

@@ -18,6 +18,7 @@ import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.StorageMonitor
 import com.iscan.core.scanner.DocumentScanner
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -43,6 +43,7 @@ internal class CaptureViewModel
         private val session = CaptureSession(savedState)
         private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Preparing)
         val state: StateFlow<CaptureState> = mutableState.asStateFlow()
+        private var following: Job? = null
 
         init {
             // Android can recreate this view model while the scanner is open, or while images are being saved.
@@ -60,7 +61,7 @@ internal class CaptureViewModel
                 mutableState.value = CaptureState.LowSpace
                 return
             }
-            val limit = pageLimit()
+            val limit = session.pageLimit(categories, documents)
             if (limit == null || limit < 1) {
                 mutableState.value = CaptureState.TargetMissing
             } else {
@@ -98,12 +99,16 @@ internal class CaptureViewModel
             }
         }
 
+        /** The scanner always answers before the screen comes back: without an answer, it is no longer there. */
+        fun onScreenResumed() {
+            if (state.value == CaptureState.Scanning) onScanResult(ScanResult.Failed)
+        }
+
         fun save() {
-            val images = session.images
             session.step = CaptureSession.Step.SAVING
-            mutableState.value = CaptureState.Saving(images.size)
+            mutableState.value = CaptureState.Saving(session.images.size)
             viewModelScope.launch {
-                when (val outcome = saveImages(images)) {
+                when (val outcome = session.saveImages(documents)) {
                     is Outcome.Success -> {
                         session.images = emptyList()
                         session.saved = outcome.value
@@ -118,10 +123,14 @@ internal class CaptureViewModel
             }
         }
 
-        /** Gives up images that could not be saved, or a scan that was cancelled. */
+        /** Deletes the images that could not be saved. */
+        fun discardScan() {
+            state.value.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
+            leaveScan()
+        }
+
+        /** Images already kept on the phone stay there: the home screen offers to save them. */
         fun leaveScan() {
-            val error = (state.value as? CaptureState.NotSaved)?.error as? DocumentError.Storage
-            error?.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
             session.images = emptyList()
             if (session.saved == null) {
                 mutableState.value = CaptureState.Closed
@@ -133,43 +142,12 @@ internal class CaptureViewModel
 
         /** Opens the scanner again: next document of the same category, or next pages of the same book. */
         fun scanNext(document: Document) {
+            following?.cancel()
             when (document.category.settings.organization) {
                 Organization.FACES -> session.aimAt(ScanTarget.NEW_DOCUMENT, document.category.id)
                 Organization.PAGES -> session.aimAt(ScanTarget.MORE_PARTS, document.id)
             }
             retryPreparation(session.ignoresLowSpace)
-        }
-
-        private suspend fun pageLimit(): Int? =
-            when (session.target) {
-                ScanTarget.NEW_DOCUMENT -> {
-                    categories
-                        .observe(session.targetId)
-                        .first()
-                        ?.settings
-                        ?.scanLimit
-                }
-
-                ScanTarget.MORE_PARTS -> {
-                    documents.observe(session.targetId).first()?.scanLimit
-                }
-
-                ScanTarget.MORE_IMAGES, ScanTarget.REPLACE_PART -> {
-                    1
-                }
-            }
-
-        /** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
-        private suspend fun saveImages(images: List<ImageUri>): Outcome<SavedScan?, DocumentError> {
-            val id = session.targetId
-            val batch = session.batchId
-            val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
-            return when (session.target) {
-                ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
-                ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
-                ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
-                ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
-            }
         }
 
         private suspend fun showSaved() {
@@ -185,15 +163,55 @@ internal class CaptureViewModel
                 mutableState.value = CaptureState.Closed
                 return
             }
-            val saved = CaptureState.Saved(document, missing)
-            mutableState.value = saved
-            // The text is read meanwhile: its label can then be corrected. Stops as soon as another scan starts.
-            updates
-                .filterNotNull()
-                .takeWhile { (state.value as? CaptureState.Saved)?.document?.id == document.id }
-                .collect { mutableState.value = saved.copy(document = it) }
+            mutableState.value = CaptureState.Saved(document, missing)
+            follow(updates.filterNotNull(), missing)
+        }
+
+        /** The text is read while the confirmation is shown: its label can then be corrected. */
+        private fun follow(
+            updates: Flow<Document>,
+            missing: List<Int>,
+        ) {
+            following?.cancel()
+            following =
+                viewModelScope.launch { updates.collect { mutableState.value = CaptureState.Saved(it, missing) } }
         }
     }
+
+private suspend fun CaptureSession.pageLimit(
+    categories: CategoryRepository,
+    documents: DocumentRepository,
+): Int? =
+    when (target) {
+        ScanTarget.NEW_DOCUMENT -> {
+            categories
+                .observe(targetId)
+                .first()
+                ?.settings
+                ?.scanLimit
+        }
+
+        ScanTarget.MORE_PARTS -> {
+            documents.observe(targetId).first()?.scanLimit
+        }
+
+        ScanTarget.MORE_IMAGES, ScanTarget.REPLACE_PART -> {
+            1
+        }
+    }
+
+/** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
+private suspend fun CaptureSession.saveImages(documents: DocumentRepository): Outcome<SavedScan?, DocumentError> {
+    val id = targetId
+    val batch = batchId
+    val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
+    return when (target) {
+        ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
+        ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
+        ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
+        ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
+    }
+}
 
 private fun Outcome<Unit, DocumentError>.withoutDocument(): Outcome<SavedScan?, DocumentError> =
     when (this) {

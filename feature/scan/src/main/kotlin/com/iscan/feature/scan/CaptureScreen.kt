@@ -26,6 +26,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.ui.BackTopBar
 
@@ -68,6 +72,7 @@ internal fun CaptureScreen(
                 onRetryScan = viewModel::retryPreparation,
                 onRetrySave = viewModel::save,
                 onLeave = viewModel::leaveScan,
+                onDiscard = viewModel::discardScan,
             )
         }
 
@@ -87,6 +92,9 @@ private fun ScannerHost(
     val activity: Activity? = LocalActivity.current
     val close by rememberUpdatedState(onClose)
     val launcher = rememberLauncherForActivityResult(viewModel.scanner.contract, viewModel::onScanResult)
+    // The lifecycle of the screen would not do: it also resumes at the end of the opening animation.
+    val owner = activity as? LifecycleOwner ?: LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, owner) { viewModel.onScreenResumed() }
     val isPreparing = state == CaptureState.Preparing || state is CaptureState.Downloading
 
     LaunchedEffect(isPreparing, activity) {
@@ -115,11 +123,9 @@ private fun CaptureProgress(
     state: CaptureState,
     onClose: () -> Unit,
 ) {
-    // Leaving now would hide a failure to save.
-    val isSaving = state is CaptureState.Saving
-    BackHandler(enabled = isSaving) {}
+    BackHandler(enabled = state.mustStay) {}
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.scan_title), onBack = { if (!isSaving) onClose() }) },
+        topBar = { BackTopBar(stringResource(R.string.scan_title), onBack = { if (!state.mustStay) onClose() }) },
     ) { padding ->
         Column(
             modifier = Modifier.padding(padding).fillMaxSize().padding(horizontal = 32.dp),

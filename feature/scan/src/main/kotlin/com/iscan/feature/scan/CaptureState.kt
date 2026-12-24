@@ -1,5 +1,6 @@
 package com.iscan.feature.scan
 
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.Document
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ScanLaunch
@@ -48,3 +49,14 @@ internal sealed interface CaptureState {
     /** Nothing more to do here: the screen must close. */
     data object Closed : CaptureState
 }
+
+/** Leaving now would lose the images that the scanner is about to give, or hide a failure to save them. */
+internal val CaptureState.mustStay: Boolean
+    get() = this is CaptureState.Ready || this == CaptureState.Scanning || this is CaptureState.Saving
+
+/** The images are safe on the phone, and wait on the home screen. */
+internal val CaptureState.canWait: Boolean
+    get() = pendingBatch != null
+
+internal val CaptureState.pendingBatch: BatchId?
+    get() = ((this as? CaptureState.NotSaved)?.error as? DocumentError.Storage)?.pendingBatch

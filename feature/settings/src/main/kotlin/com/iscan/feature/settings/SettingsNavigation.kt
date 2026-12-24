@@ -1,6 +1,5 @@
 package com.iscan.feature.settings
 
-import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
@@ -19,27 +18,30 @@ internal data class BuiltInFieldRoute(
 
 /** [fieldId] is null to create a field. It is read back from the saved state by the view models. */
 @Serializable
-internal data class CustomFieldRoute(
+data class CustomFieldRoute(
     val fieldId: Long? = null,
 )
 
-/** The settings and every screen that is only reached from them. */
+/**
+ * The settings and every screen that is only reached from them.
+ *
+ * [onSaved] closes the screen of a field by itself, [onBack] at the request of the user.
+ */
 fun NavGraphBuilder.settingsScreens(
-    navController: NavController,
+    onBack: () -> Unit,
+    onOpen: (route: Any) -> Unit,
+    onSaved: () -> Unit,
     onCategories: () -> Unit,
 ) {
-    val back: () -> Unit = { navController.popBackStack() }
-    composable<SettingsRoute> {
-        SettingsScreen(back, onCategories, onFields = { navController.navigate(FieldListRoute) })
-    }
+    composable<SettingsRoute> { SettingsScreen(onBack, onCategories, onFields = { onOpen(FieldListRoute) }) }
     composable<FieldListRoute> {
         FieldListScreen(
-            onBack = back,
-            onBuiltIn = { navController.navigate(BuiltInFieldRoute(it.name)) },
-            onCustom = { navController.navigate(CustomFieldRoute(it)) },
-            onNew = { navController.navigate(CustomFieldRoute()) },
+            onBack = onBack,
+            onBuiltIn = { onOpen(BuiltInFieldRoute(it.name)) },
+            onCustom = { onOpen(CustomFieldRoute(it)) },
+            onNew = { onOpen(CustomFieldRoute()) },
         )
     }
-    composable<BuiltInFieldRoute> { BuiltInFieldScreen(back) }
-    composable<CustomFieldRoute> { CustomFieldScreen(back) }
+    composable<BuiltInFieldRoute> { BuiltInFieldScreen(onBack) }
+    composable<CustomFieldRoute> { CustomFieldScreen(onBack, onSaved) }
 }
