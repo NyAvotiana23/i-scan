@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.DocumentError
+import com.iscan.core.model.ImageUri
 import com.iscan.core.model.ImportFailure
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.Organization
@@ -30,7 +31,7 @@ class ImportRunnerTest {
     private val root = File(context.cacheDir, "runner-test")
     private val temporary = File(context.cacheDir, "import")
     private val store = MemoryImportStore()
-    private val runner = ImportRunner(context, ImportImagePreparer(context), store, UriGrants(context))
+    private val runner = ImportRunner(context, ImportImagePreparer(), store, UriGrants(context))
     private val book = CategorySettings("Livre", Organization.PAGES, prefix = "livre", folder = "livres")
 
     @Before
@@ -50,9 +51,14 @@ class ImportRunnerTest {
     private fun image(name: String) = File(root, name).writeHalfTransparent(Bitmap.CompressFormat.PNG)
 
     /** One document per file. */
-    private suspend fun begin(vararg sources: File): ImportPlan {
-        val read = ContentImportFileReader(context).read(sources.map { it.uri }).toList()
-        val preview = groupFiles(read.map { (it as Outcome.Success).value }, book, Grouping.OneFilePerDocument)
+    private suspend fun begin(vararg sources: File): ImportPlan = begin(sources.map { it.uri }, book)
+
+    private suspend fun begin(
+        uris: List<ImageUri>,
+        settings: CategorySettings,
+    ): ImportPlan {
+        val files = ContentImportFileReader(context).read(uris).toList().map { (it as Outcome.Success).value }
+        val preview = groupFiles(files, settings, Grouping.OneFilePerDocument, pdfPagesPerDocument = 1)
         val plan = (preview as Outcome.Success).value.toPlan("test", categoryId = 1)
         store.add(plan.id, plan.toJson())
         return plan
@@ -130,6 +136,61 @@ class ImportRunnerTest {
 
             assertEquals(listOf(null, null), failures())
             assertEquals(2, store.created.size)
+        }
+
+    /** Like a cloud application: the file is gone after the first document, so it was read once only. */
+    @Test
+    fun aPdfCutInSeveralDocumentsIsOnlyOpenedOnce() =
+        runTest {
+            val pdf = File(context.cacheDir, "stream.pdf").writePdf(listOf(Color.RED, Color.GREEN, Color.BLUE))
+            val card = CategorySettings("Carte", Organization.FACES, prefix = "carte", folder = "cartes", maxFaces = 1)
+            begin(listOf(ImageUri(StreamProvider.uriOf(pdf))), card)
+            store.onCreate = {
+                pdf.delete()
+                null
+            }
+
+            runner.run()
+
+            assertEquals(listOf(null, null, null), failures())
+        }
+
+    @Test
+    fun aFullPhoneSuspendsTheImportUntilTheUserMakesRoom() =
+        runTest {
+            begin(image("a.png"), image("b.png"), image("c.png"))
+            store.onCreate = { key ->
+                DocumentError.Storage(StorageError.NOT_ENOUGH_SPACE).takeIf { key == "test-1" }
+            }
+
+            assertTrue(runner.run())
+
+            assertEquals(ImportState.SUSPENDED, store.import.value?.state)
+            assertEquals(listOf(null), failures())
+            assertTrue(temporary.listFiles().isNullOrEmpty())
+            assertTrue(runner.run())
+            assertEquals(1, store.created.size)
+
+            store.onCreate = { null }
+            store.reopen("test")
+            runner.run()
+
+            assertEquals(ImportState.DONE, store.import.value?.state)
+            assertEquals(listOf(null, null, null), failures())
+        }
+
+    @Test
+    fun theProgressCountsTheCopyToo() =
+        runTest {
+            begin(pdf("b.pdf"))
+            var beforeCopy = -1
+            store.onStart = { beforeCopy = runner.progress.value?.images ?: -1 }
+
+            runner.run()
+
+            // Two pages drawn out of six steps, then everything is copied and converted.
+            assertEquals(0, beforeCopy)
+            assertEquals(DocumentProgress("test-0", 2), runner.progress.value)
         }
 
     @Test

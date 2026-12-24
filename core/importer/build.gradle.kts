@@ -6,6 +6,8 @@ plugins {
 
 android {
     namespace = "com.iscan.core.importer"
+    // Android only gives empty methods to unit tests: they must not fail for writing in the log.
+    testOptions.unitTests.isReturnDefaultValues = true
 
     // Fake service and reader, for the view model tests of the feature.
     testFixtures.enable = true

@@ -30,7 +30,7 @@ enum class ImportError {
 
     NOT_ENOUGH_MEMORY,
 
-    /** Usually a full phone. */
+    NOT_ENOUGH_SPACE,
     WRITE_FAILED,
 
     /** The category was deleted, or its face limit lowered, after the import was confirmed. */

@@ -32,7 +32,14 @@ object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
 }
 
 /** The name is saved in the database: never rename one. */
-enum class ImportState { RUNNING, DONE, CANCELLED }
+enum class ImportState {
+    RUNNING,
+
+    /** The phone is full: the import waits for the user to make room. */
+    SUSPENDED,
+    DONE,
+    CANCELLED,
+}
 
 /** An import as it is kept on the phone. */
 data class StoredImport(
@@ -90,27 +97,32 @@ interface ImportStore {
     /**
      * Creates a document with all of [images], or nothing, and saves [key] in the same transaction.
      *
-     * A second call with the same key gives the first result again. Refused once the import is over.
+     * A second call with the same key gives the first result again. Refused unless the import is running.
+     * [onStep] is the one of [ImageStore.prepare].
      */
     suspend fun createDocument(
         id: String,
         key: String,
         categoryId: Long,
         images: List<ImportedImage>,
+        onStep: StepListener = { _, _ -> },
     ): Outcome<SavedScan, DocumentError>
 
-    /** Records that a document cannot be created. Does nothing once the import is over. */
+    /** Records that a document cannot be created. Does nothing unless the import is running. */
     suspend fun fail(
         id: String,
         key: String,
         failure: ImportFailure,
     )
 
-    /** Ends the import if it is running. */
+    /** Ends or suspends the import, unless it is already over. */
     suspend fun close(
         id: String,
         state: ImportState,
     ): Outcome<Unit, StorageError>
+
+    /** Runs a suspended import again. */
+    suspend fun reopen(id: String): Outcome<Unit, StorageError>
 
     /** Forgets an import that is over. */
     suspend fun delete(id: String): Outcome<Unit, StorageError>

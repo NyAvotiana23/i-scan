@@ -46,14 +46,21 @@ interface StorageMonitor {
     suspend fun freeBytes(): Long
 }
 
+/** Receives the number of steps done, and whether the last one is new: after an interruption, some already exist. */
+typealias StepListener = suspend (done: Int, isNew: Boolean) -> Unit
+
 /** Image files, used by the repositories. The interface reads files through [ScanImage]. */
 interface ImageStore {
     /**
      * Copies every image, then makes them upright and without location.
      *
-     * The batch is described on disk first: a second call finishes what an interruption left.
+     * The batch is described on disk first: a second call finishes what an interruption left. Each image takes
+     * two steps: its copy, then its conversion.
      */
-    suspend fun prepare(batch: ImageBatch): Outcome<PreparedBatch, StagingFailure>
+    suspend fun prepare(
+        batch: ImageBatch,
+        onStep: StepListener = { _, _ -> },
+    ): Outcome<PreparedBatch, StagingFailure>
 
     /** Moves prepared images to their final place and tells whether all of them are there. */
     suspend fun publish(prepared: PreparedBatch): Boolean

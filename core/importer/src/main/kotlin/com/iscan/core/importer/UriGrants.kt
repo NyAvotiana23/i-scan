@@ -2,18 +2,25 @@ package com.iscan.core.importer
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 private const val TAG = "UriGrants"
+private const val KEPT_BEFORE_ANDROID_11 = 128
+private const val KEPT_SINCE_ANDROID_11 = 512
+
+/** Number of files that an application can still read after being closed: Android drops the oldest beyond. */
+val maxKeptFiles: Int
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) KEPT_SINCE_ANDROID_11 else KEPT_BEFORE_ANDROID_11
 
 /**
  * Right to read the chosen files after the screen that chose them, and after a restart of the phone.
  *
- * ponytail: Android keeps a limited number of them per application (128 before Android 11, then 512) and drops the
- * oldest. Beyond that, the first files are only readable until the application is closed. Copy them first if needed.
+ * ponytail: beyond [maxKeptFiles], the first files are only readable until the application is closed, and the
+ * preview says so. Copy them first if needed.
  */
 internal class UriGrants
     @Inject

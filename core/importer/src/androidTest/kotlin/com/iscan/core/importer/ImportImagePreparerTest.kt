@@ -10,6 +10,7 @@ import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.StepListener
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -53,9 +54,11 @@ class ImportImagePreparerTest {
 
     private suspend fun prepare(
         plan: ImportPlan,
-        onImageReady: suspend (Int, Boolean) -> Unit = { _, _ -> },
+        onPageReady: StepListener = { _, _ -> },
     ): Outcome<List<ImageUri>, FailedFile> =
-        ImportImagePreparer(context).prepare(plan, plan.documents.single(), target, onImageReady)
+        PdfSession(context).use {
+            ImportImagePreparer().prepare(plan, plan.documents.single(), target, it, onPageReady)
+        }
 
     private suspend fun prepareAll(vararg sources: File): List<ImageUri> =
         (prepare(planOf(*sources)) as Outcome.Success).value
