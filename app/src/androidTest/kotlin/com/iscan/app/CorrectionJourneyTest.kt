@@ -64,6 +64,10 @@ class CorrectionJourneyTest {
             compose.tap("Scanner")
             compose.tap("Carte de visite")
             compose.awaitText("Portes et escaliers")
+            // Correcting from the confirmation comes back to it, ready for the next scan.
+            compose.tap("Modifier")
+            compose.tap("Terminé")
+            compose.awaitText("Scanner le suivant").assertIsDisplayed()
             compose.tap("Voir")
             compose.await(hasContentDescription("Copier Portes et escaliers"))
 

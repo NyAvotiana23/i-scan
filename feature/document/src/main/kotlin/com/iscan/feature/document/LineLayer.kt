@@ -15,6 +15,7 @@ import com.iscan.core.model.TextLine
 private val OUTLINE_WIDTH = 1.dp
 private val SELECTED_WIDTH = 2.5.dp
 private val CORNER = 3.dp
+private val MARGIN = 3.dp
 private const val OUTLINE_ALPHA = 0.7f
 private val LINE_COLOR = Color(0xFF2B7BA6)
 private const val HALO_RATIO = 3
@@ -80,7 +81,9 @@ internal fun Modifier.drawLines(
 ): Modifier =
     drawWithContent {
         drawContent()
-        layer?.boxes(size)?.forEach { (line, box) ->
+        layer?.boxes(size)?.forEach { (line, textBox) ->
+            // Around the text, not over the first and last letters.
+            val box = textBox.inflate(MARGIN.toPx() / zoom.scale)
             val isSelected = layer.isSelected(line)
             val corner = CornerRadius(CORNER.toPx())
             val width = (if (isSelected) SELECTED_WIDTH else OUTLINE_WIDTH).toPx() / zoom.scale

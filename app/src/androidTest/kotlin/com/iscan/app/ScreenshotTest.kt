@@ -37,6 +37,7 @@ import java.io.File
 import javax.inject.Inject
 
 private const val IMAGE_LOADING_MS = 1_500L
+private const val SEARCH_TIMEOUT_MS = 15_000L
 
 /** Takes pictures of the main screens, published by the CI. Fails only if a screen cannot be reached. */
 @HiltAndroidTest
@@ -112,7 +113,7 @@ class ScreenshotTest {
         capture("confirmation-livre")
         compose.tap("Terminer")
         scan("Carte de visite", context.scanOf(CARD_FRONT, CARD_BACK))
-        compose.awaitText("Menuiserie Dupont")
+        compose.awaitText("Modifier")
         capture("confirmation")
         compose.tap("Terminer")
     }
@@ -197,6 +198,9 @@ class ScreenshotTest {
     private fun search() {
         val field = hasSetTextAction()
         compose.await(field).performTextInput("menuiserie")
+        compose.waitUntil(SEARCH_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Boulangerie Martin")).fetchSemanticsNodes().isEmpty()
+        }
         capture("recherche")
         compose.await(field).performTextInput(" introuvable")
         compose.awaitText("Aucun résultat", substring = true)

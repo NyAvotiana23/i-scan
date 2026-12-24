@@ -6,7 +6,7 @@
     <string name="settings_fields">Champs</string>
     <string name="settings_fields_help">Informations repérées dans le texte. Ajoutez les vôtres, comme Stand ou Hall.</string>
     <string name="settings_region">Pays des téléphones</string>
-    <string name="settings_region_help">Pays supposé d’un numéro écrit sans indicatif, comme 01 23 45 67 89.</string>
+    <string name="settings_region_help">Pays supposé d’un numéro écrit sans indicatif, comme 01\u00A023\u00A045\u00A067\u00A089.</string>
     <string name="settings_region_search">Chercher un pays</string>
     <string name="settings_label_length">Longueur du libellé</string>
     <string name="settings_label_length_help">Nombre maximum de caractères du libellé dans les noms des fichiers exportés.</string>
