@@ -52,6 +52,9 @@
     <string name="ui_error_no_space">Espace insuffisant. Libérez de la place sur le téléphone, puis réessayez.</string>
     <string name="ui_error_unreadable">Une image est illisible. Refaites le scan.</string>
     <string name="ui_error_write">L’enregistrement a échoué. Réessayez.</string>
+    <string name="ui_error_memory">Le téléphone manque de mémoire. Fermez d’autres applications, puis réessayez.</string>
+    <string name="ui_error_interrupted">L’enregistrement s’est arrêté plusieurs fois. Réessayez.</string>
+    <string name="ui_images_kept">Vos images sont gardées sur le téléphone en attendant.</string>
 
     <plurals name="ui_documents_more">
         <item quantity="one">%1$s et %2$d autre</item>

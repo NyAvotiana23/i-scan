@@ -81,6 +81,7 @@ private fun LibraryContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
+        InterruptedNotices(viewModel)
         if (state.filters.isNotEmpty()) {
             CategoryFilters(state.filters, state.filter, viewModel::filterBy)
         }

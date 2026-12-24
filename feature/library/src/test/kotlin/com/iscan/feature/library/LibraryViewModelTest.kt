@@ -1,9 +1,13 @@
 package com.iscan.feature.library
 
 import androidx.lifecycle.SavedStateHandle
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
+import com.iscan.core.model.PendingScan
+import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
+import com.iscan.core.ui.testing.FakeScanRecovery
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
@@ -29,8 +33,9 @@ class LibraryViewModelTest {
             sampleDocument(3, flyer),
             categories = listOf(card, flyer, empty),
         )
+    private val recovery = FakeScanRecovery()
     private val viewModel by lazy {
-        LibraryViewModel(SavedStateHandle(), documents, FakeCategoryRepository(card, flyer, empty))
+        LibraryViewModel(SavedStateHandle(), documents, FakeCategoryRepository(card, flyer, empty), recovery)
     }
 
     private suspend fun stateWhen(condition: (LibraryState) -> Boolean) =
@@ -74,6 +79,17 @@ class LibraryViewModelTest {
             documents.delete(setOf(1))
 
             assertFalse(stateWhen { it.documents.size == 2 }.isSelecting)
+        }
+
+    @Test
+    fun retriesInterruptedScans() =
+        runTest {
+            recovery.pending.value = listOf(PendingScan(BatchId("a"), StorageError.NOT_ENOUGH_SPACE))
+            viewModel.interrupted.first { it.pending.size == 1 }
+
+            viewModel.retryInterrupted()
+
+            viewModel.interrupted.first { it.pending.isEmpty() && it.recoveredCount == 1 }
         }
 
     @Test

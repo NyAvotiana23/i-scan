@@ -1,5 +1,6 @@
 package com.iscan.feature.scan
 
+import androidx.annotation.Keep
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
 data object CategoryPanelRoute
 
 /** What the images of a scan become. The constant names are saved: never rename one. */
+@Keep
 enum class ScanTarget {
     /** One new document, in the category given by the identifier. */
     NEW_DOCUMENT,

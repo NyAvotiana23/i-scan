@@ -23,12 +23,13 @@ fun Thumbnail(
     file: File?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     ThumbnailFrame(modifier) {
         AsyncImage(
             model = file,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
         )
     }

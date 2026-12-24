@@ -46,6 +46,7 @@ internal fun CaptureScreen(
             val document = current.document
             ConfirmationScreen(
                 document = document,
+                missingImages = current.missingImages,
                 onNext = { viewModel.scanNext(document) },
                 onView = { onView(document.id) },
                 onFinish = { onFinish(document.id) },

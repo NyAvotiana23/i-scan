@@ -21,12 +21,16 @@
     <string name="scan_low_space_ignore">Scanner quand même</string>
 
     <string name="scan_unavailable_title">Scanner indisponible</string>
-    <string name="scan_play_services_missing">Le scanner a besoin de Google Play services. Installez-les ou mettez-les à jour depuis le Play Store, puis réessayez.</string>
+    <string name="scan_play_services_missing">Le scanner a besoin de Google Play services. Installez-les depuis le Play Store, puis réessayez.</string>
+    <string name="scan_play_services_disabled">Google Play services est désactivé. Réactivez-le dans Paramètres, Applications, puis réessayez.</string>
+    <string name="scan_play_services_outdated">Google Play services n’est pas à jour. Mettez-le à jour depuis le Play Store, puis réessayez.</string>
+    <string name="scan_download_no_space">Il manque de la place pour installer le scanner. Libérez-en sur le téléphone, puis réessayez.</string>
     <string name="scan_device_unsupported">Ce téléphone n’est pas compatible avec le scanner de Google. Il faut au moins 1,7 Go de mémoire vive.</string>
-    <string name="scan_download_failed">Le scanner n’a pas pu s’installer. Vérifiez la connexion internet et l’espace libre, puis réessayez.</string>
+    <string name="scan_download_failed">Le scanner n’a pas pu s’installer. Vérifiez la connexion internet, puis réessayez.</string>
     <string name="scan_unknown_problem">Le scanner ne s’est pas ouvert. Réessayez. Si cela continue, redémarrez le téléphone.</string>
 
     <string name="scan_not_saved_title">Scan non enregistré</string>
+    <string name="scan_again">Refaire le scan</string>
     <string name="scan_discard">Abandonner ce scan</string>
     <string name="scan_target_missing">Cet élément est complet ou n’existe plus. Revenez en arrière et choisissez-en un autre.</string>
 
@@ -38,6 +42,10 @@
     <plurals name="scan_saved_pages">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="scan_missing_images">
+        <item quantity="one">L’image %1$s était illisible et n’a pas été enregistrée. Le reste est enregistré. Appuyez sur Voir pour l’ajouter.</item>
+        <item quantity="other">Les images %1$s étaient illisibles et n’ont pas été enregistrées. Le reste est enregistré. Appuyez sur Voir pour les ajouter.</item>
     </plurals>
     <string name="scan_face">Face %1$d</string>
     <string name="scan_page">Page %1$d</string>

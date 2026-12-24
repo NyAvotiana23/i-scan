@@ -101,7 +101,14 @@ fun documentCode(
     number: Int,
 ): String = "$prefix-${number.toString().padStart(CODE_DIGITS, '0')}"
 
-/** Why a change to a document was refused. Nothing is saved in that case. */
+/** A successful save. */
+data class SavedScan(
+    val documentId: Long,
+    /** Positions of the unreadable images among those received, starting at 1. The others are saved. */
+    val missingImages: List<Int> = emptyList(),
+)
+
+/** Why a change to a document was refused. The document is unchanged in that case. */
 sealed interface DocumentError {
     data object CategoryNotFound : DocumentError
 
@@ -124,5 +131,7 @@ sealed interface DocumentError {
 
     data class Storage(
         val cause: StorageError,
+        /** Set when the images are kept on the phone: [ScanRecovery] can try again. */
+        val pendingBatch: BatchId? = null,
     ) : DocumentError
 }

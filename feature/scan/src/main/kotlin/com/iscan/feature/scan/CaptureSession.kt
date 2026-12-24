@@ -1,13 +1,17 @@
 package com.iscan.feature.scan
 
 import androidx.lifecycle.SavedStateHandle
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.ImageUri
+import com.iscan.core.model.SavedScan
 
 private const val TARGET = "target"
 private const val TARGET_ID = "targetId"
 private const val STEP = "step"
 private const val IMAGES = "images"
+private const val BATCH = "batch"
 private const val DOCUMENT = "savedDocument"
+private const val MISSING_IMAGES = "missingImages"
 private const val LOW_SPACE = "ignoresLowSpace"
 
 /** What must survive if Android kills the application behind the scanner. Starts with the values of the route. */
@@ -36,11 +40,19 @@ internal class CaptureSession(
             savedState[IMAGES] = value.map { it.value }.toTypedArray()
         }
 
-    /** Last document saved from this screen. */
-    var savedDocumentId: Long?
-        get() = savedState[DOCUMENT]
+    /** One identifier per opening of the scanner: saving the same scan twice cannot create two documents. */
+    val batchId: BatchId
+        get() = BatchId(checkNotNull(savedState[BATCH]))
+
+    /** Last scan saved from this screen, when it has a document to show. */
+    var saved: SavedScan?
+        get() {
+            val documentId: Long = savedState[DOCUMENT] ?: return null
+            return SavedScan(documentId, savedState.get<IntArray>(MISSING_IMAGES).orEmpty())
+        }
         set(value) {
-            savedState[DOCUMENT] = value
+            savedState[DOCUMENT] = value?.documentId
+            savedState[MISSING_IMAGES] = value?.missingImages?.toIntArray()
         }
 
     var ignoresLowSpace: Boolean
@@ -48,6 +60,10 @@ internal class CaptureSession(
         set(value) {
             savedState[LOW_SPACE] = value
         }
+
+    fun startBatch() {
+        savedState[BATCH] = BatchId.random().value
+    }
 
     fun aimAt(
         newTarget: ScanTarget,
@@ -57,3 +73,5 @@ internal class CaptureSession(
         savedState[TARGET_ID] = id
     }
 }
+
+private fun IntArray?.orEmpty(): List<Int> = this?.toList() ?: emptyList()
