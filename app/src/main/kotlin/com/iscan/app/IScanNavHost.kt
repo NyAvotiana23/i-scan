@@ -1,6 +1,7 @@
 package com.iscan.app
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
@@ -22,29 +23,30 @@ import com.iscan.feature.scan.categoryPanelScreen
 @Composable
 fun IScanNavHost() {
     val navController = rememberNavController()
-    val back: () -> Unit = { navController.popBackStack() }
-    val scan = { target: ScanTarget, id: Long -> navController.navigate(CaptureRoute(target, id)) }
+    val back = { navController.onTap { popBackStack() } }
+    val open = { route: Any -> navController.onTap { navigate(route) } }
+    val scan = { target: ScanTarget, id: Long -> open(CaptureRoute(target, id)) }
 
     NavHost(navController = navController, startDestination = LibraryRoute) {
         libraryScreen(
-            onScan = { navController.navigate(CategoryPanelRoute) },
-            onDocument = { navController.navigate(DocumentRoute(it)) },
-            onCategories = { navController.navigate(CategoryListRoute) },
+            onScan = { open(CategoryPanelRoute) },
+            onDocument = { open(DocumentRoute(it)) },
+            onCategories = { open(CategoryListRoute) },
         )
         categoryPanelScreen(
             onBack = back,
             onCategory = { scan(ScanTarget.NEW_DOCUMENT, it) },
-            onNewCategory = { navController.navigate(CategoryEditRoute()) },
+            onNewCategory = { open(CategoryEditRoute()) },
         )
+        // A screen that closes by itself names its route: nothing else can be closed in its place.
         captureScreen(
-            onClose = back,
-            onFinish = { documentId -> navController.finishScan(documentId) },
-            onView = { documentId ->
-                navController.navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
-            },
+            onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
+            onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
+            onView = { documentId -> navController.onTap { viewDocument(documentId) } },
         )
         documentScreen(
             onBack = back,
+            onDeleted = { navController.popBackStack<DocumentRoute>(inclusive = true) },
             scans =
                 DocumentScans(
                     addParts = { scan(ScanTarget.MORE_PARTS, it) },
@@ -54,12 +56,20 @@ fun IScanNavHost() {
         )
         categoryListScreen(
             onBack = back,
-            onCategory = { navController.navigate(CategoryEditRoute(it)) },
-            onNewCategory = { navController.navigate(CategoryEditRoute()) },
+            onCategory = { open(CategoryEditRoute(it)) },
+            onNewCategory = { open(CategoryEditRoute()) },
         )
-        categoryEditScreen(onBack = back)
+        categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
     }
 }
+
+/** Ignores the taps received while a screen comes or goes: a double tap would navigate twice. */
+private fun NavController.onTap(navigate: NavController.() -> Unit) {
+    if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navigate()
+}
+
+private fun NavController.viewDocument(documentId: Long) =
+    navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
 
 /** Goes back to the document when the scan was started from its screen, and to the library otherwise. */
 private fun NavController.finishScan(documentId: Long) {

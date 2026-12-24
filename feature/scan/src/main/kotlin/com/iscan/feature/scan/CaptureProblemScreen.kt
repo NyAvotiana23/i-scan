@@ -8,6 +8,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -16,6 +20,7 @@ import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.StorageError
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.DiscardScanDialog
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.documentErrorMessage
@@ -28,17 +33,19 @@ internal fun CaptureProblemScreen(
     onRetryScan: (ignoreLowSpace: Boolean) -> Unit,
     onRetrySave: () -> Unit,
     onLeave: () -> Unit,
+    onDiscard: () -> Unit,
 ) {
-    val hasUnsavedImages = problem is CaptureState.NotSaved
-    // Unsaved images are only given up with the explicit button.
-    BackHandler { if (!hasUnsavedImages) onLeave() }
+    var isDiscarding by rememberSaveable { mutableStateOf(false) }
+    // Images that are not safe on the phone are only given up with the explicit button.
+    val canLeave = problem !is CaptureState.NotSaved || problem.canWait
+    BackHandler { if (canLeave) onLeave() }
     Scaffold(
         topBar = {
-            if (!hasUnsavedImages) BackTopBar(stringResource(R.string.scan_title), onLeave)
+            if (canLeave) BackTopBar(stringResource(R.string.scan_title), onLeave)
         },
         bottomBar = {
             BottomActions {
-                ProblemActions(problem, onRetryScan, onRetrySave, onLeave)
+                ProblemActions(problem, onRetryScan, onRetrySave, onLeave, onDiscard = { isDiscarding = true })
             }
         },
     ) { padding ->
@@ -49,6 +56,15 @@ internal fun CaptureProblemScreen(
             modifier = Modifier.padding(padding),
         )
     }
+    if (isDiscarding) {
+        DiscardScanDialog(
+            onConfirm = {
+                isDiscarding = false
+                onDiscard()
+            },
+            onDismiss = { isDiscarding = false },
+        )
+    }
 }
 
 @Composable
@@ -57,6 +73,7 @@ private fun ProblemActions(
     onRetryScan: (ignoreLowSpace: Boolean) -> Unit,
     onRetrySave: () -> Unit,
     onLeave: () -> Unit,
+    onDiscard: () -> Unit,
 ) {
     when (problem) {
         is CaptureState.NotSaved -> {
@@ -65,7 +82,8 @@ private fun ProblemActions(
             } else {
                 PrimaryAction(stringResource(R.string.scan_again), { onRetryScan(false) })
             }
-            SecondaryAction(stringResource(R.string.scan_discard), onLeave)
+            if (problem.canWait) SecondaryAction(stringResource(R.string.scan_later), onLeave)
+            SecondaryAction(stringResource(R.string.scan_discard), onDiscard)
         }
 
         CaptureState.LowSpace -> {

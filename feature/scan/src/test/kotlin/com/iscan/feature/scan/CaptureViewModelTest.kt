@@ -20,7 +20,9 @@ import com.iscan.core.ui.testing.sampleDocument
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -154,10 +156,40 @@ class CaptureViewModelTest {
             viewModel.scan()
             assertEquals(emptyList<BatchId>(), recovery.discarded)
 
-            viewModel.leaveScan()
+            viewModel.discardScan()
 
             assertEquals(listOf(batch), recovery.discarded)
             assertEquals(CaptureState.Closed, viewModel.state.value)
+        }
+
+    @Test
+    fun leavesTheImagesKeptOnThePhoneForLater() =
+        runTest {
+            documents.refusal = DocumentError.Storage(StorageError.WAITING_FOR_EARLIER, BatchId("kept"))
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+            assertTrue(viewModel.state.value.canWait)
+
+            viewModel.leaveScan()
+
+            assertEquals(emptyList<BatchId>(), recovery.discarded)
+            assertEquals(CaptureState.Closed, viewModel.state.value)
+        }
+
+    @Test
+    fun cannotBeLeftUntilTheScannerIsGone() =
+        runTest {
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            // The screen appears before the scanner opens: this is not a return.
+            viewModel.onScreenResumed()
+            viewModel.openScanner()
+            assertTrue(viewModel.state.value.mustStay)
+
+            viewModel.onScreenResumed()
+            assertFalse(viewModel.state.value.mustStay)
+
+            viewModel.onScanResult(twoImages)
+            assertEquals("carte-001", viewModel.saved.code)
         }
 
     @Test
