@@ -28,6 +28,7 @@ import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.ReorderableList
 import com.iscan.core.ui.drawable
 import com.iscan.core.ui.R as UiR
@@ -40,6 +41,8 @@ internal fun CategoryListScreen(
     viewModel: CategoryListViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val refusal by viewModel.refusal.collectAsStateWithLifecycle()
+    refusal?.let { RefusalDialog(categoryErrorMessage(it, emptyList()), viewModel::dismissRefusal) }
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.category_list_title), onBack) },
         bottomBar = {
@@ -61,6 +64,7 @@ internal fun CategoryListScreen(
                     name = { it.settings.name },
                     onReorder = viewModel::reorder,
                     modifier = Modifier.padding(padding),
+                    resetKey = refusal,
                 ) { category, rowModifier, handle ->
                     CategoryRow(category, { onCategory(category.id) }, rowModifier, handle)
                 }

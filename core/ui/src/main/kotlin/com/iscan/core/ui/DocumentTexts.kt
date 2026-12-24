@@ -78,4 +78,5 @@ fun storageErrorText(error: StorageError): Int =
         StorageError.WRITE_FAILED -> R.string.ui_error_write
         StorageError.OUT_OF_MEMORY -> R.string.ui_error_memory
         StorageError.INTERRUPTED -> R.string.ui_error_interrupted
+        StorageError.WAITING_FOR_EARLIER -> R.string.ui_error_waiting
     }

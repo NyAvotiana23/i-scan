@@ -25,7 +25,7 @@ class FakeScanRecovery : ScanRecovery {
         pending.update { all -> all.filterNot { it.batchId == batchId } }
     }
 
-    override fun dismissRecovered() {
+    override suspend fun dismissRecovered() {
         recovered.value = emptyList()
     }
 }

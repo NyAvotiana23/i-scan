@@ -53,6 +53,7 @@
     <string name="ui_error_unreadable">Une image est illisible. Refaites le scan.</string>
     <string name="ui_error_write">L’enregistrement a échoué. Réessayez.</string>
     <string name="ui_error_memory">Le téléphone manque de mémoire. Fermez d’autres applications, puis réessayez.</string>
+    <string name="ui_error_waiting">Un scan plus ancien du même document est en attente. Enregistrez-le ou abandonnez-le d’abord, depuis la liste des documents.</string>
     <string name="ui_error_interrupted">L’enregistrement s’est arrêté plusieurs fois. Réessayez.</string>
     <string name="ui_images_kept">Vos images sont gardées sur le téléphone en attendant.</string>
 

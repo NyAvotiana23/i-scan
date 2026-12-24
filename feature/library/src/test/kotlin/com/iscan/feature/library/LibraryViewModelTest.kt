@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.PendingScan
-import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
 import com.iscan.core.ui.testing.FakeScanRecovery
@@ -84,7 +83,7 @@ class LibraryViewModelTest {
     @Test
     fun retriesInterruptedScans() =
         runTest {
-            recovery.pending.value = listOf(PendingScan(BatchId("a"), StorageError.NOT_ENOUGH_SPACE))
+            recovery.pending.value = listOf(PendingScan(BatchId("a"), DocumentError.NotFound))
             viewModel.interrupted.first { it.pending.size == 1 }
 
             viewModel.retryInterrupted()
