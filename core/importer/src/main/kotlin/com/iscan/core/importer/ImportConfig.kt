@@ -1,0 +1,20 @@
+package com.iscan.core.importer
+
+/** Every value that decides how files are read, grouped and converted. */
+internal object ImportConfig {
+    /** For files in another format than JPEG, PDF pages included. */
+    const val JPEG_QUALITY = 90
+
+    const val PDF_PAGE_LONG_SIDE_PX = 3_000
+
+    /** Above this, an image is decoded at a lower resolution to protect the memory (about 100 MB per image). */
+    const val MAX_DECODED_PIXELS = 24_000_000L
+
+    /** Enough to find the signature of a PDF, which may follow up to 1024 bytes of something else. */
+    const val HEADER_BYTES = 1_032
+
+    const val READ_BUFFER_BYTES = 64 * 1024
+
+    /** Below two, grouping images would be the same as one file per document. */
+    const val MIN_IMAGES_PER_DOCUMENT = 2
+}

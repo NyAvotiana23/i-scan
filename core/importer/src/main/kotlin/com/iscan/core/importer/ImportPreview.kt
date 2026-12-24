@@ -1,0 +1,122 @@
+package com.iscan.core.importer
+
+import com.iscan.core.model.Outcome
+
+/** A document of the preview: one face or page per element of [pages]. */
+data class DocumentDraft(
+    /** Stays the same through every change and is never given again in the same preview. */
+    val id: Int,
+    val pages: List<SourcePage>,
+    /** Fewer images than the grouping asked for. Splitting, merging or removing pages clears it. */
+    val isIncomplete: Boolean,
+)
+
+/**
+ * What an import will create, before anything is copied. Every change returns a new preview.
+ *
+ * A change that no longer makes sense, for example on a document removed by a first tap, returns the same
+ * preview. A document never becomes empty: it disappears with its last page.
+ */
+data class ImportPreview(
+    val documents: List<DocumentDraft>,
+    /** Null when the category has no limit. */
+    val maxFaces: Int?,
+    private val nextId: Int = 0,
+) {
+    /** Moves a document to [toIndex] in the list. */
+    fun moveDocument(
+        id: Int,
+        toIndex: Int,
+    ): ImportPreview {
+        val moved = documents.find { it.id == id } ?: return this
+        return copy(documents = (documents - moved).inserting(moved, toIndex))
+    }
+
+    /** Moves a page to [toIndex] in its document. */
+    fun movePage(
+        page: SourcePage,
+        toIndex: Int,
+    ): ImportPreview = editDocumentOf(page) { it.copy(pages = (it.pages - page).inserting(page, toIndex)) }
+
+    /** Cuts a document in two; the page at [atIndex] becomes the first of the new one. */
+    fun split(
+        id: Int,
+        atIndex: Int,
+    ): ImportPreview {
+        val index = documents.indexOfFirst { it.id == id }
+        val pages = documents.getOrNull(index)?.pages.orEmpty()
+        if (atIndex !in 1..<pages.size) return this
+        val halves =
+            listOf(
+                DocumentDraft(id, pages.take(atIndex), isIncomplete = false),
+                DocumentDraft(nextId, pages.drop(atIndex), isIncomplete = false),
+            )
+        return copy(
+            documents = documents.take(index) + halves + documents.drop(index + 1),
+            nextId = nextId + 1,
+        )
+    }
+
+    /** Joins documents, in the order of the list, in place of the first one. */
+    fun merge(ids: Set<Int>): Outcome<ImportPreview, GroupingError.FaceLimitExceeded> {
+        val joined = documents.filter { it.id in ids }
+        if (joined.size < 2) return Outcome.Success(this)
+        val merged = DocumentDraft(joined.first().id, joined.flatMap { it.pages }, isIncomplete = false)
+        val error = faceLimitError(merged.pages.size, maxFaces)
+        return if (error != null) {
+            Outcome.Failure(error)
+        } else {
+            val others = joined.drop(1).toSet()
+            Outcome.Success(copy(documents = (documents - others).map { if (it.id == merged.id) merged else it }))
+        }
+    }
+
+    fun removeDocument(id: Int): ImportPreview = copy(documents = documents.filterNot { it.id == id })
+
+    fun removePage(page: SourcePage): ImportPreview =
+        editDocumentOf(page) { it.copy(pages = it.pages - page, isIncomplete = false) }
+
+    /**
+     * Adds the pages of [file] that are not in the preview, as new documents at the end.
+     *
+     * This brings back a duplicate or something removed. As in [groupFiles], pages that exceed the face
+     * limit need [pdfPagesPerDocument].
+     */
+    fun restore(
+        file: ImportFile,
+        pdfPagesPerDocument: Int? = null,
+    ): Outcome<ImportPreview, GroupingError> {
+        val present = documents.flatMapTo(mutableSetOf()) { it.pages }
+        val missing = file.pages.filterNot { it in present }
+        val error = pdfSplitError(listOf(file.copy(pageCount = missing.size)), maxFaces, pdfPagesPerDocument)
+        return when {
+            error is GroupingError.PdfSplitRequired -> Outcome.Failure(error.copy(files = listOf(file)))
+            error != null -> Outcome.Failure(error)
+            else -> Outcome.Success(plus(splitPages(missing, maxFaces, pdfPagesPerDocument)))
+        }
+    }
+
+    internal fun plus(groups: List<PageGroup>): ImportPreview {
+        val added =
+            groups
+                .filter { it.pages.isNotEmpty() }
+                .mapIndexed { index, group -> DocumentDraft(nextId + index, group.pages, group.isIncomplete) }
+        return copy(documents = documents + added, nextId = nextId + added.size)
+    }
+
+    private fun editDocumentOf(
+        page: SourcePage,
+        change: (DocumentDraft) -> DocumentDraft,
+    ): ImportPreview =
+        copy(
+            documents =
+                documents
+                    .map { if (page in it.pages) change(it) else it }
+                    .filter { it.pages.isNotEmpty() },
+        )
+}
+
+private fun <T> List<T>.inserting(
+    element: T,
+    index: Int,
+): List<T> = toMutableList().apply { add(index.coerceIn(0, size), element) }

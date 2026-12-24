@@ -22,6 +22,15 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
 - **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
 
+## Import
+
+- **PDF dans un lot :** avec « un fichier » ou « N images », un PDF n'est jamais mélangé à d'autres fichiers. Il termine le groupe d'images en cours, signalé s'il est incomplet. Avec « tout », images et pages se suivent dans un seul document.
+- **Regroupement par défaut d'une catégorie à pages :** « tout = un document », sauf si le lot ne contient que des PDF : chacun donne alors son document (règle PDF de la section 3.2).
+- **JPEG :** jamais recopié par le module d'import. Son adresse d'origine est transmise à `ImageStore`, qui le copie.
+- **Orientation :** le module d'import la transmet dans l'image convertie. Seul `ImageStore` redresse les images et retire la position GPS.
+- **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.
+- **Reprise d'un import :** le plan est écrit une seule fois et ne contient pas d'avancement. Chaque document a une clé unique, enregistrée dans la même transaction que lui.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :
