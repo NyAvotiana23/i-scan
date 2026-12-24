@@ -12,6 +12,7 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
 - Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Une interruption ne laisse jamais de document incomplet.
 - Accès au scanner de documents de Google, avec un message clair quand il n'est pas disponible.
+- Règles d'extraction des champs, champs personnalisés et noms de documents, pas encore reliées aux écrans.
 
 ## [0.1.0]
 
