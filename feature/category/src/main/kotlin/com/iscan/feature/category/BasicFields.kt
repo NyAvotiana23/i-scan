@@ -48,7 +48,6 @@ internal fun BasicFields(
             help = stringResource(R.string.category_max_faces_help),
             value = form.maxFaces,
             range = CategoryRules.MAX_FACES_RANGE,
-            step = 1,
             onChange = { value -> onEdit { it.copy(maxFaces = value) } },
         )
     }

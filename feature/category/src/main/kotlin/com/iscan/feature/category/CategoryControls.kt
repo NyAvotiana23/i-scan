@@ -55,8 +55,8 @@ internal fun Stepper(
     help: String,
     value: Int,
     range: IntRange,
-    step: Int,
     onChange: (Int) -> Unit,
+    step: Int = 1,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),

@@ -83,37 +83,15 @@ internal fun ZoomableImage(
 ) {
     val zoom = remember(file) { ZoomState() }
     var hasFailed by remember(file) { mutableStateOf(false) }
-    val gestures =
-        rememberTransformableState { centroid, zoomChange, pan, _ ->
-            zoom.transform(centroid - zoom.viewport.center.toOffset(), zoomChange, pan)
-        }
-    val zoomLabel = stringResource(if (zoom.isZoomed) R.string.document_zoom_out else R.string.document_zoom_in)
-    Box(
-        modifier =
-            modifier
-                .clipToBounds()
-                .onSizeChanged { zoom.viewport = it }
-                .pointerInput(zoom) {
-                    detectTapGestures(onDoubleTap = { zoom.toggle(it - size.center.toOffset()) })
-                }.transformable(gestures, canPan = { zoom.isZoomed })
-                .semantics {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(zoomLabel) {
-                                zoom.toggle()
-                                true
-                            },
-                        )
-                },
-        contentAlignment = Alignment.Center,
-    ) {
+    val request =
+        ImageRequest
+            .Builder(LocalContext.current)
+            .data(file)
+            .size(MAX_DECODED_SIDE_PX)
+            .build()
+    Box(modifier.clipToBounds().zoomGestures(zoom), contentAlignment = Alignment.Center) {
         AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalContext.current)
-                    .data(file)
-                    .size(MAX_DECODED_SIDE_PX)
-                    .build(),
+            model = request,
             contentDescription = description,
             onError = { hasFailed = true },
             modifier =
@@ -133,4 +111,22 @@ internal fun ZoomableImage(
             )
         }
     }
+}
+
+@Composable
+private fun Modifier.zoomGestures(zoom: ZoomState): Modifier {
+    val pinch =
+        rememberTransformableState { centroid, zoomChange, pan, _ ->
+            zoom.transform(centroid - zoom.viewport.center.toOffset(), zoomChange, pan)
+        }
+    val label = stringResource(if (zoom.isZoomed) R.string.document_zoom_out else R.string.document_zoom_in)
+    val action =
+        CustomAccessibilityAction(label) {
+            zoom.toggle()
+            true
+        }
+    return onSizeChanged { zoom.viewport = it }
+        .pointerInput(zoom) { detectTapGestures(onDoubleTap = { zoom.toggle(it - size.center.toOffset()) }) }
+        .transformable(pinch, canPan = { zoom.isZoomed })
+        .semantics { customActions = listOf(action) }
 }

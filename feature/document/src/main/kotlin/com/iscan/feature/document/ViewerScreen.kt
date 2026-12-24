@@ -50,8 +50,7 @@ internal fun ViewerScreen(
     firstPartId: Long?,
     onBack: () -> Unit,
     scans: DocumentScans,
-    onDialog: (DocumentDialog) -> Unit,
-    onReorder: () -> Unit,
+    menu: @Composable (currentPartId: Long) -> Unit,
 ) {
     val slides = remember(document) { document.parts.flatMap { part -> part.images.map { Slide(part, it) } } }
     val firstSlide = slides.indexOfFirst { it.part.id == firstPartId }.coerceAtLeast(0)
@@ -64,7 +63,7 @@ internal fun ViewerScreen(
                 title = if (document.isBook) document.partName(current.part) else document.title(),
                 subtitle = if (document.isBook) document.code else document.subtitle(),
                 onBack = onBack,
-                actions = { DocumentMenu(document, current.part.id, onReorder, onDialog) },
+                actions = { menu(current.part.id) },
             )
         },
         bottomBar = { ViewerActions(document, current.part, scans) },

@@ -44,6 +44,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 | AGP | 9.4.1 | 9.5.3 | Dernière prise en charge par Kotlin 2.5.0 d'après sa [table de compatibilité](https://kotlinlang.org/docs/gradle-configure-project.html) |
 | Gradle | 9.8.2 | 9.9.4 | Même table : série 9.8 |
 | Compose BOM | 2026.09.00 | 2026.12.00 | Les BOM suivantes exigent `compileSdk` 37.1, absent du poste de développement |
+| Coil | 3.6.3 | 3.7.0 | Même raison : la 3.7 exige `compileSdk` 37.1 |
 | detekt | 1.23.8 | 1.23.8 | La 2.0 n'existe qu'en alpha |
 
 - **Room 3** (`androidx.room3`) plutôt que Room 2 : c'est la version stable actuelle, et la base est neuve. Elle demande un `SQLiteDriver` et n'expose plus les API `SupportSQLite`.
