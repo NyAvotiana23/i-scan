@@ -4,6 +4,12 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [Non publié]
+
+### Ajouté
+
+- Règles d'extraction des champs, champs personnalisés et noms de documents, pas encore reliées aux écrans.
+
 ## [0.1.0]
 
 Première version installable. Elle sert à vérifier l'installation et les mises à jour avec Obtainium ; le scan arrive dans la version 0.2.0.

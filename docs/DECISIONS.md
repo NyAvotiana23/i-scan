@@ -22,6 +22,16 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
 - **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
 
+## Extraction
+
+- **SIRET :** la clé de Luhn est contrôlée sur les 14 chiffres et sur le SIREN qu'ils contiennent. Exception de La Poste (`356 000 000`) : somme des chiffres multiple de 5. Sources, deux dépôts de l'État : [Annuaire des Entreprises](https://github.com/annuaire-entreprises-data-gouv-fr/site/blob/main/src/utils/helpers/siren-and-siret.ts) pour l'exception, [SignalConso](https://github.com/betagouv/signalconso-siret-extractor/blob/main/src/siret.ts) pour la règle.
+- **SIREN :** neuf chiffres annoncés comme un téléphone (`Tél : 732 829 320`) ne donnent pas de SIREN.
+- **TVA :** format et clé pour la France, clé en chiffres seulement. Pour les autres pays, format seul, et uniquement après un libellé comme « TVA » sur la même ligne.
+- **Sites :** un domaine sans `www.` ni `http` doit avoir une extension courante. Une extension inconnue (`.corn`) est refusée. Les réseaux sociaux vont dans leur propre champ.
+- **Ville :** elle doit commencer par une majuscule, sinon `12000 visiteurs` serait une adresse.
+- **Champ par mot-clé :** la valeur est tout le reste de la ligne après le premier mot-clé.
+- **Libellé sans lettre latine :** `sans-texte`, car il n'y a pas de translittération.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :
