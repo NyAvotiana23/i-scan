@@ -1,0 +1,26 @@
+# Complète la configuration par défaut de detekt. Limites tirées de la section 10 du PRD.
+complexity:
+  LargeClass:
+    threshold: 301
+  LongMethod:
+    # detekt signale à partir du seuil : 41 autorise donc 40 lignes, composables compris.
+    threshold: 41
+  LongParameterList:
+    # Un composable expose ses paramètres facultatifs (modifier, slots) avec une valeur par défaut.
+    ignoreDefaultParameters: true
+
+naming:
+  FunctionNaming:
+    # Convention Compose : un composable qui émet de l'interface est un nom en PascalCase.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    # Même convention pour les constantes comme les couleurs.
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+style:
+  MagicNumber:
+    # Les dimensions et couleurs nommées sont déjà explicites.
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']

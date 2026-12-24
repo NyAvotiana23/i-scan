@@ -1,1 +1,31 @@
+# Travail local
 .local/
+
+# Clés et mots de passe de signature
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.base64
+signing.properties
+keystore.properties
+
+# Gradle, Kotlin, Android
+.gradle/
+.kotlin/
+build/
+captures/
+.cxx/
+.externalNativeBuild/
+local.properties
+*.apk
+*.aab
+*.hprof
+
+# Éditeurs et système
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
