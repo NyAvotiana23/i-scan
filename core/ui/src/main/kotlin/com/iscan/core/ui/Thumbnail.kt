@@ -30,6 +30,8 @@ fun Thumbnail(
             model = file,
             contentDescription = contentDescription,
             contentScale = contentScale,
+            // The name is most often at the top left: that is what a crop must keep.
+            alignment = if (contentScale == ContentScale.Crop) Alignment.TopStart else Alignment.Center,
             modifier = Modifier.fillMaxSize(),
         )
     }

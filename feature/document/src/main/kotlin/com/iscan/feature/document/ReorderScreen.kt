@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.Document
+import com.iscan.core.model.DocumentError
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction
@@ -27,6 +28,7 @@ import com.iscan.core.ui.Thumbnail
 @Composable
 internal fun ReorderScreen(
     document: Document,
+    refusal: DocumentError?,
     onReorder: (List<Long>) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -41,6 +43,7 @@ internal fun ReorderScreen(
             name = { document.partName(it) },
             onReorder = onReorder,
             modifier = Modifier.padding(padding),
+            resetKey = refusal,
         ) { part, rowModifier, handle ->
             Row(
                 modifier =

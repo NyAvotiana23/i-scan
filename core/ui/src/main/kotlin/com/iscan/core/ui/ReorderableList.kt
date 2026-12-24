@@ -47,10 +47,12 @@ fun <T> ReorderableList(
     onReorder: (List<Long>) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    /** A new value shows [items] in their own order again, after a refused move. */
+    resetKey: Any? = null,
     row: @Composable (item: T, rowModifier: Modifier, handle: @Composable () -> Unit) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val state = remember(items) { ReorderState(items, listState, key) }
+    val state = remember(items, resetKey) { ReorderState(items, listState, key) }
     val commit = { onReorder(state.items.map(key)) }
 
     AutoScroll(state, onScroll = { listState.scrollBy(it) })

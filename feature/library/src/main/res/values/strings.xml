@@ -34,8 +34,9 @@
         <item quantity="other">%1$d scans sont en attente d’enregistrement.</item>
     </plurals>
     <plurals name="library_discard_title">
-        <item quantity="one">Supprimer le scan en attente ?</item>
-        <item quantity="other">Supprimer %1$d scans en attente ?</item>
+        <item quantity="one">Abandonner le scan en attente ?</item>
+        <item quantity="other">Abandonner %1$d scans en attente ?</item>
     </plurals>
+    <string name="library_discard">Abandonner</string>
     <string name="library_discard_message">Les images qui n’ont pas pu être enregistrées seront effacées du téléphone.</string>
 </resources>
