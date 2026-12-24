@@ -4,6 +4,8 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import com.iscan.core.model.CorrectedElement
+import java.util.UUID
 
 private const val HISTORY_SIZE = 50
 
@@ -45,8 +47,11 @@ internal interface CorrectionDao {
 
 @Dao
 internal interface HistoryDao {
-    @Insert
-    suspend fun insert(change: CorrectionHistoryEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(change: CorrectionHistoryEntity)
+
+    @Query("SELECT * FROM CorrectionHistory WHERE ownerId = :documentId ORDER BY id")
+    suspend fun of(documentId: Long): List<CorrectionHistoryEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM CorrectionHistory WHERE ownerId = :documentId)")
     suspend fun isPresent(documentId: Long): Boolean
@@ -79,10 +84,13 @@ internal interface HistoryDao {
     )
     suspend fun clearField(field: String)
 
+    /** Keeps the last actions, always whole. */
     @Query(
         """
-        DELETE FROM CorrectionHistory WHERE ownerId = :documentId AND id NOT IN
-            (SELECT id FROM CorrectionHistory WHERE ownerId = :documentId ORDER BY id DESC LIMIT $HISTORY_SIZE)
+        DELETE FROM CorrectionHistory WHERE ownerId = :documentId AND actionId NOT IN (
+            SELECT actionId FROM CorrectionHistory WHERE ownerId = :documentId
+            GROUP BY actionId ORDER BY MAX(id) DESC LIMIT $HISTORY_SIZE
+        )
         """,
     )
     suspend fun trim(documentId: Long)
@@ -103,11 +111,20 @@ internal interface DraftDao {
     )
 }
 
-/** Applies the changes of the user and remembers how to cancel them. Call it inside a transaction. */
+/**
+ * Applies one action of the user and remembers how to cancel it. Use it once, inside a transaction: everything it
+ * changes is cancelled together.
+ */
 internal class CorrectionLog(
     private val corrections: CorrectionDao,
     private val history: HistoryDao,
 ) {
+    private val actionId = UUID.randomUUID().toString()
+
+    /** What was done, to cancel it later; null while nothing has changed. */
+    var action: CorrectedElement.Action? = null
+        private set
+
     suspend fun insert(state: CorrectionState) {
         val id = corrections.save(CorrectionEntity(state = state))
         remember(id, state.documentId, before = null)
@@ -128,20 +145,44 @@ internal class CorrectionLog(
         remember(current.id, current.state.documentId, current.state)
     }
 
-    /** Cancels the last change and returns the correction as it was after it, or null if there was no change. */
+    /** Cancels the last action, or the last one that changed [correctionId]. Returns the corrections it touched. */
     suspend fun undo(
         documentId: Long,
         correctionId: Long?,
-    ): CorrectionState? {
-        val change = history.last(documentId, correctionId) ?: return null
-        val current = corrections.of(documentId).firstOrNull { it.id == change.correctionId }
+    ): List<CorrectionState> =
+        history.last(documentId, correctionId)?.let { undoAction(documentId, it.actionId) }.orEmpty()
+
+    suspend fun undoAction(
+        documentId: Long,
+        id: String,
+    ): List<CorrectionState> {
+        val changes = history.of(documentId)
+        val current = corrections.of(documentId).associateBy { it.id }
+        return changes.filter { it.actionId == id }.mapNotNull { change ->
+            val later = changes.filter { it.correctionId == change.correctionId && it.id > change.id }
+            if (later.isEmpty()) goBack(change) else renameBack(change, current[change.correctionId], later)
+            history.delete(change.id)
+            change.before ?: current[change.correctionId]?.state
+        }
+    }
+
+    private suspend fun goBack(change: CorrectionHistoryEntity) {
         if (change.before == null) {
             corrections.delete(change.correctionId)
         } else {
             corrections.save(CorrectionEntity(change.correctionId, change.before))
         }
-        history.delete(change.id)
-        return change.before ?: current?.state
+    }
+
+    /** The value changed again since its field was renamed: only the name goes back, here and in the history. */
+    private suspend fun renameBack(
+        change: CorrectionHistoryEntity,
+        current: CorrectionEntity?,
+        later: List<CorrectionHistoryEntity>,
+    ) {
+        val field = change.before?.field ?: return
+        current?.let { corrections.save(it.copy(state = it.state.copy(field = field))) }
+        later.forEach { history.save(it.copy(before = it.before?.copy(field = field))) }
     }
 
     private suspend fun remember(
@@ -149,8 +190,11 @@ internal class CorrectionLog(
         documentId: Long,
         before: CorrectionState?,
     ) {
-        history.insert(CorrectionHistoryEntity(ownerId = documentId, correctionId = id, before = before))
+        history.save(
+            CorrectionHistoryEntity(ownerId = documentId, actionId = actionId, correctionId = id, before = before),
+        )
         history.trim(documentId)
+        action = CorrectedElement.Action(actionId)
     }
 }
 

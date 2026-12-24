@@ -44,6 +44,8 @@ internal sealed interface CaptureState {
         val document: Document,
         /** Positions of the unreadable images among those just scanned, starting at 1. */
         val missingImages: List<Int>,
+        /** First face or page just scanned: a book can already have others. */
+        val firstPartId: Long? = null,
     ) : CaptureState
 
     /** Nothing more to do here: the screen must close. */

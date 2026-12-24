@@ -90,7 +90,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          # Le lanceur de l'émulateur se bloque parfois : son message d'erreur prendrait le focus de l'application.
           script: |
+            adb shell settings put global hide_error_dialogs 1
             ./gradlew connectedDebugAndroidTest --continue
             sh .github/scripts/check-minified.sh
 

@@ -12,6 +12,7 @@ private const val IMAGES = "images"
 private const val BATCH = "batch"
 private const val DOCUMENT = "savedDocument"
 private const val MISSING_IMAGES = "missingImages"
+private const val FIRST_PART = "firstPartId"
 private const val LOW_SPACE = "ignoresLowSpace"
 
 /** What must survive if Android kills the application behind the scanner. Starts with the values of the route. */
@@ -53,6 +54,13 @@ internal class CaptureSession(
         set(value) {
             savedState[DOCUMENT] = value?.documentId
             savedState[MISSING_IMAGES] = value?.missingImages?.toIntArray()
+        }
+
+    /** First face or page of the last saved scan. */
+    var firstPartId: Long?
+        get() = savedState[FIRST_PART]
+        set(value) {
+            savedState[FIRST_PART] = value
         }
 
     var ignoresLowSpace: Boolean

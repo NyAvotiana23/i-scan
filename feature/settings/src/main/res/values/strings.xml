@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="settings_title">Réglages</string>
+    <string name="settings_categories">Catégories</string>
+    <string name="settings_categories_help">Nom, nombre de faces, qualité des images et ordre.</string>
+    <string name="settings_fields">Champs</string>
+    <string name="settings_fields_help">Informations repérées dans le texte. Ajoutez les vôtres, comme Stand ou Hall.</string>
+    <string name="settings_region">Pays des téléphones</string>
+    <string name="settings_region_help">Pays supposé d’un numéro écrit sans indicatif, comme 01\u00A023\u00A045\u00A067\u00A089.</string>
+    <string name="settings_region_search">Chercher un pays</string>
+    <string name="settings_label_length">Longueur du libellé</string>
+    <string name="settings_label_length_help">Nombre maximum de caractères du libellé dans les noms des fichiers exportés.</string>
+    <string name="settings_restore_value">Rétablir : %1$s</string>
+    <string name="settings_version">Version</string>
+
+    <string name="settings_reapply">Documents existants</string>
+    <string name="settings_reapply_help">Les règles actuelles sont appliquées au texte déjà lu, sans refaire l’OCR. Vos corrections ne changent pas.</string>
+    <string name="settings_reapply_start">Appliquer aux documents existants</string>
+    <string name="settings_reapply_progress">Images traitées : %1$d / %2$d</string>
+    <string name="settings_reapply_done">Documents mis à jour.</string>
+
+    <string name="settings_custom_fields">Champs personnalisés</string>
+    <string name="settings_custom_fields_empty">Aucun pour l’instant. Exemple : un champ Stand, qui retient le texte écrit après « Stand ».</string>
+    <string name="settings_built_in_fields">Champs fournis</string>
+    <string name="settings_keywords_summary">Après : %1$s</string>
+    <string name="settings_expression_summary">Expression : %1$s</string>
+    <string name="settings_help_email">Adresses e-mail, sans doublon.</string>
+    <string name="settings_help_phone">Numéros valides, fixes et mobiles.</string>
+    <string name="settings_help_website">Adresses web, hors réseaux sociaux.</string>
+    <string name="settings_help_siret">14 chiffres, avec contrôle de la clé.</string>
+    <string name="settings_help_siren">9 chiffres, avec contrôle de la clé.</string>
+    <string name="settings_help_vat">Numéro de TVA, avec contrôle de la clé française.</string>
+    <string name="settings_help_address">En France : 5 chiffres suivis d’une ville.</string>
+    <string name="settings_help_social">Liens et identifiants, comme @nom.</string>
+
+    <string name="settings_field_categories">Utiliser dans</string>
+    <string name="settings_field_categories_help">Un champ désactivé n’est plus affiché. Les valeurs saisies à la main restent visibles.</string>
+
+    <string name="settings_new_field">Nouveau champ</string>
+    <string name="settings_edit_field">Modifier le champ</string>
+    <string name="settings_field_name">Nom</string>
+    <string name="settings_field_name_example">Exemple : Stand</string>
+    <string name="settings_simple">Simple</string>
+    <string name="settings_simple_help">Retient le texte qui suit un mot-clé, sur la même ligne.</string>
+    <string name="settings_advanced">Avancé</string>
+    <string name="settings_advanced_help">Expression régulière, pour les cas particuliers.</string>
+    <string name="settings_keywords">Mots-clés</string>
+    <string name="settings_keywords_help">Séparés par des virgules. Exemple : Stand, N° de stand</string>
+    <string name="settings_pattern">Expression régulière</string>
+    <string name="settings_pattern_help">Le premier groupe est retenu, sinon tout le résultat. Exemple : Hall (\\d+)</string>
+    <string name="settings_delete_field">Supprimer le champ</string>
+    <string name="settings_delete_field_title">Supprimer le champ « %1$s » ?</string>
+    <string name="settings_delete_field_message">Les valeurs trouvées par sa règle disparaîtront. Celles que vous avez saisies deviendront des champs libres.</string>
+
+    <string name="settings_preview">Essai</string>
+    <string name="settings_preview_waiting">Complétez la règle pour voir le résultat.</string>
+    <string name="settings_preview_nothing">Rien trouvé dans ce document.</string>
+    <string name="settings_preview_no_document">Scannez un document pour essayer la règle.</string>
+    <string name="settings_preview_change">Essayer sur un autre document</string>
+
+    <string name="settings_apply_title">Appliquer aux documents existants ?</string>
+    <string name="settings_apply_now">Appliquer</string>
+    <string name="settings_apply_later">Plus tard</string>
+</resources>

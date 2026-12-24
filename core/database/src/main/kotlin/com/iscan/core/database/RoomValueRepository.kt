@@ -3,6 +3,7 @@ package com.iscan.core.database
 import com.iscan.core.extraction.CustomFieldResult
 import com.iscan.core.extraction.compileCustomField
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.CustomFieldError
 import com.iscan.core.model.FieldRef
@@ -18,14 +19,12 @@ internal class RoomValueRepository
         private val database: IScanDatabase,
         private val rules: RulesProvider,
     ) : ValueRepository {
-        private val log = CorrectionLog(database.corrections(), database.history())
-
         override suspend fun addValue(
             documentId: Long,
             partId: Long?,
             field: FieldRef,
             value: String,
-        ): Outcome<Unit, CorrectionError> =
+        ): CorrectionOutcome =
             invalid(field, value)?.let { Outcome.Failure(it) }
                 ?: edit(documentId) { _, _ -> add(partId, field.trimmed(), value) }
 
@@ -33,7 +32,7 @@ internal class RoomValueRepository
             documentId: Long,
             id: ValueId,
             value: String,
-        ): Outcome<Unit, CorrectionError> =
+        ): CorrectionOutcome =
             if (value.isBlank()) {
                 Outcome.Failure(CorrectionError.EmptyValue)
             } else {
@@ -43,23 +42,23 @@ internal class RoomValueRepository
         override suspend fun removeValue(
             documentId: Long,
             id: ValueId,
-        ): Outcome<Unit, CorrectionError> = edit(documentId) { _, _ -> remove(id) }
+        ): CorrectionOutcome = edit(documentId) { _, _ -> remove(id) }
 
         override suspend fun restoreValue(
             documentId: Long,
             id: ValueId.Corrected,
-        ): Outcome<Unit, CorrectionError> = edit(documentId) { _, _ -> restore(id) }
+        ): CorrectionOutcome = edit(documentId) { _, _ -> restore(id) }
 
         override suspend fun confirmValue(
             documentId: Long,
             id: ValueId,
-        ): Outcome<Unit, CorrectionError> = edit(documentId) { _, _ -> confirm(id) }
+        ): CorrectionOutcome = edit(documentId) { _, _ -> confirm(id) }
 
         override suspend fun useLines(
             documentId: Long,
             lines: Set<LineRef>,
             field: FieldRef,
-        ): Outcome<Unit, CorrectionError> {
+        ): CorrectionOutcome {
             if (field.isUnnamed()) return Outcome.Failure(CorrectionError.EmptyName)
             return edit(documentId) { content, currentRules ->
                 val chosen = database.linesOf(content, lines)
@@ -73,12 +72,10 @@ internal class RoomValueRepository
             documentId: Long,
             id: ValueId.Corrected,
             name: String,
-        ): Outcome<Unit, CorrectionError> =
-            if (name.isBlank()) {
-                Outcome.Failure(CorrectionError.EmptyName)
-            } else {
-                edit(documentId) { _, _ -> rename(id, name) }
-            }
+            value: String,
+        ): CorrectionOutcome =
+            invalid(FieldRef.Free(name), value)?.let { Outcome.Failure(it) }
+                ?: edit(documentId) { _, _ -> rename(id, name, value) }
 
         override suspend fun convertFreeField(
             documentId: Long,
@@ -112,16 +109,24 @@ internal class RoomValueRepository
         private suspend fun edit(
             documentId: Long,
             change: suspend ValueEditor.(ContentSnapshot, ReadingRules) -> Outcome<Unit, CorrectionError>,
-        ): Outcome<Unit, CorrectionError> {
+        ): CorrectionOutcome {
             return database.writeSafely(CorrectionError::Storage) {
                 val currentRules = rules.current()
                 val content =
                     database.loadContent(documentId)?.takeIf { it.parts.isNotEmpty() }
                         ?: return@writeSafely Outcome.Failure(CorrectionError.NotFound)
+                val log = CorrectionLog(database.corrections(), database.history())
                 val editor = ValueEditor(content, currentRules, log)
-                val result = editor.change(content, currentRules)
-                if (result is Outcome.Success) database.refresh(documentId, currentRules, editor.changedPart)
-                result
+                when (val result = editor.change(content, currentRules)) {
+                    is Outcome.Failure -> {
+                        result
+                    }
+
+                    is Outcome.Success -> {
+                        database.refresh(documentId, currentRules, editor.changedPart)
+                        Outcome.Success(log.action)
+                    }
+                }
             }
         }
     }

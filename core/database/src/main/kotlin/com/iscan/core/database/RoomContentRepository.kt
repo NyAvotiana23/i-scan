@@ -4,6 +4,7 @@ import androidx.room3.withReadTransaction
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.OcrQueue
 import com.iscan.core.model.Organization
@@ -25,7 +26,6 @@ internal class RoomContentRepository
         private val queue: OcrQueue,
     ) : ContentRepository {
         private val corrections = database.corrections()
-        private val log = CorrectionLog(database.corrections(), database.history())
 
         override fun observe(documentId: Long): Flow<DocumentContent?> =
             database.invalidationTracker
@@ -60,8 +60,8 @@ internal class RoomContentRepository
         override suspend fun correctText(
             imageId: Long,
             text: String,
-        ): Outcome<Unit, CorrectionError> =
-            changeText(imageId) { documentId, current ->
+        ): CorrectionOutcome =
+            changeText(imageId) { log, documentId, current ->
                 val original = database.reading().result(imageId)?.text
                 val state =
                     CorrectionState(
@@ -81,18 +81,18 @@ internal class RoomContentRepository
                 }
             }
 
-        override suspend fun restoreText(imageId: Long): Outcome<Unit, CorrectionError> =
-            changeText(imageId) { _, current -> current?.let { log.delete(it) } }
+        override suspend fun restoreText(imageId: Long): CorrectionOutcome =
+            changeText(imageId) { log, _, current -> current?.let { log.delete(it) } }
 
-        override suspend fun confirmText(imageId: Long): Outcome<Unit, CorrectionError> =
-            changeText(imageId) { _, current ->
+        override suspend fun confirmText(imageId: Long): CorrectionOutcome =
+            changeText(imageId) { log, _, current ->
                 current?.let { log.update(it, it.state.copy(needsReview = false)) }
             }
 
         override suspend fun setLabel(
             documentId: Long,
             label: String?,
-        ): Outcome<Unit, CorrectionError> {
+        ): CorrectionOutcome {
             if (label != null && label.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
             return database.writeSafely(CorrectionError::Storage) {
                 val current = rules.current()
@@ -107,11 +107,15 @@ internal class RoomContentRepository
                     }
 
                     else -> {
-                        log.saveLabel(corrections.labelOf(documentId), documentId, label?.trim())
+                        val log = newLog()
+                        val saved = corrections.labelOf(documentId)
+                        // The label that is read must not become manual without a change.
+                        val isSame = saved == null && label?.trim() == document.document.label
+                        if (!isSame) log.saveLabel(saved, documentId, label?.trim())
                         // Only the title changes: no need to index the pages again.
                         val firstPage = database.parts().partsOf(documentId).firstOrNull()
                         database.refresh(documentId, current, firstPage?.id)
-                        Outcome.Success(Unit)
+                        Outcome.Success(log.action)
                     }
                 }
             }
@@ -123,15 +127,8 @@ internal class RoomContentRepository
         ): Outcome<Boolean, CorrectionError> =
             database.writeSafely(CorrectionError::Storage) {
                 val current = rules.current()
-                val correctionId =
-                    when (element) {
-                        null -> null
-                        is CorrectedElement.Value -> element.id.correctionId
-                        is CorrectedElement.Text -> corrections.textOf(element.imageId)?.id
-                        CorrectedElement.Label -> corrections.labelOf(documentId)?.id
-                    }
-                val isGone = element != null && correctionId == null
-                val undone = if (isGone) null else log.undo(documentId, correctionId)
+                // Everything changed by one action is on the same page.
+                val undone = newLog().undo(corrections, documentId, element).firstOrNull()
                 if (undone != null) {
                     undone.imageId?.let { database.extractValues(it, current) }
                     val textPart = undone.imageId?.let { database.images().find(it)?.partId }
@@ -145,22 +142,38 @@ internal class RoomContentRepository
                 .writeSafely(CorrectionError::Storage) { Outcome.Success(database.ocrTasks().readAgain(imageIds)) }
                 .also { if (it is Outcome.Success) queue.start() }
 
+        private fun newLog() = CorrectionLog(corrections, database.history())
+
         private suspend fun changeText(
             imageId: Long,
-            change: suspend (documentId: Long, current: CorrectionEntity?) -> Unit,
-        ): Outcome<Unit, CorrectionError> =
+            change: suspend (log: CorrectionLog, documentId: Long, current: CorrectionEntity?) -> Unit,
+        ): CorrectionOutcome =
             database.writeSafely(CorrectionError::Storage) {
                 val currentRules = rules.current()
                 val part = database.images().find(imageId)?.let { database.parts().find(it.partId) }
                 if (part == null) {
                     Outcome.Failure(CorrectionError.NotFound)
                 } else {
-                    change(part.documentId, corrections.textOf(imageId))
+                    val log = newLog()
+                    change(log, part.documentId, corrections.textOf(imageId))
                     database.extractValues(imageId, currentRules)
                     database.refresh(part.documentId, currentRules, part.id)
-                    Outcome.Success(Unit)
+                    Outcome.Success(log.action)
                 }
             }
+    }
+
+private suspend fun CorrectionLog.undo(
+    corrections: CorrectionDao,
+    documentId: Long,
+    element: CorrectedElement?,
+): List<CorrectionState> =
+    when (element) {
+        null -> undo(documentId, correctionId = null)
+        is CorrectedElement.Action -> undoAction(documentId, element.id)
+        is CorrectedElement.Value -> undo(documentId, element.id.correctionId)
+        is CorrectedElement.Text -> corrections.textOf(element.imageId)?.let { undo(documentId, it.id) }.orEmpty()
+        CorrectedElement.Label -> corrections.labelOf(documentId)?.let { undo(documentId, it.id) }.orEmpty()
     }
 
 internal data class DocumentKind(

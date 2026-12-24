@@ -51,5 +51,6 @@
     <string name="scan_next">Scanner le suivant</string>
     <string name="scan_continue_book">Continuer le livre</string>
     <string name="scan_view">Voir</string>
+    <string name="scan_correct">Modifier</string>
     <string name="scan_finish">Terminer</string>
 </resources>

@@ -18,6 +18,7 @@ import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,6 +83,20 @@ class CaptureViewModelTest {
         }
 
     @Test
+    fun showsTheLabelAsSoonAsItIsRead() =
+        runTest {
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+
+            documents.all.update { all -> all.map { it.copy(label = "Menuiserie Dupont") } }
+            assertEquals("Menuiserie Dupont", viewModel.saved.label)
+
+            viewModel.scanNext(viewModel.saved)
+            documents.all.update { all -> all.map { it.copy(label = "Autre") } }
+            assertEquals(false, viewModel.state.value is CaptureState.Saved)
+        }
+
+    @Test
     fun continuesTheSameBook() =
         runTest {
             val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, book.id))
@@ -91,6 +106,8 @@ class CaptureViewModelTest {
             viewModel.scan()
 
             assertEquals(4, viewModel.saved.parts.size)
+            // « Modifier » opens the first page just added.
+            assertEquals(viewModel.saved.parts[2].id, (viewModel.state.value as CaptureState.Saved).firstPartId)
             assertEquals(1, documents.all.value.size)
             assertEquals(listOf(20, 20), pageLimits)
         }

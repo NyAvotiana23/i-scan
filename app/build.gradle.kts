@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":feature:document"))
     implementation(project(":feature:library"))
     implementation(project(":feature:scan"))
+    implementation(project(":feature:settings"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)

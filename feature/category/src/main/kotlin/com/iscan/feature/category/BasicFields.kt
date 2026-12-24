@@ -5,21 +5,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.Organization
+import com.iscan.core.ui.FormTextField
+import com.iscan.core.ui.HelpText
+import com.iscan.core.ui.RadioRow
+import com.iscan.core.ui.SectionTitle
+import com.iscan.core.ui.Stepper
+import com.iscan.core.ui.SwitchRow
 import com.iscan.core.ui.R as UiR
 
 /** The only questions asked for a new category. */
@@ -93,28 +95,4 @@ private fun FrozenNotice() {
         )
         HelpText(stringResource(R.string.category_frozen), Modifier.weight(1f).padding(start = 12.dp))
     }
-}
-
-@Composable
-internal fun FormTextField(
-    value: String,
-    label: String,
-    onChange: (String) -> Unit,
-    help: String? = null,
-    error: String? = null,
-    enabled: Boolean = true,
-    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
-) {
-    val supporting = error ?: help
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled,
-        label = { Text(label) },
-        supportingText = supporting?.let { { Text(it) } },
-        isError = error != null,
-        keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Next),
-        singleLine = true,
-    )
 }

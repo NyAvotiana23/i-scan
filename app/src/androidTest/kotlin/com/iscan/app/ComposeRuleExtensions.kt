@@ -1,13 +1,19 @@
 package com.iscan.app
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 
 private const val TIMEOUT_MS = 15_000L
 
@@ -33,4 +39,22 @@ fun ComposeTestRule.tapIcon(description: String) {
 /** The name is the only text field of a new category while the advanced options are closed. */
 fun ComposeTestRule.typeCategory(name: String) {
     await(hasSetTextAction()).performTextInput(name)
+}
+
+/** Scrolls the only vertical list of the screen. */
+fun ComposeTestRule.scrollTo(matcher: SemanticsMatcher) {
+    await(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .performScrollToNode(matcher)
+}
+
+/** Taps the image of the detail, at a [position] given from 0 to 1 in an image of this [aspectRatio]. */
+fun ComposeTestRule.tapImage(
+    position: Offset,
+    aspectRatio: Float,
+) {
+    await(hasContentDescription("Face 1, image 1", substring = true)).performTouchInput {
+        val shownWidth = minOf(width.toFloat(), height * aspectRatio)
+        val shown = Offset(shownWidth, shownWidth / aspectRatio)
+        click(center + Offset((position.x - 0.5f) * shown.x, (position.y - 0.5f) * shown.y))
+    }
 }

@@ -34,6 +34,7 @@ import com.iscan.core.ui.DeleteDialog
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.leaveAction
 
 @Composable
 internal fun CategoryEditScreen(
@@ -45,11 +46,12 @@ internal fun CategoryEditScreen(
     var isDeleting by rememberSaveable { mutableStateOf(false) }
     val isNew = state.category == null
 
+    val leave = leaveAction(isChanged = state.form != state.initial, onLeave = onBack)
     LaunchedEffect(state.isDone) { if (state.isDone) close() }
     Scaffold(
         topBar = {
             val title = if (isNew) R.string.category_new_title else R.string.category_edit_title
-            BackTopBar(if (state.isLoading) "" else stringResource(title), onBack)
+            BackTopBar(if (state.isLoading) "" else stringResource(title), leave)
         },
         bottomBar = {
             BottomActions(Modifier.imePadding()) {
