@@ -34,7 +34,7 @@ private val anyLabel = SocialNetwork.entries.joinToString("|") { "(${it.labels})
 // « Instagram : @nom », or « Instagram : nom » alone at the end of the line.
 private val labelledHandle =
     Regex(
-        "$HANDLE_START(?:$anyLabel)$SPACE*(?:[:–-]?$SPACE*@($HANDLE)$HANDLE_END|:$SPACE*($HANDLE)$SPACE*$)",
+        "$HANDLE_START(?:$anyLabel)$SPACE*(?:[–:-]?$SPACE*@($HANDLE)$HANDLE_END|:$SPACE*($HANDLE)$SPACE*$)",
         setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
     )
 private val bareHandle = Regex("$HANDLE_START@($HANDLE)$HANDLE_END")
@@ -81,8 +81,7 @@ class SocialExtractor : FieldExtractor {
 }
 
 /** A link to the home page of a network says nothing about the company. */
-internal fun isProfile(link: Link): Boolean =
-    socialNetworkOf(link.host) != null && link.path.any(Char::isLetterOrDigit)
+internal fun isProfile(link: Link): Boolean = socialNetworkOf(link.host) != null && link.path.any(Char::isLetterOrDigit)
 
 /** « contact @exemple.fr » is a broken e-mail address, not an identifier. */
 private fun isHandle(handle: String): Boolean =

@@ -4,6 +4,7 @@ import java.text.Normalizer
 /*
  * Regular expressions of this module run on the JVM (tests) and on Android (ICU engine), where
  * \d, \w and \s also match non-ASCII characters. Digits are therefore always written [0-9].
+ * ICU also reads a set that starts with a colon as a POSIX class, so a colon never comes first.
  */
 
 /** Spaces that OCR and web pages produce inside a line. */

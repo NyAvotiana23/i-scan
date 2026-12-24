@@ -26,6 +26,10 @@ private fun parseProperty(line: String): Pair<String, String>? {
 
 private fun decodeQuotedPrintable(value: String): String =
     value.replace(quotedPrintableBytes) { match ->
-        val bytes = match.value.split('=').drop(1).map { it.toInt(HEX).toByte() }
+        val bytes =
+            match.value
+                .split('=')
+                .drop(1)
+                .map { it.toInt(HEX).toByte() }
         String(bytes.toByteArray(), Charsets.UTF_8)
     }

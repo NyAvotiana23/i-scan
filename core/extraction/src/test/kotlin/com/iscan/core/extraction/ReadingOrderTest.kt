@@ -4,7 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReadingOrderTest {
-    private fun order(vararg blocks: Pair<String, RelativeBox>) = sortForReading(blocks.toList()) { it.second }.map { it.first }
+    private fun order(vararg blocks: Pair<String, RelativeBox>) =
+        sortForReading(blocks.toList()) { it.second }.map { it.first }
 
     @Test
     fun `sorts from top to bottom then from left to right`() =

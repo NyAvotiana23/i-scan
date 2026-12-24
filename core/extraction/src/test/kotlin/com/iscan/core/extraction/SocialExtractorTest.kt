@@ -10,7 +10,11 @@ class SocialExtractorTest {
     fun `reads links`() {
         val text = "www.facebook.com/BoulangerieMartin\nhttps://fr.linkedin.com/company/dupont/\ntiktok.com/@martin"
         assertEquals(
-            listOf("www.facebook.com/BoulangerieMartin", "https://fr.linkedin.com/company/dupont/", "tiktok.com/@martin"),
+            listOf(
+                "www.facebook.com/BoulangerieMartin",
+                "https://fr.linkedin.com/company/dupont/",
+                "tiktok.com/@martin",
+            ),
             extractor.raw(text),
         )
         assertEquals("facebook.com/BoulangerieMartin", extractor.normalized(text).first())

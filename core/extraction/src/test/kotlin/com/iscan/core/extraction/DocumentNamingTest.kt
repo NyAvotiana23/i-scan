@@ -9,7 +9,10 @@ import java.time.LocalDate
 class DocumentNamingTest {
     @Test
     fun `finds the first readable line`() {
-        assertEquals("Boulangerie Martin", DocumentNaming.firstReadableLine(listOf("", "~~ * ~~\n12\nBM\n  Boulangerie Martin \nautre")))
+        assertEquals(
+            "Boulangerie Martin",
+            DocumentNaming.firstReadableLine(listOf("", "~~ * ~~\n12\nBM\n  Boulangerie Martin \nautre")),
+        )
         assertEquals("Été", DocumentNaming.firstReadableLine(listOf("a-b-c-/*\nÉté")))
         assertNull(DocumentNaming.firstReadableLine(listOf("", "01 23 45 67 89\n***")))
         assertNull(DocumentNaming.firstReadableLine(emptyList()))
@@ -44,7 +47,11 @@ class DocumentNamingTest {
         assertEquals("a".repeat(20), DocumentNaming.slug("a".repeat(80), 5))
         assertEquals("a".repeat(60), DocumentNaming.slug("a".repeat(80), 100))
         (20..60).forEach { length ->
-            val slug = DocumentNaming.slug("Le Grand Salon de l'Habitat et de la Décoration de Clermont-Ferrand", length)
+            val slug =
+                DocumentNaming.slug(
+                    "Le Grand Salon de l'Habitat et de la Décoration de Clermont-Ferrand",
+                    length,
+                )
             assertTrue(slug, slug.length <= length && !slug.endsWith('-'))
         }
     }

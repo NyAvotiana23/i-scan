@@ -21,6 +21,9 @@ sealed interface CustomFieldError {
 
     data object EmptyExpression : CustomFieldError
 
+    /** Longer than [MAX_EXPRESSION_LENGTH]. */
+    data object ExpressionTooLong : CustomFieldError
+
     /** @property detail technical reason, in English, from the expression engine. */
     data class InvalidExpression(
         val detail: String,
@@ -48,10 +51,15 @@ fun compileCustomField(definition: CustomFieldDefinition): CustomFieldResult =
         is CustomFieldDefinition.Expression -> compileExpression(definition.pattern)
     }
 
+/** The engine is recursive: thousands of nested groups would overflow the stack. */
+const val MAX_EXPRESSION_LENGTH = 500
+
 // RE2 rejects by itself the repetitions that would exhaust the memory, such as `((a{1000}){1000})`.
 private fun compileExpression(pattern: String): CustomFieldResult =
     if (pattern.isBlank()) {
         CustomFieldResult.Invalid(CustomFieldError.EmptyExpression)
+    } else if (pattern.length > MAX_EXPRESSION_LENGTH) {
+        CustomFieldResult.Invalid(CustomFieldError.ExpressionTooLong)
     } else {
         try {
             val compiled = Pattern.compile(pattern, Pattern.MULTILINE)

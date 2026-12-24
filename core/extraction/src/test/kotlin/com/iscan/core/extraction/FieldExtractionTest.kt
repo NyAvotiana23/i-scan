@@ -48,7 +48,10 @@ class FieldExtractionTest {
     fun `a flyer without contact details gives nothing`() =
         assertEquals(
             emptyList<Any>(),
-            text("GRAND SALON DE L'HABITAT\nDu 12 au 15 mars 2026\n250 exposants, 12000 visiteurs\n-20% jusqu'au 30.04.26"),
+            text(
+                "GRAND SALON DE L'HABITAT\nDu 12 au 15 mars 2026\n" +
+                    "250 exposants, 12000 visiteurs\n-20% jusqu'au 30.04.26",
+            ),
         )
 
     @Test
@@ -62,15 +65,26 @@ class FieldExtractionTest {
     fun `reads simple codes`() {
         assertEquals(listOf(WEBSITE to "https://exemple.menu/Carte_(midi)"), code("https://exemple.menu/Carte_(midi)"))
         assertEquals(listOf(WEBSITE to "HTTPS://EXEMPLE.FR"), code("HTTPS://EXEMPLE.FR"))
-        assertEquals(listOf(SOCIAL to "https://www.instagram.com/martin?igsh=1"), code("https://www.instagram.com/martin?igsh=1"))
+        assertEquals(
+            listOf(SOCIAL to "https://www.instagram.com/martin?igsh=1"),
+            code("https://www.instagram.com/martin?igsh=1"),
+        )
         assertEquals(listOf(EMAIL to "contact@exemple.fr"), code("mailto:contact%40exemple.fr?subject=Bonjour"))
         assertEquals(listOf(PHONE to "+33123456789"), code("tel:+33123456789"))
     }
 
     @Test
     fun `ignores other codes`() {
-        listOf("", "3760123456789", "WIFI:S:Salon;T:WPA;P:0123456789;;", "mailto:", "tel:", "tel:%", "BEGIN:VCARD", "https://")
-            .forEach { assertEquals(it, emptyList<Any>(), code(it)) }
+        listOf(
+            "",
+            "3760123456789",
+            "WIFI:S:Salon;T:WPA;P:0123456789;;",
+            "mailto:",
+            "tel:",
+            "tel:%",
+            "BEGIN:VCARD",
+            "https://",
+        ).forEach { assertEquals(it, emptyList<Any>(), code(it)) }
     }
 
     @Test

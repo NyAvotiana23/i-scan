@@ -3,16 +3,6 @@ package com.iscan.core.extraction
 import kotlin.math.abs
 import kotlin.math.min
 
-/** Position relative to the image, from 0 to 1. */
-data class RelativeBox(
-    val x: Float,
-    val y: Float,
-    val width: Float,
-    val height: Float,
-) {
-    internal val centerY: Float get() = y + height / 2
-}
-
 /** Two blocks share a line when their centers are closer than this part of the smaller height. */
 private const val LINE_TOLERANCE = 0.5f
 

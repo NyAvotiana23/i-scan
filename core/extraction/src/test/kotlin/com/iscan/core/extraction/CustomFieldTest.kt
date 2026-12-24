@@ -59,7 +59,16 @@ class CustomFieldTest {
     fun `wrong definitions give a typed error`() {
         assertEquals(CustomFieldError.NoKeyword, error(Keywords(listOf(" ", ":"))))
         assertEquals(CustomFieldError.EmptyExpression, error(Expression(" ")))
-        listOf("(", "[z-a]", "a**", "(?=a)", "\\", "((a{1000}){1000})", "(".repeat(20_000) + ")".repeat(20_000)).forEach {
+        assertEquals(CustomFieldError.ExpressionTooLong, error(Expression("(".repeat(20_000))))
+        listOf(
+            "(",
+            "[z-a]",
+            "a**",
+            "(?=a)",
+            "\\",
+            "((a{1000}){1000})",
+            "(".repeat(249) + ")".repeat(250),
+        ).forEach {
             assertTrue(it.take(20), error(Expression(it)) is CustomFieldError.InvalidExpression)
         }
     }

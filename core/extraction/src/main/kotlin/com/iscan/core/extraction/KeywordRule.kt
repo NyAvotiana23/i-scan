@@ -1,6 +1,6 @@
 package com.iscan.core.extraction
 
-private val separators = Regex("(?:$SPACE|[:=–-]|n?$SPACE?[°º])*")
+private val separators = Regex("(?:$SPACE|[=:–-]|n?$SPACE?[°º])*")
 private val anySpaces = Regex("$SPACE+")
 private const val KEYWORD_PUNCTUATION = " :-\u00A0\u202F\t"
 
@@ -33,6 +33,11 @@ private fun valueAfter(
     val origins = pieces.flatMapIndexed { index, piece -> piece.map { index } }
     val folded = pieces.joinToString("")
     val match = keyword.find(folded) ?: return null
-    val start = separators.matchAt(folded, match.range.last + 1)?.range?.last?.plus(1) ?: (match.range.last + 1)
+    val start =
+        separators
+            .matchAt(folded, match.range.last + 1)
+            ?.range
+            ?.last
+            ?.plus(1) ?: (match.range.last + 1)
     return origins.getOrNull(start)?.let { line.substring(it).trim() }?.ifEmpty { null }
 }

@@ -32,8 +32,8 @@ internal fun findLinks(text: String): List<Link> =
 internal fun parseLink(value: String): Link? = findLinks(value).singleOrNull { it.raw == value }
 
 private fun toLink(match: MatchResult): Link {
-    val (scheme, host, port, path) = match.destructured
     val raw = match.value.trimEnd { it in TRAILING_PUNCTUATION }
-    val cleanPath = path.trimEnd { it in TRAILING_PUNCTUATION }
-    return Link(raw, scheme.lowercase(), host.lowercase(), port + cleanPath)
+    val (scheme, host) = match.destructured
+    val path = raw.drop(scheme.length + host.length)
+    return Link(raw, scheme.lowercase(), host.lowercase(), path)
 }

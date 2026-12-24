@@ -8,7 +8,9 @@ class EmailExtractorTest {
 
     @Test
     fun `reads addresses in lower case and once`() {
-        val text = "Email : Contact@Boulangerie-Martin.FR\ncontact@boulangerie-martin.fr, j.dupont+salon@mail.exemple.com."
+        val text =
+            "Email : Contact@Boulangerie-Martin.FR\n" +
+                "contact@boulangerie-martin.fr, j.dupont+salon@mail.exemple.com."
         assertEquals(listOf("Contact@Boulangerie-Martin.FR", "j.dupont+salon@mail.exemple.com"), extractor.raw(text))
         assertEquals("contact@boulangerie-martin.fr", extractor.normalized(text).first())
     }

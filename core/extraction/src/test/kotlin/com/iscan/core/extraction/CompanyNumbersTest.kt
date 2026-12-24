@@ -11,7 +11,8 @@ class CompanyNumbersTest {
 
     @Test
     fun `reads a SIRET whatever its spaces`() {
-        val spellings = listOf("73282932000074", "732 829 320 00074", "732.829.320.00074", "732 829 320 000 74", "732829320 00074")
+        val spellings =
+            listOf("73282932000074", "732 829 320 00074", "732.829.320.00074", "732 829 320 000 74", "732829320 00074")
         spellings.forEach {
             assertEquals(it, listOf("73282932000074"), siret.normalized("SIRET : $it - APE 4332A"))
             assertEquals(it, listOf(it), siret.raw("N° Siret $it"))
@@ -43,7 +44,13 @@ class CompanyNumbersTest {
 
     @Test
     fun `ignores wrong keys and misread digits`() {
-        siret.assertNothingIn("732 829 320 00075", "732 829 321 00074", "732 829 32O OOO74", "000 000 000 00000", "7328293200007")
+        siret.assertNothingIn(
+            "732 829 320 00075",
+            "732 829 321 00074",
+            "732 829 32O OOO74",
+            "000 000 000 00000",
+            "7328293200007",
+        )
         siren.assertNothingIn("732 829 321", "000 000 000", "73282932", "7328293201")
     }
 

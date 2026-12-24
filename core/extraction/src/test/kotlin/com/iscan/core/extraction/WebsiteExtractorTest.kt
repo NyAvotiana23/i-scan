@@ -8,9 +8,16 @@ class WebsiteExtractorTest {
 
     @Test
     fun `reads links and bare domains`() {
-        val text = "https://www.exemple.fr/contact?x=1.\nWWW.MENUISERIE-DUPONT.COM\nboulangerie-martin.fr (http://salon.paris)"
+        val text =
+            "https://www.exemple.fr/contact?x=1.\n" +
+                "WWW.MENUISERIE-DUPONT.COM\nboulangerie-martin.fr (http://salon.paris)"
         assertEquals(
-            listOf("https://www.exemple.fr/contact?x=1", "WWW.MENUISERIE-DUPONT.COM", "boulangerie-martin.fr", "http://salon.paris"),
+            listOf(
+                "https://www.exemple.fr/contact?x=1",
+                "WWW.MENUISERIE-DUPONT.COM",
+                "boulangerie-martin.fr",
+                "http://salon.paris",
+            ),
             extractor.raw(text),
         )
         assertEquals(

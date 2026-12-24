@@ -9,7 +9,14 @@ class PhoneExtractorTest {
     @Test
     fun `reads the usual French spellings`() {
         val spellings =
-            listOf("01 23 45 67 89", "01.23.45.67.89", "01-23-45-67-89", "0123456789", "+33 1 23 45 67 89", "+33 (0)1 23 45 67 89")
+            listOf(
+                "01 23 45 67 89",
+                "01.23.45.67.89",
+                "01-23-45-67-89",
+                "0123456789",
+                "+33 1 23 45 67 89",
+                "+33 (0)1 23 45 67 89",
+            )
         spellings.forEach { assertEquals(it, listOf("+33123456789"), extractor.normalized("Tél. : $it")) }
         assertEquals(listOf("01.23.45.67.89"), extractor.raw("Tél. 01.23.45.67.89"))
     }
