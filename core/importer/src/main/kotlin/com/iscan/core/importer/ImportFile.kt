@@ -1,6 +1,7 @@
 package com.iscan.core.importer
 
 import com.iscan.core.model.ImageUri
+import com.iscan.core.model.OffsetDateTimeSerializer
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -36,6 +37,9 @@ enum class ImportError {
 
     /** The file is fine, but another one of the same document failed. */
     DOCUMENT_INCOMPLETE,
+
+    /** The application stopped each time it worked on this file. */
+    INTERRUPTED,
 }
 
 /** A file chosen by the user that can be imported. The file itself is never changed. */
@@ -86,15 +90,4 @@ internal object ImageUriSerializer : KSerializer<ImageUri> {
     ) = encoder.encodeString(value.value)
 
     override fun deserialize(decoder: Decoder): ImageUri = ImageUri(decoder.decodeString())
-}
-
-internal object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
-    override val descriptor = PrimitiveSerialDescriptor("com.iscan.OffsetDateTime", PrimitiveKind.STRING)
-
-    override fun serialize(
-        encoder: Encoder,
-        value: OffsetDateTime,
-    ) = encoder.encodeString(value.toString())
-
-    override fun deserialize(decoder: Decoder): OffsetDateTime = OffsetDateTime.parse(decoder.decodeString())
 }

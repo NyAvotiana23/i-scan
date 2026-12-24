@@ -12,5 +12,5 @@ internal interface ImporterModule {
     fun fileReader(reader: ContentImportFileReader): ImportFileReader
 
     @Binds
-    fun importService(service: InProcessImportService): ImportService
+    fun importService(service: WorkManagerImportService): ImportService
 }

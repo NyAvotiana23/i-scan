@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Debug
-import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.iscan.core.model.CategorySettings
@@ -31,10 +30,6 @@ class ImportImagePreparerTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "preparer-test")
 
-    // The other WebP constants need a newer Android version than the oldest one supported.
-    @Suppress("DEPRECATION")
-    private val oldWebp = Bitmap.CompressFormat.WEBP
-
     private val target = File(root, "target")
     private val book = CategorySettings("Livre", Organization.PAGES, prefix = "livre", folder = "livres")
 
@@ -58,67 +53,37 @@ class ImportImagePreparerTest {
 
     private suspend fun prepare(
         plan: ImportPlan,
-        onImageReady: suspend (Int) -> Unit = {},
+        onImageReady: suspend (Int, Boolean) -> Unit = { _, _ -> },
     ): Outcome<List<ImageUri>, FailedFile> =
         ImportImagePreparer(context).prepare(plan, plan.documents.single(), target, onImageReady)
 
     private suspend fun prepareAll(vararg sources: File): List<ImageUri> =
         (prepare(planOf(*sources)) as Outcome.Success).value
 
-    private fun assertRedThenWhite(image: ImageUri) {
-        val bitmap = image.decode()
-        assertEquals(200 to 100, bitmap.width to bitmap.height)
-        assertTrue(isClose(Color.RED, bitmap.getPixel(50, 50)))
-        assertTrue(isClose(Color.WHITE, bitmap.getPixel(150, 50)))
-        assertEquals(ImportFormat.JPEG, detectFormat(image.file.readBytes()))
-    }
-
+    /** `ImageStore` copies and converts them itself: a second conversion would lose quality. */
     @Test
-    fun transparentPngAndWebpGetAWhiteBackground() =
-        runTest {
-            val png = File(root, "a.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
-            val webp = File(root, "a.webp").writeHalfTransparent(oldWebp)
-            val before = listOf(png, webp).map { it.readBytes() }
-
-            val images = prepareAll(png, webp)
-
-            assertEquals(2, images.size)
-            images.forEach(::assertRedThenWhite)
-            // The files of the user never change.
-            assertArrayEquals(before[0], png.readBytes())
-            assertArrayEquals(before[1], webp.readBytes())
-        }
-
-    @Test
-    fun aJpegIsReturnedAsItIs() =
+    fun imagesAreReturnedAsTheyAre() =
         runTest {
             val jpeg = File(root, "a.jpg").writeHalfTransparent(Bitmap.CompressFormat.JPEG)
+            val png = File(root, "a.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
 
-            assertEquals(listOf(jpeg.uri), prepareAll(jpeg))
+            assertEquals(listOf(jpeg.uri, png.uri), prepareAll(jpeg, png))
             assertTrue(target.listFiles().isNullOrEmpty())
         }
 
     @Test
-    fun theOrientationIsPassedOn() =
+    fun pagesAlreadyWrittenAreKept() =
         runTest {
-            val png = File(root, "turned.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
-            ExifInterface(png).apply {
-                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
-                saveAttributes()
-            }
+            val plan = planOf(File(root, "a.pdf").writePdf(List(3) { Color.RED }))
+            prepare(plan)
+            File(target, "2.jpg").delete()
+            val before = File(target, "0.jpg").readBytes()
+            val newPages = mutableListOf<Int>()
 
-            assertEquals(90, ExifInterface(prepareAll(png).single().file).rotationDegrees)
-        }
+            prepare(plan) { count, isNew -> if (isNew) newPages += count }
 
-    @Test
-    fun aLargeImageIsDecodedSmaller() =
-        runTest {
-            val large =
-                File(root, "large.png").writeHalfTransparent(Bitmap.CompressFormat.PNG, width = 6_400, height = 4_000)
-
-            val bitmap = prepareAll(large).single().decode()
-
-            assertEquals(3_200 to 2_000, bitmap.width to bitmap.height)
+            assertEquals(listOf(3), newPages)
+            assertArrayEquals(before, File(target, "0.jpg").readBytes())
         }
 
     @Test
@@ -141,12 +106,12 @@ class ImportImagePreparerTest {
     @Test
     fun aFileThatDisappearedIsNamed() =
         runTest {
-            val png = File(root, "gone.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
-            val plan = planOf(png)
-            png.delete()
+            val pdf = File(root, "gone.pdf").writePdf(listOf(Color.RED))
+            val plan = planOf(pdf)
+            pdf.delete()
 
             assertEquals(
-                Outcome.Failure(FailedFile(png.uri, "gone.png", ImportError.UNREADABLE)),
+                Outcome.Failure(FailedFile(pdf.uri, "gone.pdf", ImportError.UNREADABLE)),
                 prepare(plan),
             )
         }
@@ -160,7 +125,7 @@ class ImportImagePreparerTest {
             var peak = before
 
             val images =
-                prepare(plan) { peak = maxOf(peak, Debug.getNativeHeapAllocatedSize()) } as Outcome.Success
+                prepare(plan) { _, _ -> peak = maxOf(peak, Debug.getNativeHeapAllocatedSize()) } as Outcome.Success
 
             assertEquals(200, images.value.toSet().size)
             assertTrue("Memory grew by ${peak - before} bytes", peak - before < MAX_MEMORY_GROWTH_BYTES)

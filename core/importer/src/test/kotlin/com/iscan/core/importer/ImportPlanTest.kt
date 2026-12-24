@@ -20,9 +20,9 @@ class ImportPlanTest {
         assertEquals(listOf(a, book), plan.files)
         assertEquals(
             listOf(
-                PlannedDocument("batch/0", listOf(PlannedPage(0, 0))),
-                PlannedDocument("batch/1", listOf(PlannedPage(1, 0), PlannedPage(1, 1))),
-                PlannedDocument("batch/2", listOf(PlannedPage(1, 2))),
+                PlannedDocument("batch-0", listOf(PlannedPage(0, 0))),
+                PlannedDocument("batch-1", listOf(PlannedPage(1, 0), PlannedPage(1, 1))),
+                PlannedDocument("batch-2", listOf(PlannedPage(1, 2))),
             ),
             plan.documents,
         )
@@ -40,7 +40,7 @@ class ImportPlanTest {
 
         val reloaded = ImportPlan.fromJson(plan.toJson())
 
-        assertEquals(listOf("batch/1", "batch/2"), reloaded.remaining(saved).map { it.key })
+        assertEquals(listOf("batch-1", "batch-2"), reloaded.remaining(saved).map { it.key })
         assertEquals(emptyList<PlannedDocument>(), reloaded.remaining(plan.documents.map { it.key }.toSet()))
     }
 

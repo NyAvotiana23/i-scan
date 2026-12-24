@@ -29,7 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.iscan.core.importer.ImportReport
 import com.iscan.core.importer.ImportRun
-import com.iscan.core.importer.ImportState
+import com.iscan.core.model.ImportState
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction

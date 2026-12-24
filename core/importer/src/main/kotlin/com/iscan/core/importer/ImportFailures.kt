@@ -46,6 +46,7 @@ internal fun failure(
     cause: Throwable,
     error: ImportError,
 ): Outcome.Failure<ImportError> {
-    Log.w(TAG, "File not imported: $error", cause)
+    // Only the kind of failure: its message could contain the name of a file.
+    Log.w(TAG, "File not imported: $error, ${cause.javaClass.simpleName}")
     return Outcome.Failure(error)
 }

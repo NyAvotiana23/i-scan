@@ -37,6 +37,7 @@ internal val ImportError.text: Int
             ImportError.WRITE_FAILED -> R.string.import_error_write
             ImportError.CATEGORY_CHANGED -> R.string.import_error_category
             ImportError.DOCUMENT_INCOMPLETE -> R.string.import_error_document
+            ImportError.INTERRUPTED -> R.string.import_error_interrupted
         }
 
 @Composable

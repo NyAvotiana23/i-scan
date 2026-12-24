@@ -11,8 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.storageErrorText
 
 private val FILE_TYPES =
     arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf")
@@ -38,6 +41,8 @@ internal fun ImportScreen(
         onFiles = { files.launch(FILE_TYPES) },
         onNewCategory = onNewCategory,
     )
+    val refusal by viewModel.refusal.collectAsStateWithLifecycle()
+    refusal?.let { RefusalDialog(stringResource(storageErrorText(it)), onDismiss = { viewModel.refusal.value = null }) }
 }
 
 private fun ImportViewModel.onChosen(uris: List<Uri>) = onFilesChosen(uris.map { it.toString() })

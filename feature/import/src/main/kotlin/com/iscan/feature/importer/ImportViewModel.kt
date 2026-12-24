@@ -10,11 +10,12 @@ import com.iscan.core.importer.ImportFileReader
 import com.iscan.core.importer.ImportPreview
 import com.iscan.core.importer.ImportRun
 import com.iscan.core.importer.ImportService
-import com.iscan.core.importer.ImportState
 import com.iscan.core.model.Category
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.ImageUri
+import com.iscan.core.model.ImportState
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.StorageError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -48,6 +49,9 @@ internal class ImportViewModel
             MutableStateFlow(savedState.get<ByteArray>(DRAFT_KEY)?.let(ImportDraft::fromBytes) ?: ImportDraft())
         private val readCount = MutableStateFlow(0)
         private val isClosed = MutableStateFlow(false)
+
+        /** Why the last request about the import itself was refused, until the screen clears it. */
+        val refusal = MutableStateFlow<StorageError?>(null)
         private var reading: Job? = null
         private var starting: Job? = null
 
@@ -103,19 +107,18 @@ internal class ImportViewModel
             starting =
                 viewModelScope.launch {
                     val plan = draft.value.toPlan(UUID.randomUUID().toString()) ?: return@launch
-                    service.start(plan)
-                    draft.value = ImportDraft()
+                    // After a refusal, the preview stays: the user can make room and try again.
+                    if (refusal.accepts(service.start(plan))) draft.value = ImportDraft()
                 }
         }
 
         fun stopImport() {
-            viewModelScope.launch { service.cancel() }
+            viewModelScope.launch { refusal.accepts(service.cancel()) }
         }
 
         fun finish() {
             viewModelScope.launch {
-                service.dismiss()
-                isClosed.value = true
+                if (refusal.accepts(service.dismiss())) isClosed.value = true
             }
         }
 
@@ -146,6 +149,11 @@ internal class ImportViewModel
             draft.update { transform(it, category) }
         }
     }
+
+private fun MutableStateFlow<StorageError?>.accepts(result: Outcome<Unit, StorageError>): Boolean {
+    value = (result as? Outcome.Failure)?.error
+    return result is Outcome.Success
+}
 
 private fun stateOf(
     draft: ImportDraft,

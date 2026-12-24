@@ -5,6 +5,7 @@ import com.iscan.core.importer.FakeImportFileReader
 import com.iscan.core.importer.FakeImportService
 import com.iscan.core.importer.Grouping
 import com.iscan.core.importer.sampleImage
+import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
@@ -142,6 +143,25 @@ class ImportViewModelTest {
 
             assertEquals(ImportUiState.Closed, second.state.value)
             assertTrue(service.current.value != null)
+        }
+
+    @Test
+    fun `a full phone is explained and the preview is kept`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onFilesChosen(uris)
+            viewModel.chooseCategory(category)
+            val before = viewModel.preview()
+            service.refusal = StorageError.NOT_ENOUGH_SPACE
+
+            viewModel.start()
+
+            assertEquals(StorageError.NOT_ENOUGH_SPACE, viewModel.refusal.value)
+            assertEquals(before, viewModel.state.value)
+            service.refusal = null
+            viewModel.refusal.value = null
+            viewModel.start()
+            assertTrue(viewModel.state.value is ImportUiState.Running)
         }
 
     @Test

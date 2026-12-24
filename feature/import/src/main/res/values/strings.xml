@@ -134,4 +134,5 @@
     <string name="import_error_write">Enregistrement impossible. Libérez de la place sur le téléphone, puis réessayez.</string>
     <string name="import_error_category">La catégorie a changé pendant l’import. Refaites l’import de ce fichier.</string>
     <string name="import_error_document">Une autre image du même document a échoué. Refaites l’import des deux.</string>
+    <string name="import_error_interrupted">Ce fichier a arrêté l’application plusieurs fois. Essayez avec une copie plus légère.</string>
 </resources>

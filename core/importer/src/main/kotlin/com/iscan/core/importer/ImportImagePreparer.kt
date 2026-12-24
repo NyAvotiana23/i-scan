@@ -2,14 +2,10 @@ package com.iscan.core.importer
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.PorterDuff
 import android.graphics.pdf.PdfRenderer
-import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
-import androidx.exifinterface.media.ExifInterface
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -17,31 +13,30 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Turns the source files of a document into JPEG images that `ImageStore` can copy. */
-class ImportImagePreparer
+/** Turns the pages of PDF files into images that `ImageStore` can copy. It reads the other formats by itself. */
+internal class ImportImagePreparer
     @Inject
     constructor(
         @param:ApplicationContext private val context: Context,
     ) {
-        private val resolver = context.contentResolver
-
         /**
          * Returns one image per page of [document], in order, or the first file that failed.
          *
-         * A JPEG is returned as it is, at its original address. Everything else is written in [directory],
-         * which the caller deletes once the images are stored, or after a failure. Only one image is in
-         * memory at a time. [onImageReady] receives the number of images ready so far.
+         * The pages of PDF files are written in [directory], one at a time in memory. Those already there are
+         * kept: a long book goes on where it was stopped. [onImageReady] receives the number of images ready,
+         * and whether the last one is new.
          */
         suspend fun prepare(
             plan: ImportPlan,
             document: PlannedDocument,
             directory: File,
-            onImageReady: suspend (Int) -> Unit = {},
+            onImageReady: suspend (count: Int, isNew: Boolean) -> Unit = { _, _ -> },
         ): Outcome<List<ImageUri>, FailedFile> =
             withContext(Dispatchers.IO) {
                 val images = mutableListOf<ImageUri>()
@@ -50,78 +45,24 @@ class ImportImagePreparer
                         ensureActive()
                         val file = plan.files[page.file]
                         val target = File(directory, "${images.size}.jpg")
-                        when (val result = importing { prepare(file, page.page, target, pdfs) }) {
-                            is Outcome.Success -> {
-                                images += result.value
-                            }
-
-                            is Outcome.Failure -> {
-                                return@withContext Outcome.Failure(FailedFile(file.uri, file.name, result.error))
-                            }
+                        val isNew = file.format == ImportFormat.PDF && !target.exists()
+                        val result = importing { if (isNew) pdfs.writePage(file.uri, page.page, target) }
+                        if (result is Outcome.Failure) {
+                            return@withContext Outcome.Failure(FailedFile(file.uri, file.name, result.error))
                         }
-                        onImageReady(images.size)
+                        images += if (file.format == ImportFormat.PDF) ImageUri(target.toUri().toString()) else file.uri
+                        onImageReady(images.size, isNew)
                     }
                 }
                 Outcome.Success(images)
             }
 
-        private fun prepare(
-            file: ImportFile,
+        private fun PdfSession.writePage(
+            uri: ImageUri,
             page: Int,
             target: File,
-            pdfs: PdfSession,
-        ): ImageUri {
-            if (file.format == ImportFormat.JPEG) return file.uri
-            if (file.format == ImportFormat.PDF) {
-                pdfs.open(file.uri).renderPage(page, ImportConfig.PDF_PAGE_LONG_SIDE_PX).writeJpegAndRecycle(target)
-            } else {
-                decodeOpaque(file.uri).writeJpegAndRecycle(target)
-                copyOrientation(file.uri, target)
-            }
-            return ImageUri(target.toUri().toString())
-        }
-
-        private fun decodeOpaque(uri: ImageUri): Bitmap {
-            val bounds = resolver.readBounds(uri)
-            val options =
-                BitmapFactory.Options().apply {
-                    inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, ImportConfig.MAX_DECODED_PIXELS)
-                    // Lets the background be drawn in place, without a second image in memory.
-                    inMutable = true
-                }
-            val bitmap =
-                resolver.openSource(uri).use { BitmapFactory.decodeStream(it, null, options) }
-                    ?: throw ImportException(ImportError.UNREADABLE)
-            // JPEG has no transparency: transparent areas would turn black.
-            if (bitmap.hasAlpha()) bitmap.applyCanvas { drawColor(Color.WHITE, PorterDuff.Mode.DST_OVER) }
-            return bitmap
-        }
-
-        /** The decoder ignores the orientation: it is passed on to `ImageStore`, which turns the image. */
-        private fun copyOrientation(
-            uri: ImageUri,
-            target: File,
-        ) {
-            val upright = ExifInterface.ORIENTATION_NORMAL
-            val orientation = resolver.readExif(uri).getAttributeInt(ExifInterface.TAG_ORIENTATION, upright)
-            if (orientation == upright || orientation == ExifInterface.ORIENTATION_UNDEFINED) return
-            ExifInterface(target).apply {
-                setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
-                saveAttributes()
-            }
-        }
+        ) = open(uri).renderPage(page, ImportConfig.PDF_PAGE_LONG_SIDE_PX).writeJpegAndRecycle(target)
     }
-
-/** Smallest power of two that decodes at most [maxPixels]. */
-internal fun sampleSizeFor(
-    width: Int,
-    height: Int,
-    maxPixels: Long,
-): Int {
-    var sample = 1
-    while ((width / sample).toLong() * (height / sample) > maxPixels) sample *= 2
-    return sample
-}
 
 internal fun PdfRenderer.renderPage(
     index: Int,
@@ -145,16 +86,22 @@ internal fun PdfRenderer.renderPage(
         throw ImportException(ImportError.PDF_DAMAGED, e)
     }
 
+/** Writes the whole file or nothing, so that a page found after an interruption is complete. */
 private fun Bitmap.writeJpegAndRecycle(target: File) {
+    val temporary = File("${target.path}.tmp")
     val isWritten =
         try {
             target.parentFile?.mkdirs()
-            target.outputStream().use { compress(Bitmap.CompressFormat.JPEG, ImportConfig.JPEG_QUALITY, it) }
+            FileOutputStream(temporary).use { output ->
+                val isEncoded = compress(Bitmap.CompressFormat.JPEG, ImportConfig.PDF_PAGE_JPEG_QUALITY, output)
+                output.fd.sync()
+                isEncoded
+            }
         } catch (e: IOException) {
             throw ImportException(ImportError.WRITE_FAILED, e)
         } finally {
             // Pixels are outside the Java heap: waiting for the garbage collector could fill the memory.
             recycle()
         }
-    if (!isWritten) throw ImportException(ImportError.WRITE_FAILED)
+    if (!isWritten || !temporary.renameTo(target)) throw ImportException(ImportError.WRITE_FAILED)
 }

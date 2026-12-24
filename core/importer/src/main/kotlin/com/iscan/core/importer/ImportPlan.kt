@@ -14,17 +14,9 @@ private val PLAN_JSON =
  * Everything the background work needs to run an import, saved once when the user confirms.
  *
  * **Resuming.** The plan never changes and holds no progress: two places to update could disagree after a
- * crash. What has been done is known from the [PlannedDocument.key] saved with the import batch:
- * 1. On confirmation, save the plan and take a persistable permission on each URI. Without it, a restart
- *    of the phone makes the files unreadable.
- * 2. For each document of [remaining], call [ImportImagePreparer.prepare] with an empty temporary folder, then
- *    create the document **and** save its key in the same database transaction. The key must be unique.
- * 3. Delete the temporary folder. If a file fails, save the key with the error and go on with the next one.
- * 4. After an interruption, delete the temporary folders and start again at step 2.
- *
- * Stopped before the transaction, a document does not exist at all and is made again. Stopped after it, the
- * document is complete and [remaining] leaves it out. Keep the keys in the batch and not in the document:
- * otherwise a document deleted by the user during the import would come back.
+ * crash. What has been done is known from the [PlannedDocument.key] saved by `ImportStore`, in the same
+ * transaction as the document. Stopped before it, a document does not exist at all and is made again. Stopped
+ * after it, the document is complete and [remaining] leaves it out, even if the user has deleted it since.
  *
  * Duplicates are only searched before confirmation, never when resuming: the files of the batch itself
  * would be found.
@@ -64,7 +56,7 @@ data class ImportPlan(
 
 @Serializable
 data class PlannedDocument(
-    /** Unique among all imports, and the same each time the plan is read. */
+    /** Unique among all imports, and the same each time the plan is read. Also names a folder. */
     val key: String,
     /** Faces or pages, in order. */
     val pages: List<PlannedPage>,
@@ -94,7 +86,7 @@ fun ImportPreview.toPlan(
         documents =
             documents.mapIndexed { index, draft ->
                 PlannedDocument(
-                    key = "$id/$index",
+                    key = "$id-$index",
                     pages = draft.pages.map { PlannedPage(positions.getValue(it.file.uri), it.index) },
                 )
             },
