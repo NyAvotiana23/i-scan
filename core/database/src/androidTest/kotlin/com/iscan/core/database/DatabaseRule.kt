@@ -39,6 +39,11 @@ internal class DatabaseRule : ExternalResource() {
     lateinit var documents: RoomDocumentRepository
         private set
 
+    lateinit var reading: ReadingFixture
+        private set
+    val settings = FakeSettings()
+    val queue = CountingQueue()
+
     override fun before() {
         deleteFiles()
         open()
@@ -67,10 +72,12 @@ internal class DatabaseRule : ExternalResource() {
     private fun open() {
         database = openDatabase(context, TEST_DATABASE)
         store = InterruptibleImageStore(openImageStore(context))
-        val transaction = ImageTransaction(database, store)
+        val rules = RulesProvider(database, settings)
+        val transaction = ImageTransaction(database, store, rules, queue)
         recovery = RoomScanRecovery(database, store, transaction)
         categories = RoomCategoryRepository(database, store)
-        documents = RoomDocumentRepository(database, store, transaction)
+        documents = RoomDocumentRepository(database, store, transaction, rules, context)
+        reading = ReadingFixture(database, rules, queue, documents)
     }
 
     suspend fun category(prefix: String): Category =

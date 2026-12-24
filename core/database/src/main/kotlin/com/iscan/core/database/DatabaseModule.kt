@@ -5,8 +5,14 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.iscan.core.model.CategoryRepository
+import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.DraftRepository
+import com.iscan.core.model.FieldRepository
+import com.iscan.core.model.OcrTaskStore
 import com.iscan.core.model.ScanRecovery
+import com.iscan.core.model.SearchRepository
+import com.iscan.core.model.ValueRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -27,6 +33,24 @@ internal interface DatabaseModule {
 
     @Binds
     fun scanRecovery(recovery: RoomScanRecovery): ScanRecovery
+
+    @Binds
+    fun contentRepository(repository: RoomContentRepository): ContentRepository
+
+    @Binds
+    fun valueRepository(repository: RoomValueRepository): ValueRepository
+
+    @Binds
+    fun fieldRepository(repository: RoomFieldRepository): FieldRepository
+
+    @Binds
+    fun searchRepository(repository: RoomSearchRepository): SearchRepository
+
+    @Binds
+    fun draftRepository(repository: RoomDraftRepository): DraftRepository
+
+    @Binds
+    fun ocrTaskStore(store: RoomOcrTaskStore): OcrTaskStore
 
     companion object {
         @Provides

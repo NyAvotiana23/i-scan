@@ -1,12 +1,13 @@
 package com.iscan.core.database
 
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 
 /**
- * To change the schema: raise [VERSION], add a migration to [MIGRATIONS] and commit the new file of
- * `schemas/`. `MigrationTest` covers every past version. Destructive migrations are forbidden.
+ * To change the schema: raise [VERSION], add an automatic migration, or one written by hand to [MIGRATIONS], and
+ * commit the new file of `schemas/`. `MigrationTest` covers every past version. Destructive migrations are forbidden.
  */
 @Database(
     entities = [
@@ -16,9 +17,22 @@ import androidx.room3.migration.Migration
         PartEntity::class,
         ScanImageEntity::class,
         SavedBatchEntity::class,
+        OcrResultEntity::class,
+        OcrLineEntity::class,
+        DetectedCodeEntity::class,
+        ExtractedFieldEntity::class,
+        CorrectionEntity::class,
+        CorrectionHistoryEntity::class,
+        DraftEntity::class,
+        CustomFieldEntity::class,
+        DisabledFieldEntity::class,
+        SearchEntryEntity::class,
+        SearchIndexEntity::class,
     ],
     version = IScanDatabase.VERSION,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = AddReading::class)],
 )
+@Suppress("TooManyFunctions") // One accessor per group of queries: it holds no logic.
 internal abstract class IScanDatabase : RoomDatabase() {
     abstract fun categories(): CategoryDao
 
@@ -32,8 +46,26 @@ internal abstract class IScanDatabase : RoomDatabase() {
 
     abstract fun savedBatches(): SavedBatchDao
 
+    abstract fun reading(): ReadingDao
+
+    abstract fun readingWriter(): ReadingWriteDao
+
+    abstract fun corrections(): CorrectionDao
+
+    abstract fun history(): HistoryDao
+
+    abstract fun drafts(): DraftDao
+
+    abstract fun fields(): FieldDao
+
+    abstract fun search(): SearchDao
+
+    abstract fun ocrTasks(): OcrTaskDao
+
+    abstract fun reapply(): ReapplyDao
+
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val FILE_NAME = "i-scan.db"
         val MIGRATIONS = emptyList<Migration>()
     }

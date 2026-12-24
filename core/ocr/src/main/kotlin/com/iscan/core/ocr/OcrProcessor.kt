@@ -1,0 +1,68 @@
+package com.iscan.core.ocr
+
+import android.util.Log
+import com.iscan.core.model.ImageStore
+import com.iscan.core.model.OcrTask
+import com.iscan.core.model.OcrTaskStore
+import com.iscan.core.model.Outcome
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+private const val TAG = "OcrProcessor"
+
+/**
+ * Empties the queue, one image at a time to protect the memory.
+ *
+ * An image is reduced only once its text is saved. If the application stops between the two, the queue gives the
+ * reduction again: the file received stays until then.
+ */
+internal class OcrProcessor
+    @Inject
+    constructor(
+        private val tasks: OcrTaskStore,
+        private val images: ImageStore,
+        private val engine: RecognitionEngine,
+    ) {
+        suspend fun run() {
+            tasks.recover()
+            while (true) {
+                when (val task = tasks.next() ?: break) {
+                    is OcrTask.Read -> read(task)
+                    is OcrTask.Reduce -> reduce(task)
+                    is OcrTask.Extract -> tasks.extract(task.imageId)
+                }
+            }
+        }
+
+        private suspend fun read(task: OcrTask.Read) {
+            try {
+                val reading = engine.read(images.imageFile(task.fileName))
+                tasks.saveReading(task.imageId, reading.text, reading.codes)
+            } catch (e: CancellationException) {
+                // The system stopped the work: this is not a failure of the image.
+                withContext(NonCancellable) { tasks.release(task.imageId) }
+                throw e
+            } catch (e: RecognitionException) {
+                Log.w(TAG, "Image ${task.imageId} not read: ${e.message}")
+                tasks.fail(task.imageId)
+            }
+        }
+
+        private suspend fun reduce(task: OcrTask.Reduce) {
+            val reduced =
+                when (val result = images.reduce(task.fileName, task.quality)) {
+                    is Outcome.Success -> {
+                        result.value
+                    }
+
+                    // The document stays complete, only heavier.
+                    is Outcome.Failure -> {
+                        Log.w(TAG, "Image ${task.imageId} not reduced: ${result.error}")
+                        null
+                    }
+                }
+            tasks.saveReduction(task.imageId, reduced)
+        }
+    }

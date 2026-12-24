@@ -12,11 +12,14 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
 - Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Un enregistrement interrompu est repris au démarrage suivant, et une image illisible ne fait pas perdre les autres.
 - Accès au scanner de documents de Google, avec un message clair quand il n'est pas disponible.
-- Règles d'extraction des champs, champs personnalisés et noms de documents, pas encore reliées aux écrans.
 - Accueil avec la liste des documents, les filtres par catégorie et la sélection multiple pour déplacer ou supprimer.
 - Scan en série : le scanner se rouvre en un seul appui après chaque document. Un livre se continue par sessions.
 - Détail d'un document : images zoomables, faces ou pages à refaire, réordonner, compléter ou supprimer.
 - Gestion des catégories : création en un écran, modification, ordre, masquage et suppression.
+- Lecture du texte et des QR codes sur le téléphone, sans réseau, dans une file qui reprend après une fermeture ou un redémarrage.
+- Champs repérés dans le texte et les QR codes, champs personnalisés, et libellé tiré de la première ligne lisible.
+- Corrections manuelles conservées après une nouvelle lecture, une face refaite ou un changement de catégorie, avec annulation et retour à la valeur lue.
+- Recherche dans les textes et les valeurs corrigés, sans tenir compte des accents ni des majuscules.
 
 ## [0.1.0]
 
