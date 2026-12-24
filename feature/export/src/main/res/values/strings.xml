@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_title">Export</string>
+    <string name="export_start">Exporter</string>
+    <string name="export_counting">Calcul en cours…</string>
+    <string name="export_nothing">Aucun document à exporter</string>
+    <string name="export_no_category">Choisissez au moins une catégorie</string>
+    <plurals name="export_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <plurals name="export_files">
+        <item quantity="one">%1$d fichier</item>
+        <item quantity="other">%1$d fichiers</item>
+    </plurals>
+    <string name="export_estimated_size">environ %1$s</string>
+    <string name="export_size_kb">%1$s Ko</string>
+    <string name="export_size_mb">%1$s Mo</string>
+    <string name="export_size_gb">%1$s Go</string>
+    <plurals name="export_unread">
+        <item quantity="one">Le texte de %1$d document n’est pas encore lu.</item>
+        <item quantity="other">Le texte de %1$d documents n’est pas encore lu.</item>
+    </plurals>
+
+    <string name="export_section_presets">Modèles</string>
+    <string name="export_presets_help">Un appui relance l’export.</string>
+    <string name="export_launch_preset">Lancer l’export</string>
+
+    <string name="export_section_scope">Documents</string>
+    <string name="export_scope_all">Tous</string>
+    <string name="export_scope_all_help">Toute la bibliothèque.</string>
+    <string name="export_scope_categories">Par catégorie</string>
+    <string name="export_scope_categories_help">Une ou plusieurs catégories.</string>
+    <string name="export_scope_period">Par période</string>
+    <string name="export_scope_period_help">Selon la date d’ajout.</string>
+    <string name="export_scope_selection">Sélection</string>
+    <plurals name="export_scope_selection_help">
+        <item quantity="one">%1$d document choisi dans la liste.</item>
+        <item quantity="other">%1$d documents choisis dans la liste.</item>
+    </plurals>
+    <string name="export_from">Du</string>
+    <string name="export_to">Au</string>
+    <string name="export_from_open">Le début</string>
+    <string name="export_to_open">Aujourd’hui</string>
+    <string name="export_choose_date">Choisir</string>
+    <string name="export_clear_date">Effacer</string>
+
+    <string name="export_section_content">Contenu</string>
+    <string name="export_content_full">ZIP complet</string>
+    <string name="export_content_full_help">Images, textes, tableau et prompt.</string>
+    <string name="export_content_light">ZIP sans images</string>
+    <string name="export_content_light_help">Plus léger : textes, tableau et prompt.</string>
+    <string name="export_content_csv">CSV seul</string>
+    <string name="export_content_csv_help">Un tableau pour Excel.</string>
+    <string name="export_content_txt">TXT seul</string>
+    <string name="export_content_txt_help">Tous les textes à la suite.</string>
+
+    <string name="export_section_options">Options</string>
+    <string name="export_split">Découper en lots</string>
+    <string name="export_split_help">Plusieurs ZIP plus petits. Un document n’est jamais coupé.</string>
+    <string name="export_per_lot">Documents par lot</string>
+    <string name="export_per_lot_help">Dans chaque ZIP.</string>
+    <string name="export_prompt">Prompt</string>
+    <string name="export_columns">Colonnes du CSV</string>
+    <string name="export_columns_default">Toutes</string>
+    <plurals name="export_columns_count">
+        <item quantity="one">%1$d choisie</item>
+        <item quantity="other">%1$d choisies</item>
+    </plurals>
+    <string name="export_change">Modifier</string>
+    <string name="export_save_preset">Enregistrer comme modèle</string>
+    <string name="export_save_preset_unavailable">Un modèle garde des catégories. Choisissez Tous ou Par catégorie pour en enregistrer un.</string>
+    <string name="export_preset_name_title">Nouveau modèle</string>
+    <string name="export_name">Nom</string>
+    <string name="export_save">Enregistrer</string>
+
+    <string name="export_prompt_automatic">Automatique</string>
+    <string name="export_prompt_automatic_help">Celui de la catégorie, sinon le prompt général.</string>
+    <string name="export_manage_prompts">Gérer les prompts</string>
+    <string name="export_manage_presets">Gérer les modèles</string>
+
+    <string name="export_unread_title">Textes pas encore lus</string>
+    <string name="export_unread_message">Vous pouvez attendre la fin de la lecture : l’export partira tout seul. Sinon, ces documents seront exportés sans leur texte.</string>
+    <string name="export_wait">Attendre</string>
+    <string name="export_anyway">Exporter quand même</string>
+    <string name="export_empty_title">Rien à exporter</string>
+    <string name="export_empty_message">Aucun document ne correspond à ce modèle.</string>
+
+    <string name="export_waiting_title">En attente des textes</string>
+    <plurals name="export_waiting">
+        <item quantity="one">Encore %1$d document à lire. L’export partira ensuite tout seul.</item>
+        <item quantity="other">Encore %1$d documents à lire. L’export partira ensuite tout seul.</item>
+    </plurals>
+    <string name="export_running_title">Export en cours</string>
+    <string name="export_running_images">%1$d sur %2$d images</string>
+    <string name="export_running_help">Vous pouvez continuer à utiliser l’application.</string>
+    <string name="export_cancel">Annuler l’export</string>
+
+    <string name="export_done_title">Export prêt</string>
+    <string name="export_copy_prompt">Copier le prompt</string>
+    <string name="export_prompt_copied">Prompt copié. Collez-le dans Claude ou ChatGPT avec l’export.</string>
+    <string name="export_save_files">Enregistrer</string>
+    <string name="export_share_files">Partager</string>
+    <string name="export_finish">Terminer</string>
+    <string name="export_saving">Enregistrement en cours…</string>
+    <string name="export_saved">Export enregistré.</string>
+    <string name="export_no_picker">Aucune application ne peut enregistrer un fichier sur ce téléphone. Utilisez Partager.</string>
+    <string name="export_leave_title">Quitter sans enregistrer ?</string>
+    <string name="export_leave_message">L’export n’a été ni enregistré ni partagé. Il faudra le refaire. Vos documents ne changent pas.</string>
+    <string name="export_leave">Quitter</string>
+
+    <string name="export_failed_title">L’export a échoué</string>
+    <string name="export_failed_back">Revenir aux choix</string>
+    <string name="export_error_no_document">Les documents choisis n’existent plus. Changez la sélection.</string>
+    <string name="export_error_space">Espace insuffisant. Libérez de la place sur le téléphone, ou exportez sans les images.</string>
+    <string name="export_error_write">Le fichier n’a pas pu être écrit. Réessayez.</string>
+
+    <string name="export_columns_title">Colonnes du CSV</string>
+    <string name="export_columns_reset">Rétablir</string>
+    <string name="export_columns_required">Toujours présente</string>
+    <string name="export_column_document_id">Identifiant du document</string>
+    <string name="export_column_category">Catégorie</string>
+    <string name="export_column_number">Numéro</string>
+    <string name="export_column_added_on">Date d’ajout</string>
+    <string name="export_column_source">Source</string>
+    <string name="export_column_label">Libellé</string>
+    <string name="export_column_company">Entreprise</string>
+    <string name="export_column_part">Face ou page</string>
+    <string name="export_column_emails">E-mails</string>
+    <string name="export_column_phones">Téléphones</string>
+    <string name="export_column_websites">Sites web</string>
+    <string name="export_column_siret">SIRET</string>
+    <string name="export_column_siren">SIREN</string>
+    <string name="export_column_vat">TVA intracommunautaire</string>
+    <string name="export_column_addresses">Adresses</string>
+    <string name="export_column_social">Réseaux sociaux</string>
+    <string name="export_column_codes">QR codes</string>
+    <string name="export_column_free_fields">Champs libres</string>
+    <string name="export_column_face_texts">Texte des faces</string>
+    <string name="export_column_page_text">Texte de la page</string>
+    <string name="export_column_corrected">Corrigé à la main</string>
+    <string name="export_column_ocr_status">État de la lecture</string>
+    <string name="export_column_path">Chemin dans le ZIP</string>
+
+    <string name="export_presets_title">Modèles d’export</string>
+    <string name="export_presets_empty_title">Aucun modèle</string>
+    <string name="export_presets_empty_message">Préparez un export, puis choisissez « Enregistrer comme modèle ».</string>
+    <string name="export_all_categories">Toutes les catégories</string>
+    <string name="export_deleted_categories">Catégories supprimées</string>
+    <string name="export_lots_of">lots de %1$d</string>
+    <string name="export_options_of">Options de %1$s</string>
+    <string name="export_rename">Renommer</string>
+    <string name="export_rename_title">Renommer le modèle</string>
+    <string name="export_delete_title">Supprimer « %1$s » ?</string>
+    <string name="export_preset_delete_message">Vos documents et vos exports ne changent pas.</string>
+
+    <string name="export_prompts_title">Prompts</string>
+    <string name="export_prompt_new">Nouveau prompt</string>
+    <string name="export_prompt_edit_title">Modifier le prompt</string>
+    <string name="export_prompt_general">Prompt général</string>
+    <string name="export_prompt_provided">Fourni avec l’application</string>
+    <string name="export_prompt_set_general">Utiliser par défaut</string>
+    <string name="export_prompt_duplicate">Dupliquer</string>
+    <string name="export_prompt_copy_name">%1$s (copie)</string>
+    <string name="export_prompt_delete_message">Le prompt général le remplacera là où il était choisi.</string>
+    <string name="export_prompt_by_category">Par catégorie</string>
+    <string name="export_prompt_by_category_help">Choisi d’avance quand l’export ne contient que cette catégorie.</string>
+    <string name="export_prompt_for">Prompt pour %1$s</string>
+    <string name="export_prompt_text">Texte</string>
+    <string name="export_prompt_restore">Rétablir l’original</string>
+
+    <string name="export_error_not_found">Cet élément n’existe plus.</string>
+    <string name="export_error_name_blank">Donnez un nom.</string>
+    <string name="export_error_name_taken">Ce nom est déjà pris.</string>
+    <string name="export_error_text_blank">Écrivez le texte du prompt.</string>
+    <string name="export_error_built_in">Le prompt fourni ne peut pas être supprimé.</string>
+    <string name="export_error_not_saved">L’enregistrement a échoué. Réessayez.</string>
+</resources>
