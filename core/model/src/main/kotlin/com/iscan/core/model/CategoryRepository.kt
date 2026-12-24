@@ -32,7 +32,7 @@ interface CategoryRepository {
     ): Outcome<Unit, CategoryError>
 
     /** Saves the order of the categories; those missing from [ids] keep their order, at the end. */
-    suspend fun reorder(ids: List<Long>)
+    suspend fun reorder(ids: List<Long>): Outcome<Unit, CategoryError>
 
     /** Deletes an empty personal category; its prefix and folder stay reserved. */
     suspend fun delete(id: Long): Outcome<Unit, CategoryError>

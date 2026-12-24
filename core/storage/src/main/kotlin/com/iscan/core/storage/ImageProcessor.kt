@@ -18,12 +18,26 @@ private const val JPEG_MIME_TYPE = "image/jpeg"
 
 internal class UnreadableImageException : IOException("Not an image that this phone can read")
 
+/** The file does look like an image: memory may be what is missing. */
+internal class UndecodableImageException(
+    cause: Throwable? = null,
+) : IOException("Could not decode an image", cause)
+
+internal inline fun <T> reportingLackOfMemory(block: () -> T): T =
+    try {
+        block()
+    } catch (e: OutOfMemoryError) {
+        throw UndecodableImageException(e)
+    }
+
 /**
  * Decodes and writes images, one file at a time and two bitmaps at most in memory.
  *
- * Throws [UnreadableImageException] if a file is not an image.
+ * Throws [UnreadableImageException] if a file is not an image, [UndecodableImageException] if decoding fails.
  */
-internal class ImageProcessor {
+internal class ImageProcessor(
+    private val decodeFile: (String, BitmapFactory.Options) -> Bitmap? = BitmapFactory::decodeFile,
+) {
     /**
      * Returns an upright JPEG without location: [source] itself when nothing has to change, so that its
      * pixels are not compressed again before text recognition, otherwise [target].
@@ -51,8 +65,7 @@ internal class ImageProcessor {
     ): ImageSize {
         val size = sizeOf(source)
         val decoded = decode(source, size.sampleSizeFor(size.fitIn(maxSide)))
-        // A very large image is decoded below the requested size: it is not enlarged afterwards.
-        val targetSize = ImageSize(decoded.width, decoded.height).fitIn(maxSide)
+        val targetSize = size.fitIn(maxSide)
         val scaled = decoded.scale(targetSize.width, targetSize.height)
         if (scaled !== decoded) decoded.recycle()
         scaled.writeJpeg(target, quality)
@@ -83,7 +96,8 @@ internal class ImageProcessor {
         exif: ExifInterface,
         isJpeg: Boolean,
     ) {
-        val decoded = decode(source, sampleSize = 1)
+        // Turned, the image takes this memory twice: a very large one loses some resolution.
+        val decoded = decode(source, sizeOf(source).sampleSizeFor(ImageConfig.MAX_DECODED_PIXELS))
         // EXIF describes a horizontal flip followed by a clockwise rotation.
         val matrix = Matrix()
         if (exif.isFlipped) matrix.postScale(-1f, 1f)
@@ -109,15 +123,12 @@ internal class ImageProcessor {
         return options
     }
 
-    /** Never decodes more than [ImageConfig.MAX_DECODED_PIXELS], whatever [sampleSize] is. */
     private fun decode(
         file: File,
         sampleSize: Int,
-    ): Bitmap {
-        val safeSampleSize = maxOf(sampleSize, sizeOf(file).sampleSizeFor(ImageConfig.MAX_DECODED_PIXELS))
-        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = safeSampleSize })
-            ?: throw UnreadableImageException()
-    }
+    ): Bitmap =
+        decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+            ?: throw UndecodableImageException()
 }
 
 /** Writes the bitmap, then frees its memory. */

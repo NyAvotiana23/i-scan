@@ -22,6 +22,9 @@ enum class StorageError {
 
     /** Saving stopped the application several times: it is only tried again on request. */
     INTERRUPTED,
+
+    /** An older scan of the same document, face or page must be saved or given up first. */
+    WAITING_FOR_EARLIER,
 }
 
 /** An image in private storage, known by a technical name that never changes. */
@@ -55,14 +58,24 @@ interface ImageStore {
     /** Moves prepared images to their final place and tells whether all of them are there. */
     suspend fun publish(prepared: PreparedBatch): Boolean
 
-    /** Deletes the working files of a batch, but not its published images. */
-    suspend fun forget(id: BatchId)
+    /**
+     * Deletes the working files of a batch, but not its published images.
+     *
+     * With [keepImages], the images that were not published are set aside for a few days instead.
+     */
+    suspend fun forget(
+        id: BatchId,
+        keepImages: Boolean,
+    )
 
-    /** Returns the batches that are not forgotten. */
-    suspend fun pendingBatches(): List<ImageBatch>
+    /** Returns the batches that are not forgotten, oldest first. */
+    suspend fun stagedBatches(): List<StagedBatch>
 
-    /** Counts one more automatic attempt to finish a batch and returns the total. */
-    suspend fun recordAttempt(id: BatchId): Int
+    /** Changes [StagedBatch.attempts]. */
+    suspend fun setAttempts(
+        id: BatchId,
+        count: Int,
+    )
 
     /** Deletes published images and their thumbnails. */
     suspend fun delete(names: Collection<String>)

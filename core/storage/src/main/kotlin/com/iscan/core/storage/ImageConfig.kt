@@ -22,7 +22,7 @@ internal object ImageConfig {
     /** For JPEG images whose pixels must be turned: close to lossless, since the text is read afterwards. */
     const val ROTATION_JPEG_QUALITY = 95
 
-    /** Above this, an image is decoded at a lower resolution to protect the memory (4 bytes per pixel). */
+    /** Above this, an image to turn or convert is decoded smaller to protect the memory (4 bytes per pixel). */
     const val MAX_DECODED_PIXELS = 16_000_000L
 
     /** A session of 50 pages from a recent sensor fits in this space. */

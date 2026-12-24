@@ -1,64 +1,89 @@
 package com.iscan.core.database
 
+import android.util.Log
 import com.iscan.core.model.BatchId
-import com.iscan.core.model.ImageBatch
+import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.PendingScan
 import com.iscan.core.model.SavedScan
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.StorageError
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Beyond that, the batch is probably what stops the application: it must not prevent it from starting. */
-private const val MAX_AUTOMATIC_ATTEMPTS = 3
+private const val TAG = "ScanRecovery"
 
 @Singleton
 internal class RoomScanRecovery
     @Inject
     constructor(
+        private val database: IScanDatabase,
         private val store: ImageStore,
         private val transaction: ImageTransaction,
     ) : ScanRecovery {
         private val resuming = Mutex()
 
+        /** Batches behind [recovered]. */
+        private var shownIds = emptyList<String>()
+
         override val pending: StateFlow<List<PendingScan>> = transaction.pending
         override val recovered = MutableStateFlow(emptyList<SavedScan>())
 
         override suspend fun resumeAtStartup() {
-            resumeAll { batch -> store.recordAttempt(batch.id) <= MAX_AUTOMATIC_ATTEMPTS }
+            resumeAll(isForced = false)
             transaction.clean()
         }
 
-        override suspend fun retry() = resumeAll { true }
+        override suspend fun retry() = resumeAll(isForced = true)
 
-        // Published images need nothing more: without its batch, the next cleaning sets them aside.
         override suspend fun discard(batchId: BatchId) =
-            transaction.claim(batchId) {
-                store.forget(batchId)
+            transaction.claims.claim(batchId) {
+                val staged = store.stagedBatches().find { it.id == batchId }
+                store.forget(batchId, keepImages = false)
+                transaction.change {
+                    // The images may have been published without being saved.
+                    val isSaved = database.savedBatches().find(batchId.value) != null
+                    val images = if (isSaved) emptyList() else staged?.batch?.images.orEmpty()
+                    Outcome.Success(images.map { it.name })
+                }
                 transaction.setPending(batchId, cause = null)
             }
 
-        override fun dismissRecovered() {
+        override suspend fun dismissRecovered() {
+            val ids = shownIds
             recovered.value = emptyList()
+            // After a failure, the user is only told once more.
+            database.writeSafely({ it }) { Outcome.Success(database.savedBatches().setReported(ids)) }
         }
 
-        private suspend fun resumeAll(mayTry: suspend (ImageBatch) -> Boolean) =
+        private suspend fun resumeAll(isForced: Boolean) =
             resuming.withLock {
                 // A batch being saved right now is not an interrupted one.
-                store.pendingBatches().filterNot { transaction.isActive(it.id) }.forEach { batch ->
-                    if (mayTry(batch)) {
-                        val result = transaction.save(batch)
-                        if (result is Outcome.Success) recovered.update { it + result.value }
-                    } else {
-                        transaction.setPending(batch.id, StorageError.INTERRUPTED)
+                store.stagedBatches().filterNot { transaction.claims.isActive(it.id) }.forEach { staged ->
+                    runCatching { transaction.finish(staged.id, isForced) }.onFailure { failure ->
+                        if (failure !is Exception || failure is CancellationException) throw failure
+                        // One batch must not prevent the others from being saved.
+                        Log.w(TAG, "Batch not finished: ${failure.javaClass.simpleName}")
+                        val cause = DocumentError.Storage(StorageError.WRITE_FAILED, staged.id)
+                        transaction.setPending(staged.id, cause)
                     }
                 }
+                showRecovered()
             }
+
+        private suspend fun showRecovered() {
+            val found = database.writeSafely({ it }) { Outcome.Success(database.savedBatches().toReport()) }
+            if (found is Outcome.Success) {
+                // A save that is ending now gives its own answer.
+                val rows = found.value.filterNot { transaction.claims.isActive(BatchId(it.id)) }
+                shownIds = rows.map { it.id }
+                recovered.value = rows.map { it.toModel() }
+            }
+        }
     }

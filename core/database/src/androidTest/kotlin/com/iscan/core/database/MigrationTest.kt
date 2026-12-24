@@ -44,7 +44,7 @@ class MigrationTest {
                 execSQL("INSERT INTO Counter VALUES (1, 'flyer', 'flyers', 7)")
                 execSQL("INSERT INTO Document VALUES (1, 1, 7, NULL, 1796477530000, 'Europe/Paris', 'SCAN')")
                 execSQL("INSERT INTO Part VALUES (1, 1, 1)")
-                execSQL("INSERT INTO SavedBatch VALUES ('batch', 1, '2,5')")
+                execSQL("INSERT INTO SavedBatch VALUES ('batch', 1, '2,5', 1)")
                 execSQL("INSERT INTO ScanImage VALUES (1, 1, 1, 'a.jpg', 2100, 2970, 'SCAN', 'PENDING')")
                 close()
             }
