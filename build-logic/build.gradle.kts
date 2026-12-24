@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.kotlin.serialization.gradlePlugin)
     implementation(libs.ksp.gradlePlugin)
     implementation(libs.ktlint.gradlePlugin)
+    implementation(libs.room.gradlePlugin)
     testImplementation(libs.junit)
 }
 

@@ -43,6 +43,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 | AGP | 9.4.1 | 9.5.3 | Dernière prise en charge par Kotlin 2.5.0 d'après sa [table de compatibilité](https://kotlinlang.org/docs/gradle-configure-project.html) |
 | Gradle | 9.8.2 | 9.9.4 | Même table : série 9.8 |
 | Compose BOM | 2026.09.00 | 2026.12.00 | Les BOM suivantes exigent `compileSdk` 37.1, absent du poste de développement |
+| Coil | 3.6.3 | 3.7.0 | Même raison : la 3.7 exige `compileSdk` 37.1 |
 | detekt | 1.23.8 | 1.23.8 | La 2.0 n'existe qu'en alpha |
 
 - **Room 3** (`androidx.room3`) plutôt que Room 2 : c'est la version stable actuelle, et la base est neuve. Elle demande un `SQLiteDriver` et n'expose plus les API `SupportSQLite`.
@@ -60,3 +61,32 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
 - **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.
+
+## Données et images
+
+- **SQLite embarqué** (`BundledSQLiteDriver`) plutôt que celui du téléphone : même version, donc même comportement, d'Android 8 à la dernière version.
+- **Table `Counter` :** elle porte aussi le préfixe et le dossier, et survit à sa catégorie. C'est ce qui réserve ces identifiants à vie. Un préfixe changé avant le premier document redevient libre, car aucun export n'a pu l'utiliser.
+- **Fréquence d'usage :** nombre de numéros attribués par la catégorie, documents supprimés ou déplacés compris.
+- **Lots d'images :** chaque enregistrement passe par un dossier de travail, dont la description est écrite avant la première copie. Toutes les images sont copiées, puis traitées, publiées et ajoutées à la base en une transaction. Un lot interrompu est repris au démarrage, dans l'ordre des scans ; la table `SavedBatch` évite d'enregistrer deux fois le même.
+- **Lot qui échoue :** faute de place ou à cause de la base, il est gardé et l'utilisateur peut réessayer. S'il arrête l'application trois fois de suite pendant sa reprise, il attend une demande de l'utilisateur, pour ne pas empêcher l'application de s'ouvrir.
+- **Lot repris mais refusé :** si son document a disparu ou est plein, il reste en attente avec la raison. L'utilisateur peut réessayer ou abandonner, sans choisir une autre destination. Une catégorie visée par un lot en attente ne peut pas être supprimée.
+- **Ordre des lots :** un ajout attend les lots plus anciens du même document ou de la même face. Refaire une face annule au contraire ses lots plus anciens : un vieux scan ne remplace jamais un scan plus récent.
+- **Image illisible :** elle est signalée par sa position, et les autres images du lot sont enregistrées. Si l'image semble valable mais que son décodage échoue, un second essai a lieu avant de la déclarer illisible. Sa copie est mise en quarantaine.
+- **Résultat d'une reprise :** il est gardé en base jusqu'à ce que l'utilisateur l'ait vu, avec les pages manquantes.
+- **Journal `TRUNCATE` :** le journal par défaut de Room peut perdre les dernières transactions lors d'une coupure de courant. Celui-ci est plus lent en écriture, sans effet visible à ce volume.
+- **Quarantaine :** une image publiée que la base ne mentionne pas est mise de côté sept jours avant d'être supprimée, ou moins si la place manque pour un scan. Abandonner un lot supprime ses images tout de suite.
+- **Préfixe et dossier :** 30 caractères au plus, et aucun nom réservé par Windows (`con`, `aux`, `nul`…), car les exports y sont ouverts.
+- **Contrat d'activité pour le scanner :** Android peut fermer i-Scan pendant que le scanner de Google est ouvert. Un contrat enregistré reçoit quand même les images, contrairement à une fonction suspendue.
+- **Image à l'envers :** ses pixels sont tournés et le JPEG est réécrit en qualité 95, y compris en qualité Maximum. Une image déjà droite garde ses pixels intacts.
+- **Très grande image à tourner ou à convertir :** au-delà de 16 millions de pixels, elle est décodée à une résolution inférieure pour ne pas saturer la mémoire.
+- **Qualité Léger :** comme en Standard, une image déjà assez petite n'est pas recompressée.
+
+## Interface
+
+- **Un seul écran de capture :** il ouvre le scanner et enregistre, pour un nouveau document comme pour refaire, compléter ou continuer. La cible du scan est dans la route, donc dans l'état sauvegardé : les images sont enregistrées même si Android a fermé i-Scan entre-temps.
+- **Scan interrompu :** chaque ouverture du scanner a un identifiant de lot, gardé dans l'état sauvegardé. Un résultat reçu ou enregistré deux fois ne crée donc qu'un document. L'accueil signale les scans récupérés et ceux qui attendent.
+- **Espace insuffisant :** l'alerte propose de réessayer ou de scanner quand même.
+- **Réordonner :** la poignée se glisse, et s'ouvre aussi en menu (monter, descendre, premier, dernier) pour ceux qui ne peuvent pas glisser. TalkBack reçoit les mêmes actions.
+- **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.
+- **Faux dépôts des tests :** dans les `testFixtures` de `:core:ui`, partagés par les modules d'écran.
+- **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.

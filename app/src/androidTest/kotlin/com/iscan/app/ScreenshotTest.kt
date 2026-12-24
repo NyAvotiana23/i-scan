@@ -1,0 +1,196 @@
+package com.iscan.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.model.ScanResult
+import com.iscan.core.scanner.FakeDocumentScanner
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import javax.inject.Inject
+
+private const val IMAGE_LOADING_MS = 1_500L
+
+/** Takes pictures of the main screens, published by the CI. Fails only if a screen cannot be reached. */
+@HiltAndroidTest
+class ScreenshotTest {
+    @get:Rule(order = 0)
+    val emptyDatabase = EmptyDatabaseRule()
+
+    @get:Rule(order = 1)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 2)
+    val compose = createEmptyComposeRule()
+
+    @Inject
+    lateinit var scanner: FakeDocumentScanner
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private var look = ""
+
+    @Before
+    fun setUp() = hilt.inject()
+
+    @After
+    fun restoreTheDevice() {
+        shell("cmd uimode night no")
+        shell("settings put system font_scale 1.0")
+    }
+
+    @Test
+    fun light() = tour("clair")
+
+    @Test
+    fun dark() {
+        shell("cmd uimode night yes")
+        tour("sombre")
+    }
+
+    @Test
+    fun largeFonts() {
+        shell("settings put system font_scale 2.0")
+        tour("police-200")
+    }
+
+    private fun tour(name: String) {
+        look = name
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.awaitText("Aucun document")
+            capture("accueil-vide")
+            scanSamples()
+            library()
+            details()
+            categories()
+            problem()
+        }
+    }
+
+    private fun scanSamples() {
+        scan("Flyer", context.scanOf(FLYER, width = 1_200, height = 1_700))
+        compose.tap("Terminer")
+        val pages = Array(6) { SamplePage("Exposants ${it + 1}", EXHIBITORS) }
+        scan("Livre de salon", context.scanOf(*pages, width = 1_200, height = 1_700))
+        capture("confirmation-livre")
+        compose.tap("Terminer")
+        scan("Carte de visite", context.scanOf(CARD_FRONT, CARD_BACK))
+        capture("confirmation")
+        compose.tap("Terminer")
+    }
+
+    private fun scan(
+        category: String,
+        result: ScanResult,
+    ) {
+        scanner.result = result
+        compose.tap("Scanner")
+        compose.awaitText(category)
+        capture("choix-categorie")
+        compose.tap(category)
+        compose.awaitText("Document enregistré", substring = true)
+    }
+
+    private fun library() {
+        compose.awaitText("carte-001", substring = true)
+        capture("accueil")
+        compose.awaitText("carte-001", substring = true).performTouchInput { longClick() }
+        capture("selection")
+        compose.tapIcon("Supprimer")
+        capture("suppression")
+        compose.tap("Annuler")
+        compose.tapIcon("Quitter la sélection")
+    }
+
+    private fun details() {
+        compose.awaitText("carte-001", substring = true).performClick()
+        compose.awaitText("Refaire")
+        capture("detail-faces")
+        compose.tapIcon("Plus d’options")
+        capture("detail-menu")
+        compose.tap("Réordonner les faces")
+        capture("reordonner")
+        compose.tap("Terminé")
+        compose.awaitText("Refaire")
+        Espresso.pressBack()
+        compose.awaitText("livre-001", substring = true).performClick()
+        compose.awaitText("Page 1")
+        capture("detail-livre")
+        Espresso.pressBack()
+    }
+
+    private fun categories() {
+        compose.tapIcon("Plus d’options")
+        compose.tap("Catégories")
+        compose.awaitText("Flyer")
+        capture("categories")
+        compose.tap("Flyer")
+        compose.awaitText("Options avancées")
+        capture("categorie-modification")
+        Espresso.pressBack()
+        compose.tap("Nouvelle catégorie")
+        compose.awaitText("Options avancées")
+        capture("categorie-creation")
+        compose.tap("Options avancées")
+        compose.onRoot().performTouchInput { swipeUp() }
+        capture("categorie-options")
+        Espresso.pressBack()
+        Espresso.pressBack()
+    }
+
+    private fun problem() {
+        scanner.result = ScanResult.Failed
+        compose.tap("Scanner")
+        compose.tap("Flyer")
+        compose.awaitText("Scanner indisponible")
+        capture("scanner-indisponible")
+    }
+
+    /** Pictures of the whole screen, system bars and dialogs included. */
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        // Images are decoded outside of Compose, which does not wait for them.
+        Thread.sleep(IMAGE_LOADING_MS)
+        val folder = checkNotNull(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir"))
+        File(folder, "$look-$name.png").outputStream().use {
+            automation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    private fun shell(command: String) {
+        // Reading until the end waits for the command.
+        automation.executeShellCommand(command).use { output ->
+            ParcelFileDescriptor.AutoCloseInputStream(output).readBytes()
+        }
+    }
+
+    private companion object {
+        val CARD_FRONT =
+            SamplePage(
+                "Menuiserie Dupont",
+                listOf("Portes, fenêtres, escaliers", "01 23 45 67 89", "contact@exemple.fr"),
+            )
+        val CARD_BACK =
+            SamplePage("Devis gratuit", listOf("12 rue des Lilas", "69000 Lyon"), Color.rgb(23, 56, 74), Color.WHITE)
+        val FLYER =
+            SamplePage("Boulangerie Martin", listOf("Pain au levain", "Ouvert le dimanche"), Color.rgb(255, 222, 168))
+        val EXHIBITORS =
+            listOf("A12  Atelier du Bois", "A14  Cuisines Leroy", "B02  Toitures Bernard", "B07  Jardins Clairs")
+    }
+}

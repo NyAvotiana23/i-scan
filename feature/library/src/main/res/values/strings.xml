@@ -2,5 +2,40 @@
 <resources>
     <string name="library_title">Documents</string>
     <string name="library_empty_title">Aucun document</string>
-    <string name="library_empty_message">Vos cartes de visite, flyers et livres de salon apparaîtront ici. Le scan arrive dans la prochaine version.</string>
+    <string name="library_empty_message">Vos cartes de visite, flyers et livres de salon apparaîtront ici. Appuyez sur Scanner pour commencer.</string>
+    <string name="library_empty_filter_title">Rien dans cette catégorie</string>
+    <string name="library_empty_filter_message">Choisissez une autre catégorie en haut de l’écran.</string>
+    <string name="library_scan">Scanner</string>
+    <string name="library_categories">Catégories</string>
+    <string name="library_filter_all">Tous</string>
+    <string name="library_open">Ouvrir</string>
+    <string name="library_select">Sélectionner</string>
+    <string name="library_unselect">Désélectionner</string>
+    <string name="library_clear_selection">Quitter la sélection</string>
+    <plurals name="library_selected">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
+    <plurals name="library_delete_title">
+        <item quantity="one">Supprimer %1$d document ?</item>
+        <item quantity="other">Supprimer %1$d documents ?</item>
+    </plurals>
+    <plurals name="library_delete_message">
+        <item quantity="one">Ses images seront effacées du téléphone. Son numéro ne sera pas réutilisé.</item>
+        <item quantity="other">Leurs images seront effacées du téléphone. Leurs numéros ne seront pas réutilisés.</item>
+    </plurals>
+    <plurals name="library_recovered">
+        <item quantity="one">Un scan interrompu a été enregistré.</item>
+        <item quantity="other">%1$d scans interrompus ont été enregistrés.</item>
+    </plurals>
+    <plurals name="library_pending">
+        <item quantity="one">Un scan est en attente d’enregistrement.</item>
+        <item quantity="other">%1$d scans sont en attente d’enregistrement.</item>
+    </plurals>
+    <plurals name="library_discard_title">
+        <item quantity="one">Abandonner le scan en attente ?</item>
+        <item quantity="other">Abandonner %1$d scans en attente ?</item>
+    </plurals>
+    <string name="library_discard">Abandonner</string>
+    <string name="library_discard_message">Les images qui n’ont pas pu être enregistrées seront effacées du téléphone.</string>
 </resources>
