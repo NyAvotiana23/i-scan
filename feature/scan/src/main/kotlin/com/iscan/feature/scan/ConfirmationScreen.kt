@@ -31,37 +31,44 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.Document
+import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Part
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.Thumbnail
+import com.iscan.core.ui.documentLabel
 import com.iscan.core.ui.R as UiR
 
 private val THUMBNAIL_MIN_WIDTH = 136.dp
 private const val THUMBNAIL_RATIO = 1.2f
+
+internal class ConfirmationActions(
+    val onNext: () -> Unit,
+    val onView: () -> Unit,
+    val onCorrect: () -> Unit,
+    val onFinish: () -> Unit,
+)
 
 /** Shown after each saved scan: one tap opens the scanner for the next one. */
 @Composable
 internal fun ConfirmationScreen(
     document: Document,
     missingImages: List<Int>,
-    onNext: () -> Unit,
-    onView: () -> Unit,
-    onFinish: () -> Unit,
+    actions: ConfirmationActions,
 ) {
     val isBook = document.category.settings.organization == Organization.PAGES
-    BackHandler(onBack = onFinish)
+    BackHandler(onBack = actions.onFinish)
     Scaffold(
         bottomBar = {
             BottomActions {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SideAction(stringResource(R.string.scan_view), onView, Modifier.weight(1f))
-                    SideAction(stringResource(R.string.scan_finish), onFinish, Modifier.weight(1f))
+                    SideAction(stringResource(R.string.scan_view), actions.onView, Modifier.weight(1f))
+                    SideAction(stringResource(R.string.scan_finish), actions.onFinish, Modifier.weight(1f))
                 }
                 PrimaryAction(
                     text = stringResource(if (isBook) R.string.scan_continue_book else R.string.scan_next),
-                    onClick = onNext,
+                    onClick = actions.onNext,
                     icon = UiR.drawable.ui_document_scanner,
                 )
             }
@@ -75,6 +82,7 @@ internal fun ConfirmationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook) }
+            item(span = { GridItemSpan(maxLineSpan) }) { ReadLabel(document, actions.onCorrect) }
             if (missingImages.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
             }
@@ -107,6 +115,31 @@ private fun ConfirmationHeader(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Label read in the background, and the way to correct it once reading is over.
+ *
+ * It is above the images and always as high, so that the buttons at the bottom never move under the finger.
+ */
+@Composable
+private fun ReadLabel(
+    document: Document,
+    onCorrect: () -> Unit,
+) {
+    val isRead = document.ocrStatus != OcrStatus.PENDING && document.ocrStatus != OcrStatus.RUNNING
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = documentLabel(document.label, document.ocrStatus),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (isRead) SideAction(stringResource(R.string.scan_correct), onCorrect)
     }
 }
 

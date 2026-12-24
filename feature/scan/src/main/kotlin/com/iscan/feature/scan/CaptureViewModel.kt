@@ -22,7 +22,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -171,14 +174,24 @@ internal class CaptureViewModel
 
         private suspend fun showSaved() {
             val missing = session.saved?.missingImages.orEmpty()
-            val document = session.saved?.let { documents.observe(it.documentId).first() }
+            val updates = session.saved?.let { documents.observe(it.documentId) } ?: flowOf(null)
+            val document = updates.first()
             // Faces added from the detail screen: go straight back to it.
             val isSingleAddition =
                 session.target == ScanTarget.MORE_PARTS &&
                     document?.category?.settings?.organization == Organization.FACES &&
                     missing.isEmpty()
-            mutableState.value =
-                if (document == null || isSingleAddition) CaptureState.Closed else CaptureState.Saved(document, missing)
+            if (document == null || isSingleAddition) {
+                mutableState.value = CaptureState.Closed
+                return
+            }
+            val saved = CaptureState.Saved(document, missing)
+            mutableState.value = saved
+            // The text is read meanwhile: its label can then be corrected. Stops as soon as another scan starts.
+            updates
+                .filterNotNull()
+                .takeWhile { (state.value as? CaptureState.Saved)?.document?.id == document.id }
+                .collect { mutableState.value = saved.copy(document = it) }
         }
     }
 

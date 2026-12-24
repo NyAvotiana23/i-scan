@@ -50,9 +50,6 @@
     <string name="category_restore_defaults">Rétablir les options par défaut</string>
     <string name="category_frozen">L’organisation, le préfixe et le dossier ne changent plus dès qu’un document a été ajouté, pour garder des exports cohérents.</string>
 
-    <string name="category_decrease">Diminuer : %1$s</string>
-    <string name="category_increase">Augmenter : %1$s</string>
-
     <string name="category_create">Créer la catégorie</string>
     <string name="category_save">Enregistrer</string>
     <string name="category_delete">Supprimer la catégorie</string>

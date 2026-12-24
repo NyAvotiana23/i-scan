@@ -8,6 +8,7 @@ import com.iscan.feature.category.CategoryEditRoute
 import com.iscan.feature.category.CategoryListRoute
 import com.iscan.feature.category.categoryEditScreen
 import com.iscan.feature.category.categoryListScreen
+import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
@@ -18,6 +19,8 @@ import com.iscan.feature.scan.CategoryPanelRoute
 import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
+import com.iscan.feature.settings.SettingsRoute
+import com.iscan.feature.settings.settingsScreens
 
 @Composable
 fun IScanNavHost() {
@@ -30,6 +33,7 @@ fun IScanNavHost() {
             onScan = { navController.navigate(CategoryPanelRoute) },
             onDocument = { navController.navigate(DocumentRoute(it)) },
             onCategories = { navController.navigate(CategoryListRoute) },
+            onSettings = { navController.navigate(SettingsRoute) },
         )
         categoryPanelScreen(
             onBack = back,
@@ -42,6 +46,8 @@ fun IScanNavHost() {
             onView = { documentId ->
                 navController.navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
             },
+            // The confirmation stays behind: the next scan is one step away.
+            onCorrect = { documentId -> navController.navigate(CorrectionRoute(documentId)) },
         )
         documentScreen(
             onBack = back,
@@ -58,6 +64,10 @@ fun IScanNavHost() {
             onNewCategory = { navController.navigate(CategoryEditRoute()) },
         )
         categoryEditScreen(onBack = back)
+        settingsScreens(
+            navController = navController,
+            onCategories = { navController.navigate(CategoryListRoute) },
+        )
     }
 }
 

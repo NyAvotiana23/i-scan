@@ -8,8 +8,9 @@ fun NavGraphBuilder.libraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
     onCategories: () -> Unit,
+    onSettings: () -> Unit,
 ) {
-    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onCategories) }
+    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onCategories, onSettings) }
 }
 
 @Serializable

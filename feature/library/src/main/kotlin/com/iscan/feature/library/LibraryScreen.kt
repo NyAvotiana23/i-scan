@@ -36,6 +36,7 @@ internal fun LibraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
     onCategories: () -> Unit,
+    onSettings: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -53,7 +54,7 @@ internal fun LibraryScreen(
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
             } else {
-                LibraryTopBar(onCategories)
+                LibraryTopBar(onCategories, onSettings)
             }
         },
         bottomBar = {
@@ -81,11 +82,15 @@ private fun LibraryContent(
 ) {
     Column(modifier.fillMaxSize()) {
         InterruptedNotices(viewModel)
+        if (state.canSearch) {
+            val query by viewModel.query.collectAsStateWithLifecycle()
+            SearchField(query, viewModel::search)
+        }
         if (state.filters.isNotEmpty()) {
             CategoryFilters(state.filters, state.filter, viewModel::filterBy)
         }
         if (state.documents.isEmpty()) {
-            EmptyLibrary(isFiltered = state.filter != null)
+            EmptyLibrary(state)
         } else {
             LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
                 items(state.documents, key = { it.id }) { document ->
@@ -104,14 +109,34 @@ private fun LibraryContent(
 }
 
 @Composable
-private fun EmptyLibrary(isFiltered: Boolean) {
-    MessageState(
-        icon = if (isFiltered) UiR.drawable.ui_category else R.drawable.library_empty,
-        title =
-            stringResource(if (isFiltered) R.string.library_empty_filter_title else R.string.library_empty_title),
-        message =
-            stringResource(if (isFiltered) R.string.library_empty_filter_message else R.string.library_empty_message),
-    )
+private fun EmptyLibrary(state: LibraryState) {
+    when {
+        state.query.isNotBlank() -> {
+            val isFiltered = state.filter != null
+            val help = if (isFiltered) R.string.library_no_result_filtered else R.string.library_no_result_message
+            MessageState(
+                icon = UiR.drawable.ui_search,
+                title = stringResource(R.string.library_no_result_title, state.query.trim()),
+                message = stringResource(help),
+            )
+        }
+
+        state.filter != null -> {
+            MessageState(
+                icon = UiR.drawable.ui_category,
+                title = stringResource(R.string.library_empty_filter_title),
+                message = stringResource(R.string.library_empty_filter_message),
+            )
+        }
+
+        else -> {
+            MessageState(
+                icon = R.drawable.library_empty,
+                title = stringResource(R.string.library_empty_title),
+                message = stringResource(R.string.library_empty_message),
+            )
+        }
+    }
 }
 
 @Composable
