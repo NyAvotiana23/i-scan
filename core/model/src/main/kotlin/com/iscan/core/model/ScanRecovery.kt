@@ -5,15 +5,16 @@ import kotlinx.coroutines.flow.StateFlow
 /** Images safely copied to the phone, but not yet part of a document. */
 data class PendingScan(
     val batchId: BatchId,
-    val cause: StorageError,
+    /** Last failure or refusal; the scan can still be tried again. */
+    val cause: DocumentError,
 )
 
-/** Finishes the saves that were interrupted or that failed for lack of space. */
+/** Finishes the saves that were interrupted or that failed, oldest first. */
 interface ScanRecovery {
     /** Scans waiting for [retry] or [discard]. */
     val pending: StateFlow<List<PendingScan>>
 
-    /** Scans saved by [resumeAtStartup] or [retry], until [dismissRecovered]. */
+    /** Scans saved by [resumeAtStartup] or [retry], until [dismissRecovered], even after a restart. */
     val recovered: StateFlow<List<SavedScan>>
 
     /** Finishes interrupted saves, then removes useless files; called when the application starts. */
@@ -26,5 +27,5 @@ interface ScanRecovery {
     suspend fun discard(batchId: BatchId)
 
     /** Forgets [recovered] once the user has seen it. */
-    fun dismissRecovered()
+    suspend fun dismissRecovered()
 }

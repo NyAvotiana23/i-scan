@@ -25,12 +25,10 @@ value class BatchId(
 /** What the images of a batch must become. Written to disk: never rename a [SerialName]. */
 @Serializable
 sealed interface BatchChange {
-    /** The date is the one of the scan, even if saving ends after a restart. */
     @Serializable
     @SerialName("new_document")
     data class NewDocument(
         val categoryId: Long,
-        val addedAtMillis: Long,
         val zoneId: String,
     ) : BatchChange
 
@@ -64,6 +62,8 @@ data class BatchImage(
 @Serializable
 data class ImageBatch(
     val id: BatchId,
+    /** Time of the scan, even if saving ends after a restart. */
+    val createdAtMillis: Long,
     val change: BatchChange,
     val source: DocumentSource,
     /** In capture order. */
@@ -76,6 +76,15 @@ data class PreparedBatch(
     val images: List<StoredImage>,
     /** Positions of the unreadable images in the batch, starting at 1. */
     val missingImages: List<Int>,
+)
+
+/** A batch that is not forgotten. */
+data class StagedBatch(
+    val id: BatchId,
+    /** Null when its description is damaged: only its images are left. */
+    val batch: ImageBatch?,
+    /** How many times in a row finishing it stopped the application. */
+    val attempts: Int,
 )
 
 data class StagingFailure(

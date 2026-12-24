@@ -61,7 +61,10 @@ class DocumentSafetyTest {
             db.store.killAt(Step.PREPARED)
             runCatching { db.documents.create(db.category("carte").id, db.uris("a")) }
             db.restart()
+            db.recovery.resumeAtStartup()
 
+            // The application stops before the user sees the message.
+            db.restart()
             db.recovery.resumeAtStartup()
 
             val id =
@@ -76,6 +79,12 @@ class DocumentSafetyTest {
                     .map { it.documentId },
             )
             db.recovery.dismissRecovered()
+            assertTrue(
+                db.recovery.recovered.value
+                    .isEmpty(),
+            )
+            db.restart()
+            db.recovery.resumeAtStartup()
             assertTrue(
                 db.recovery.recovered.value
                     .isEmpty(),
@@ -170,7 +179,7 @@ class DocumentSafetyTest {
             val pending =
                 db.recovery.pending.value
                     .single()
-            assertEquals(StorageError.INTERRUPTED, pending.cause)
+            assertEquals(DocumentError.Storage(StorageError.INTERRUPTED, pending.batchId), pending.cause)
             db.recovery.discard(pending.batchId)
             assertTrue(
                 db.recovery.pending.value
@@ -189,6 +198,12 @@ class DocumentSafetyTest {
             val second = db.documents.create(card, db.uris("a"), batchId = batch).value()
 
             assertEquals(first, second)
+            db.recovery.resumeAtStartup()
+            assertTrue(
+                "Already told",
+                db.recovery.recovered.value
+                    .isEmpty(),
+            )
             assertEquals(
                 1,
                 db.documents

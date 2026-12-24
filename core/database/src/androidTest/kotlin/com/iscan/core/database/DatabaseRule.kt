@@ -68,8 +68,8 @@ internal class DatabaseRule : ExternalResource() {
         database = openDatabase(context, TEST_DATABASE)
         store = InterruptibleImageStore(openImageStore(context))
         val transaction = ImageTransaction(database, store)
-        recovery = RoomScanRecovery(store, transaction)
-        categories = RoomCategoryRepository(database)
+        recovery = RoomScanRecovery(database, store, transaction)
+        categories = RoomCategoryRepository(database, store)
         documents = RoomDocumentRepository(database, store, transaction)
     }
 

@@ -1,11 +1,14 @@
 package com.iscan.core.database
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.iscan.core.model.CategoryError
 import com.iscan.core.model.CategoryIdentifiers
 import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.StorageError
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -166,7 +169,7 @@ class CategoryRepositoryTest {
                     .first()
                     .map { it.id }
 
-            db.categories.reorder(listOf(book, card))
+            db.categories.reorder(listOf(book, card)).value()
 
             assertEquals(
                 listOf(book, card, flyer),
@@ -174,6 +177,41 @@ class CategoryRepositoryTest {
                     .observeAll()
                     .first()
                     .map { it.id },
+            )
+        }
+
+    @Test
+    fun aPendingScanKeepsItsCategory() =
+        runTest {
+            val id = db.categories.create(brochure).value()
+            db.store.killAt(InterruptibleImageStore.Step.PREPARED)
+            runCatching { db.documents.create(id, db.uris("a")) }
+            db.restart()
+
+            assertRefused(CategoryError.PendingScans, db.categories.delete(id))
+
+            db.recovery.discard(
+                db.store
+                    .stagedBatches()
+                    .single()
+                    .id,
+            )
+            assertEquals(Outcome.Success(Unit), db.categories.delete(id))
+        }
+
+    @Test
+    fun tellsWhenThePhoneIsFull() =
+        runTest {
+            db.database.useWriterConnection { it.executeSQL("PRAGMA max_page_count = 1") }
+            val long = brochure.copy(faceNames = List(2) { "x".repeat(100_000) })
+
+            assertRefused(CategoryError.Storage(StorageError.NOT_ENOUGH_SPACE), db.categories.create(long))
+            assertEquals(
+                3,
+                db.categories
+                    .observeAll()
+                    .first()
+                    .size,
             )
         }
 

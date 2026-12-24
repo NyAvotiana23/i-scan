@@ -8,6 +8,7 @@ import com.iscan.core.model.ImageQuality
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.PreparedBatch
+import com.iscan.core.model.StagedBatch
 import com.iscan.core.model.StagingFailure
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImage
@@ -17,7 +18,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 private const val TAG = "ImageStore"
 
@@ -26,9 +26,9 @@ fun openImageStore(context: Context): ImageStore = FileImageStore(context)
 
 internal class FileImageStore(
     context: Context,
+    private val processor: ImageProcessor = ImageProcessor(),
 ) : ImageStore {
     private val folders = ImageFolders(context)
-    private val processor = ImageProcessor()
     private val preparer = BatchPreparer(context.contentResolver, folders, processor)
 
     /** An image being reduced must neither be deleted nor come back once deleted. */
@@ -39,6 +39,7 @@ internal class FileImageStore(
             val result =
                 folders.attempt {
                     folders.create()
+                    folders.purgeQuarantine()
                     preparer.prepare(batch)
                 }
             when (result) {
@@ -47,7 +48,7 @@ internal class FileImageStore(
                 }
 
                 is Outcome.Failure -> {
-                    Outcome.Failure(StagingFailure(result.error, BatchFolder(folders, batch.id).hasManifest()))
+                    Outcome.Failure(StagingFailure(result.error, BatchFolder(folders, batch.id).hasManifest))
                 }
             }
         }
@@ -57,10 +58,9 @@ internal class FileImageStore(
             val folder = BatchFolder(folders, prepared.batch.id)
             val result =
                 folders.attempt {
-                    prepared.images.filterNot { imageFile(it.name).exists() }.forEach {
-                        // The image comes last: when it is in place, its thumbnail is too.
-                        folder.thumbnail(it.name).moveTo(thumbnailFile(it.name))
-                        folder.ready(it.name).moveTo(imageFile(it.name))
+                    prepared.images.forEach {
+                        folder.thumbnail(it.name).publishTo(thumbnailFile(it.name))
+                        folder.ready(it.name).publishTo(imageFile(it.name))
                     }
                     folders.thumbnails.sync()
                     folders.images.sync()
@@ -68,17 +68,37 @@ internal class FileImageStore(
             result is Outcome.Success
         }
 
-    override suspend fun forget(id: BatchId) = withContext(Dispatchers.IO) { BatchFolder(folders, id).delete() }
-
-    override suspend fun pendingBatches(): List<ImageBatch> =
-        withContext(Dispatchers.IO) { folders.staging.children().mapNotNull { BatchFolder(it).read() } }
-
-    override suspend fun recordAttempt(id: BatchId): Int =
+    override suspend fun forget(
+        id: BatchId,
+        keepImages: Boolean,
+    ) {
         withContext(Dispatchers.IO) {
-            // A full disk is not an attempt that failed.
-            val count = folders.attempt { BatchFolder(folders, id).recordAttempt() }
-            if (count is Outcome.Success) count.value else 0
+            val folder = BatchFolder(folders, id)
+            // If an image cannot be set aside, the whole batch stays.
+            folders.attempt {
+                if (keepImages) folder.unpublished().forEach { folders.isolate(it) }
+                folder.delete()
+            }
         }
+    }
+
+    override suspend fun stagedBatches(): List<StagedBatch> =
+        withContext(Dispatchers.IO) {
+            folders.staging
+                .children()
+                .map { BatchFolder(it) }
+                .filter { it.hasManifest }
+                .map { it.staged() }
+                .sortedWith(compareBy({ it.batch?.createdAtMillis ?: Long.MAX_VALUE }, { it.id.value }))
+        }
+
+    override suspend fun setAttempts(
+        id: BatchId,
+        count: Int,
+    ) {
+        // When the phone is full, attempts are not counted.
+        withContext(Dispatchers.IO) { folders.attempt { BatchFolder(folders, id).setAttempts(count) } }
+    }
 
     override suspend fun delete(names: Collection<String>) =
         withContext(Dispatchers.IO) {
@@ -91,7 +111,7 @@ internal class FileImageStore(
         referencedNames: Set<String>,
         isActive: (BatchId) -> Boolean,
     ) {
-        val expected = referencedNames + pendingBatches().flatMap { batch -> batch.images.map { it.name } }
+        val expected = referencedNames + stagedBatches().flatMap { it.batch?.images.orEmpty() }.map { it.name }
         withContext(Dispatchers.IO) {
             published.withLock {
                 val result =
@@ -134,6 +154,8 @@ private inline fun <T> ImageFolders.attempt(block: () -> T): Outcome<T, StorageE
         Outcome.Success(block())
     } catch (e: UnreadableImageException) {
         failure(e, StorageError.UNREADABLE_IMAGE)
+    } catch (e: UndecodableImageException) {
+        failure(e, StorageError.OUT_OF_MEMORY)
     } catch (e: IOException) {
         val isFull = freeBytes() < ImageConfig.MIN_FREE_BYTES_FOR_COPY
         failure(e, if (isFull) StorageError.NOT_ENOUGH_SPACE else StorageError.WRITE_FAILED)
@@ -154,26 +176,18 @@ private fun ImageFolders.clean(
     expectedNames: Set<String>,
     isActive: (BatchId) -> Boolean,
 ) {
-    images.children().filter { it.name !in expectedNames }.forEach { it.isolateIn(quarantine) }
+    // First, so that what is set aside now stays for a while even on a full phone.
+    purgeQuarantine()
+    images.children().filter { it.name !in expectedNames }.forEach { isolate(it) }
     thumbnails.children().filter { it.name !in expectedNames }.forEach { it.deleteOrLog() }
-    staging.children().forEach { folder ->
-        val batch = BatchFolder(folder)
-        when {
-            // A running save has just created it.
-            isActive(BatchId(folder.name)) -> Unit
-
-            !batch.hasManifest() -> folder.deleteOrLog()
-
-            // Written by another version of the application: its images may still matter.
-            batch.read() == null -> folder.isolateIn(quarantine)
-        }
-    }
-    val limit = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(ImageConfig.QUARANTINE_DAYS)
-    quarantine.children().filter { it.lastModified() < limit }.forEach { it.deleteOrLog() }
+    // A running save may have just created its folder, before the manifest.
+    staging
+        .children()
+        .filterNot { isActive(BatchId(it.name)) || BatchFolder(it).hasManifest }
+        .forEach { it.deleteOrLog() }
 }
 
-private fun File.isolateIn(quarantine: File) {
-    // The delay starts now, not when the image was scanned.
-    setLastModified(System.currentTimeMillis())
-    moveTo(File(quarantine, name))
+/** An interruption may have left only one of the two files to move. */
+private fun File.publishTo(target: File) {
+    if (exists() || !target.exists()) moveTo(target)
 }
