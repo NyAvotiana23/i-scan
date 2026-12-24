@@ -95,7 +95,8 @@ class SearchTest {
 
             Log.i(TAG, "Search in 1000 documents: first $first, every document matching $again")
             println("SEARCH_1000 first=$first all=$again")
-            assertEquals(1, found.size)
+            // The company "Entreprise 999", and the document whose number is 999.
+            assertEquals(setOf("lot-999", "lot-1000"), found.map { it.code }.toSet())
             assertTrue("Took $first and $again", first < 5.seconds && again < 5.seconds)
         }
 }
