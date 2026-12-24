@@ -1,5 +1,6 @@
 package com.iscan.feature.document
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -147,8 +148,14 @@ private fun ValueActions(
     val context = LocalContext.current
     val copy = rememberCopy()
     if (link != null) {
-        // Without an application for the link, the value itself is still useful.
-        ActionIcon(link.kind.icon, stringResource(link.kind.label, text), { if (!context.open(link)) copy(text) })
+        val open = {
+            if (!context.open(link)) {
+                // The value itself is still useful.
+                copy(text)
+                Toast.makeText(context, R.string.document_no_application, Toast.LENGTH_LONG).show()
+            }
+        }
+        ActionIcon(link.kind.icon, stringResource(link.kind.label, text), open)
     }
     ActionIcon(UiR.drawable.ui_content_copy, stringResource(R.string.document_copy, text), { copy(text) })
 }

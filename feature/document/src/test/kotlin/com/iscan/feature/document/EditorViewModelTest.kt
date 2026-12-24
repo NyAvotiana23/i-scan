@@ -1,9 +1,11 @@
 package com.iscan.feature.document
 
 import androidx.lifecycle.SavedStateHandle
+import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldType
+import com.iscan.core.model.FieldValues
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.ValueId
 import com.iscan.core.ui.testing.FakeContentRepository
@@ -12,6 +14,7 @@ import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleContent
 import com.iscan.core.ui.testing.sampleDocument
+import com.iscan.core.ui.testing.sampleValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -54,7 +57,7 @@ class EditorViewModelTest {
             assertEquals(mapOf("text:$PART:0" to "Menuiserie Dupont"), drafts.drafts)
             viewModel.save()
 
-            assertEquals(ContentMessage.Saved, viewModel.messages.first())
+            assertTrue(viewModel.messages.first() is ContentMessage.Saved)
             assertEquals(listOf("correctText $IMAGE Menuiserie Dupont"), contents.calls)
             assertNull(viewModel.state.value)
             assertTrue(drafts.drafts.isEmpty())
@@ -106,7 +109,7 @@ class EditorViewModelTest {
 
             viewModel.save()
 
-            assertEquals(ContentMessage.Saved, viewModel.messages.first())
+            assertTrue(viewModel.messages.first() is ContentMessage.Saved)
         }
 
     @Test
@@ -143,7 +146,7 @@ class EditorViewModelTest {
             restarted.open(checkNotNull(restarted.unfinished.first { it != null }))
             restarted.save()
 
-            assertEquals(ContentMessage.Saved, restarted.messages.first())
+            assertTrue(restarted.messages.first() is ContentMessage.Saved)
             assertEquals(listOf("correctText $NEW_IMAGE Menuiserie Dupont"), contents.calls)
         }
 
@@ -175,6 +178,78 @@ class EditorViewModelTest {
                     ?.input
                     ?.value,
             )
+        }
+
+    @Test
+    fun savingWithoutAChangeOnlyCloses() =
+        runTest {
+            val viewModel = viewModel()
+            val company =
+                EditTarget.Value(
+                    ValueId.Automatic(null, FieldRef.Company, "", "Menuiserie Dupond"),
+                    FieldRef.Company,
+                )
+            listOf(company, EditTarget.Label).forEach { target ->
+                viewModel.open(target)
+                viewModel.save()
+                assertNull(viewModel.state.value)
+            }
+            assertTrue(contents.calls.isEmpty())
+
+            // The first message is the one of the real change: nothing was announced before.
+            viewModel.open(company)
+            viewModel.type(EditInput("Menuiserie Dupont"))
+            viewModel.save()
+            assertEquals(
+                ContentMessage.Saved(CorrectedElement.Action(contents.calls.single())),
+                viewModel.messages.first(),
+            )
+        }
+
+    @Test
+    fun saysWhenThereWasNothingToChange() =
+        runTest {
+            contents.hasEffect = false
+            val viewModel = viewModel()
+            viewModel.open(text)
+            viewModel.type(EditInput("Menuiserie Dupond "))
+
+            viewModel.save()
+
+            assertEquals(ContentMessage.Unchanged, viewModel.messages.first())
+        }
+
+    @Test
+    fun savesTheNameAndTheValueOfAFreeFieldTogether() =
+        runTest {
+            val hall = FieldRef.Free("Hall")
+            val id = ValueId.Corrected(7)
+            contents.content.update { content ->
+                content?.copy(
+                    sheets =
+                        content.sheets.map {
+                            it.copy(freeFields = listOf(FieldValues(hall, null, listOf(sampleValue("4", id)))))
+                        },
+                )
+            }
+            val viewModel = viewModel()
+            viewModel.open(EditTarget.Value(id, hall))
+            viewModel.type(EditInput("5", name = "Pavillon"))
+
+            viewModel.save()
+
+            assertEquals(listOf("rename $id Pavillon 5"), contents.calls)
+        }
+
+    @Test
+    fun chosenLinesReplaceTheValueOfAnOlderDraft() =
+        runTest {
+            drafts.drafts["free:$PART"] = "Stand\nA12"
+            val viewModel = viewModel()
+
+            viewModel.open(EditTarget.NewFreeField(PART), proposed = "B07")
+
+            assertEquals(EditInput("B07", name = "Stand"), viewModel.state.value?.input)
         }
 
     @Test

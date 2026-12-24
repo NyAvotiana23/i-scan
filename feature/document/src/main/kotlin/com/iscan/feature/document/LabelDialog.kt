@@ -47,6 +47,7 @@ private fun LabelDialog(
                     label = stringResource(R.string.document_label),
                     onChange = { viewModel.type(EditInput(it)) },
                     onDone = viewModel::save,
+                    isReadOnly = editor.isSaving,
                 )
                 HelpText(stringResource(R.string.document_label_help))
                 if (isManual) {
@@ -61,7 +62,10 @@ private fun LabelDialog(
             }
         },
         confirmButton = {
-            TextButton(viewModel::save, enabled = editor.isChanged) { Text(stringResource(UiR.string.ui_save)) }
+            TextButton(
+                viewModel::save,
+                enabled = editor.isChanged && !editor.isSaving,
+            ) { Text(stringResource(UiR.string.ui_save)) }
         },
         dismissButton = {
             TextButton({ viewModel.discard(EditTarget.Label) }) { Text(stringResource(UiR.string.ui_cancel)) }

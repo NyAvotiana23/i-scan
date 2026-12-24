@@ -66,6 +66,7 @@ class CorrectionJourneyTest {
             compose.awaitText("Portes et escaliers")
             // Correcting from the confirmation comes back to it, ready for the next scan.
             compose.tap("Modifier")
+            theArrowOnlyEndsTheTyping()
             compose.tap("Terminé")
             compose.awaitText("Scanner le suivant").assertIsDisplayed()
             compose.tap("Voir")
@@ -83,6 +84,15 @@ class CorrectionJourneyTest {
             Espresso.pressBack()
             search()
         }
+    }
+
+    private fun theArrowOnlyEndsTheTyping() {
+        compose.await(hasText("Portes et escaliers") and hasClickAction()).performClick()
+        compose.await(hasSetTextAction()).performTextInput(" !")
+        compose.await(hasContentDescription("Retour")).performClick()
+        compose.awaitText("Saisie non enregistrée").assertIsDisplayed()
+        compose.tap("Reprendre")
+        compose.tap("Annuler")
     }
 
     private fun counted(tap: () -> Unit) {

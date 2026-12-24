@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.Document
+import com.iscan.core.model.LineRef
+import com.iscan.core.model.ScanImage
 import com.iscan.core.ui.ActionIcon
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
@@ -47,24 +49,26 @@ internal fun ViewerScreen(
 
     LaunchedEffect(current.image.id) { models.content.showImage(current.image.id) }
     ShowEditedImage(typing?.target, state, slides, pagerState)
-    ViewerBackHandlers(typing != null, state.lines.selection.isNotEmpty(), models)
+    val onBack = backAction(typing != null, state.lines.selection.isNotEmpty(), models, actions.onBack)
     Scaffold(
-        topBar = { ViewerTopBar(document, current, isCorrecting, models, actions) },
+        topBar = {
+            ViewerTopBar(
+                document,
+                current,
+                isCorrecting,
+                models,
+                ViewerActions(onBack, actions.onCorrect, actions.menu),
+            )
+        },
         bottomBar = {
             if (typing == null) ViewerBottomBar(state, current, isCorrecting, models, actions)
         },
         // Its « Annuler » would be confused with the one of the typing.
         snackbarHost = { if (typing == null) MessageHost(models) },
     ) { padding ->
-        val modifier =
-            Modifier
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .fillMaxSize()
-        val layer = LineLayer(current.image, state.lines) { state.lines.refOf(it)?.let(models.content::toggle) }
+        val layer = lineLayer(current.image, state.lines, models.content::toggle)
         ViewerLayout(
-            modifier = modifier,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             tabs = {
                 // The keyboard leaves little room, and another face would not be the one being typed.
                 if (!document.isBook && typing == null) FaceTabs(document, slides, current.part, pagerState)
@@ -73,6 +77,16 @@ internal fun ViewerScreen(
             panel = { ViewerPanel(document, current, isCorrecting, models, it) },
         )
     }
+}
+
+/** During a swipe, the lines are still those of the previous image: none is drawn. */
+private fun lineLayer(
+    image: ScanImage,
+    lines: ImageLines,
+    onToggle: (LineRef) -> Unit,
+): LineLayer {
+    val own = lines.takeIf { it.imageId == image.id } ?: ImageLines()
+    return LineLayer(image, own) { own.refOf(it)?.let(onToggle) }
 }
 
 /** Image above the panel, or beside it on a wide screen. */
@@ -85,7 +99,7 @@ private fun ViewerLayout(
 ) {
     // The window, not the space left: the keyboard must not change the layout.
     val isWide = LocalWindowInfo.current.containerSize.run { width > height }
-    Column(modifier) {
+    Column(modifier.imePadding().fillMaxSize()) {
         tabs()
         if (isWide) {
             Row {
@@ -155,6 +169,14 @@ private fun ViewerTopBar(
         onBack = actions.onBack,
         actions = {
             if (isCorrecting) {
+                if (document.isBook) {
+                    ActionIcon(
+                        icon = UiR.drawable.ui_label,
+                        description = stringResource(R.string.document_label_title),
+                        onClick = { models.editor.open(EditTarget.Label) },
+                        enabled = !isTyping,
+                    )
+                }
                 ActionIcon(
                     icon = UiR.drawable.ui_undo,
                     description = stringResource(R.string.document_undo_last),
@@ -207,14 +229,22 @@ private fun ViewerBottomBar(
     }
 }
 
+/** « Back », from the system or from the arrow: ends the typing, then the selection, then leaves. */
 @Composable
-private fun ViewerBackHandlers(
+private fun backAction(
     isTyping: Boolean,
     isSelecting: Boolean,
     models: ContentModels,
-) {
-    BackHandler(enabled = isSelecting, onBack = models.content::clearSelection)
-    BackHandler(enabled = isTyping, onBack = models.editor::close)
+    onLeave: () -> Unit,
+): () -> Unit {
+    val onBack =
+        when {
+            isTyping -> models.editor::close
+            isSelecting -> models.content::clearSelection
+            else -> onLeave
+        }
+    BackHandler(enabled = isTyping || isSelecting, onBack = onBack)
+    return onBack
 }
 
 /** An interrupted edit can be about another face than the one on screen. */

@@ -65,13 +65,14 @@ internal class DocumentViewState(
 @Composable
 internal fun rememberDocumentNavigation(
     isBook: Boolean,
-    startsCorrecting: Boolean,
+    correction: CorrectionRoute?,
     onLeave: () -> Unit,
 ): DocumentViewState {
+    val startsCorrecting = correction != null
     val states =
         DocumentViewState.SavedStates(
             view = rememberSaveable { mutableStateOf(DocumentView.IMAGES.takeIf { startsCorrecting }) },
-            openedPage = rememberSaveable { mutableStateOf(null) },
+            openedPage = rememberSaveable { mutableStateOf(correction?.partId) },
             isCorrecting = rememberSaveable { mutableStateOf(startsCorrecting) },
             dialog = rememberSaveable { mutableStateOf(null) },
         )

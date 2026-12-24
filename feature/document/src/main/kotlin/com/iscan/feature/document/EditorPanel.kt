@@ -50,8 +50,10 @@ internal fun EditorPanel(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         EditorFields(editor, sheet, viewModel, Modifier.weight(1f))
+        // Out of what scrolls: it must be seen while typing.
+        EditorNotice(editor)
         EditorButtons(
-            canSave = editor.isChanged,
+            canSave = editor.isChanged && !editor.isSaving,
             onDiscard = { viewModel.discard(editor.target) },
             onSave = viewModel::save,
         )
@@ -94,6 +96,7 @@ private fun EditorFields(
                 onChange = { viewModel.type(editor.input.copy(name = it)) },
                 modifier = if (editor.target is EditTarget.NewFreeField) Modifier.focusRequester(focus) else Modifier,
                 options = keyboardFor(null, ImeAction.Next),
+                isReadOnly = editor.isSaving,
             )
         }
         val field = editor.target.field
@@ -108,8 +111,8 @@ private fun EditorFields(
             isSingleLine = !isText,
             options = if (isText) KeyboardOptions(KeyboardCapitalization.Sentences) else keyboardFor(field),
             onDone = viewModel::save,
+            isReadOnly = editor.isSaving,
         )
-        EditorNotice(editor)
     }
 }
 
@@ -145,6 +148,8 @@ internal fun EditorField(
     isSingleLine: Boolean = true,
     options: KeyboardOptions = KeyboardOptions.Default,
     onDone: () -> Unit = {},
+    /** Rather than disabled, which would close the keyboard. */
+    isReadOnly: Boolean = false,
 ) {
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     OutlinedTextField(
@@ -155,6 +160,7 @@ internal fun EditorField(
             if (isTyped) onChange(it.text)
         },
         modifier = modifier.fillMaxWidth(),
+        readOnly = isReadOnly,
         label = { Text(label) },
         keyboardOptions = options,
         keyboardActions = KeyboardActions(onDone = { onDone() }),

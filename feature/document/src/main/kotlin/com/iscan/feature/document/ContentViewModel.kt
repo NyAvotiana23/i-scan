@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.ContentRepository
-import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.LineRef
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -65,18 +65,31 @@ internal class ContentViewModel
         private val documentId: Long = checkNotNull(savedState[DOCUMENT_ID])
         private val shownImage = MutableStateFlow<Long?>(null)
         private val selection = MutableStateFlow<Set<LineRef>>(emptySet())
+        private var lastLines = ImageLines()
         private val messageChannel = Channel<ContentMessage>(Channel.BUFFERED)
         val messages: Flow<ContentMessage> = messageChannel.receiveAsFlow()
 
         private val shownLines: Flow<ImageLines> =
             shownImage.flatMapLatest { id ->
-                if (id == null) flowOf(ImageLines()) else contents.observeLines(id).map { ImageLines(id, it) }
+                if (id ==
+                    null
+                ) {
+                    flowOf(ImageLines())
+                } else {
+                    contents.observeLines(id).map { ImageLines(id, it) }.onEach(::follow)
+                }
             }
 
         val state: StateFlow<ContentState> =
             combine(contents.observe(documentId), shownLines, selection) { content, lines, selected ->
                 ContentState(content, lines.copy(selection = selected))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), ContentState())
+
+        /** After a new reading, a chosen line could designate another text. */
+        private fun follow(lines: ImageLines) {
+            if (lines.imageId == lastLines.imageId && lines != lastLines) clearSelection()
+            lastLines = lines
+        }
 
         /** Loads the lines of an image. A selection that is no longer visible would be confusing. */
         fun showImage(imageId: Long) {
@@ -131,6 +144,3 @@ internal class ContentViewModel
         private suspend fun rerun(imageId: Long): ContentMessage =
             contents.rerunOcr(setOf(imageId)).errorOrNull()?.let(ContentMessage::Refused) ?: ContentMessage.OcrStarted
     }
-
-private fun Outcome<Unit, CorrectionError>.toMessage(): ContentMessage =
-    errorOrNull()?.let(ContentMessage::Refused) ?: ContentMessage.Saved

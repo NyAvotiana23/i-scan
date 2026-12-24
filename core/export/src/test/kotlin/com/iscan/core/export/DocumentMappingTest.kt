@@ -71,16 +71,7 @@ class DocumentMappingTest {
                 read.with(
                     sheet.copy(
                         companies = listOf(manual("Boulangerie Martin")),
-                        fields =
-                            sheet.fields.map {
-                                if (it.field ==
-                                    EMAIL
-                                ) {
-                                    it.copy(values = listOf(manual("a@b.fr")))
-                                } else {
-                                    it
-                                }
-                            },
+                        fields = listOf(sheet.fields.first(), emails),
                         freeFields =
                             listOf(
                                 FieldValues(FieldRef.Free("Hall"), null, listOf(manual("4"), manual("5"))),
@@ -121,7 +112,7 @@ class DocumentMappingTest {
         assertEquals(CORRECTED_AT, exported.labelModifiedAt?.toInstant())
         assertEquals(ExportEdits(), exported.edits)
         val edits = exported.parts.single().edits
-        assertEquals(listOf("Un", "Deux"), edits.companies.map { it.name })
+        assertEquals(listOf("Un", "Deux"), edits.companies.map { it.value })
         assertEquals(CORRECTED_AT, edits.modifiedAt?.toInstant())
     }
 

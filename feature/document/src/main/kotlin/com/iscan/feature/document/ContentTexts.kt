@@ -54,7 +54,8 @@ internal fun correctionErrorMessage(error: CorrectionError): String =
 @Composable
 internal fun ContentMessage.text(): String =
     when (this) {
-        ContentMessage.Saved -> stringResource(R.string.document_saved)
+        is ContentMessage.Saved -> stringResource(R.string.document_saved)
+        ContentMessage.Unchanged -> stringResource(R.string.document_unchanged)
         ContentMessage.Undone -> stringResource(R.string.document_undone)
         ContentMessage.NothingToUndo -> stringResource(R.string.document_nothing_to_undo)
         ContentMessage.OcrStarted -> stringResource(R.string.document_ocr_started)

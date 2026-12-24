@@ -110,6 +110,7 @@ internal class CaptureViewModel
             viewModelScope.launch {
                 when (val outcome = session.saveImages(documents)) {
                     is Outcome.Success -> {
+                        session.firstPartId = outcome.value?.let { session.firstNewPart(it, documents) }
                         session.images = emptyList()
                         session.saved = outcome.value
                         session.step = CaptureSession.Step.SAVED
@@ -163,12 +164,15 @@ internal class CaptureViewModel
                 mutableState.value = CaptureState.Closed
                 return
             }
-            mutableState.value = CaptureState.Saved(document, missing)
+            mutableState.value = CaptureState.Saved(document, missing, session.firstPartId)
             // The text is read while the confirmation is shown: its label can then be corrected.
             following?.cancel()
             following =
                 viewModelScope.launch {
-                    updates.filterNotNull().collect { mutableState.value = CaptureState.Saved(it, missing) }
+                    updates.filterNotNull().collect {
+                        mutableState.value =
+                            CaptureState.Saved(it, missing, session.firstPartId)
+                    }
                 }
         }
     }
@@ -194,6 +198,20 @@ private suspend fun CaptureSession.pageLimit(
             1
         }
     }
+
+/** New faces and pages are the last ones, one for each image that could be read. */
+private suspend fun CaptureSession.firstNewPart(
+    scan: SavedScan,
+    documents: DocumentRepository,
+): Long? {
+    val parts =
+        documents
+            .observe(scan.documentId)
+            .first()
+            ?.parts
+            .orEmpty()
+    return parts.takeLast(images.size - scan.missingImages.size).firstOrNull()?.id
+}
 
 /** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
 private suspend fun CaptureSession.saveImages(documents: DocumentRepository): Outcome<SavedScan?, DocumentError> {

@@ -20,7 +20,15 @@ sealed interface CorrectedElement {
     ) : CorrectedElement
 
     data object Label : CorrectedElement
+
+    /** Everything changed at once by one call. */
+    data class Action(
+        val id: String,
+    ) : CorrectedElement
 }
+
+/** Gives what [ContentRepository.undo] can cancel, or null when there was nothing to change. */
+typealias CorrectionOutcome = Outcome<CorrectedElement.Action?, CorrectionError>
 
 /**
  * What was read on the documents, with the corrections of the user. [ValueRepository] changes the values.
@@ -41,19 +49,19 @@ interface ContentRepository {
     suspend fun correctText(
         imageId: Long,
         text: String,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** Goes back to the text read by the engine. */
-    suspend fun restoreText(imageId: Long): Outcome<Unit, CorrectionError>
+    suspend fun restoreText(imageId: Long): CorrectionOutcome
 
     /** Removes the « à vérifier » mark of a corrected text. */
-    suspend fun confirmText(imageId: Long): Outcome<Unit, CorrectionError>
+    suspend fun confirmText(imageId: Long): CorrectionOutcome
 
     /** Changes the label of a document in pages; null goes back to the first readable line. */
     suspend fun setLabel(
         documentId: Long,
         label: String?,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /**
      * « Annuler »: cancels the last correction of a document, or the last one of [element].
@@ -87,32 +95,32 @@ interface ValueRepository {
         partId: Long?,
         field: FieldRef,
         value: String,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** Replaces a value, automatic or manual. */
     suspend fun changeValue(
         documentId: Long,
         id: ValueId,
         value: String,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** Removes a value. It does not come back by itself, but can be restored from [FieldSheet.removed]. */
     suspend fun removeValue(
         documentId: Long,
         id: ValueId,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** « Rétablir »: drops a correction and shows the automatic value again; brings back a removed manual value. */
     suspend fun restoreValue(
         documentId: Long,
         id: ValueId.Corrected,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** « Confirmer »: keeps the value as it is, makes it manual and removes its « à vérifier » mark. */
     suspend fun confirmValue(
         documentId: Long,
         id: ValueId,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /**
      * « Utiliser comme… »: saves the chosen lines, joined in reading order, as a value of [field].
@@ -122,7 +130,7 @@ interface ValueRepository {
         documentId: Long,
         lines: Set<LineRef>,
         field: FieldRef,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /**
      * Renames a free field, given by one of its values, which becomes [value]. Every value of the field on the same
@@ -133,7 +141,7 @@ interface ValueRepository {
         id: ValueId.Corrected,
         name: String,
         value: String,
-    ): Outcome<Unit, CorrectionError>
+    ): CorrectionOutcome
 
     /** Creates a personal field from the free field [name]; its values in this document move to the new field. */
     suspend fun convertFreeField(

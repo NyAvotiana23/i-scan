@@ -114,7 +114,7 @@ private fun NavGraphBuilder.scanScreens(
         onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
         onView = { documentId -> navController.onTap { viewDocument(documentId) } },
         // The confirmation stays behind: the next scan is one step away.
-        onCorrect = { documentId -> navController.onTap { navigate(CorrectionRoute(documentId)) } },
+        onCorrect = { document, part -> navController.onTap { navigate(CorrectionRoute(document, part)) } },
     )
 }
 

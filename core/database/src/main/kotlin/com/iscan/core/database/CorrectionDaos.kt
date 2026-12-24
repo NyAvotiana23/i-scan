@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import com.iscan.core.model.CorrectedElement
 import java.util.UUID
 
 private const val HISTORY_SIZE = 50
@@ -120,6 +121,10 @@ internal class CorrectionLog(
 ) {
     private val actionId = UUID.randomUUID().toString()
 
+    /** What was done, to cancel it later; null while nothing has changed. */
+    var action: CorrectedElement.Action? = null
+        private set
+
     suspend fun insert(state: CorrectionState) {
         val id = corrections.save(CorrectionEntity(state = state))
         remember(id, state.documentId, before = null)
@@ -144,11 +149,16 @@ internal class CorrectionLog(
     suspend fun undo(
         documentId: Long,
         correctionId: Long?,
+    ): List<CorrectionState> =
+        history.last(documentId, correctionId)?.let { undoAction(documentId, it.actionId) }.orEmpty()
+
+    suspend fun undoAction(
+        documentId: Long,
+        id: String,
     ): List<CorrectionState> {
-        val action = history.last(documentId, correctionId)?.actionId ?: return emptyList()
         val changes = history.of(documentId)
         val current = corrections.of(documentId).associateBy { it.id }
-        return changes.filter { it.actionId == action }.mapNotNull { change ->
+        return changes.filter { it.actionId == id }.mapNotNull { change ->
             val later = changes.filter { it.correctionId == change.correctionId && it.id > change.id }
             if (later.isEmpty()) goBack(change) else renameBack(change, current[change.correctionId], later)
             history.delete(change.id)
@@ -184,6 +194,7 @@ internal class CorrectionLog(
             CorrectionHistoryEntity(ownerId = documentId, actionId = actionId, correctionId = id, before = before),
         )
         history.trim(documentId)
+        action = CorrectedElement.Action(actionId)
     }
 }
 

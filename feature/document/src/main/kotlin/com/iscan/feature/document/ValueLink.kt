@@ -27,8 +27,11 @@ internal data class ValueLink(
     fun toIntent(): Intent =
         when (kind) {
             Kind.CALL -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))
+
             Kind.WRITE -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null))
-            Kind.OPEN -> Intent(Intent.ACTION_VIEW, address.toUri())
+
+            // Browsers only declare « https », in lower case.
+            Kind.OPEN -> Intent(Intent.ACTION_VIEW, address.toUri().normalizeScheme())
         }
 }
 
