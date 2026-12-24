@@ -69,12 +69,12 @@ class CorrectionTest {
             assertEquals("B0ulangerie Martin", db.document(card.id).label)
 
             reading.values.addValue(card.id, null, FieldRef.Company, "Boulangerie Martin").value()
-            reading.contents.rerunOcr(setOf(card.firstImage))
+            reading.contents.rerunOcr(setOf(card.firstImage)).value()
             reading.read(card.firstImage, "B0u1angerie Martin")
 
             assertEquals("Boulangerie Martin", db.document(card.id).label)
             assertEquals(listOf("carte-001"), reading.find("boulangerie"))
-            assertTrue(reading.contents.undo(card.id))
+            assertTrue(reading.contents.undo(card.id).value())
             assertEquals("B0u1angerie Martin", db.document(card.id).label)
         }
 
@@ -101,9 +101,9 @@ class CorrectionTest {
 
             reading.contents.restoreText(card.firstImage).value()
             assertEquals(listOf(PHONE_1, PHONE_2), reading.shown(card.id, PHONE))
-            assertTrue(reading.contents.undo(card.id, null))
+            assertTrue(reading.contents.undo(card.id, null).value())
             assertEquals("Boulangerie Martin", db.document(card.id).label)
-            assertTrue(reading.contents.undo(card.id, CorrectedElement.Text(card.firstImage)))
+            assertTrue(reading.contents.undo(card.id, CorrectedElement.Text(card.firstImage)).value())
             assertEquals("Autre", db.document(card.id).label)
         }
 

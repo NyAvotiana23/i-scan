@@ -1,7 +1,6 @@
 package com.iscan.core.database
 
 import androidx.room3.withReadTransaction
-import androidx.room3.withWriteTransaction
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
@@ -96,7 +95,7 @@ internal class RoomContentRepository
         ): Outcome<Unit, CorrectionError> {
             if (label != null && label.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
             val current = rules.current()
-            return database.withWriteTransaction {
+            return database.writeSafely(CorrectionError::Storage) {
                 val document = database.loadDocument(documentId)
                 when {
                     document == null -> {
@@ -121,9 +120,9 @@ internal class RoomContentRepository
         override suspend fun undo(
             documentId: Long,
             element: CorrectedElement?,
-        ): Boolean {
+        ): Outcome<Boolean, CorrectionError> {
             val current = rules.current()
-            return database.withWriteTransaction {
+            return database.writeSafely(CorrectionError::Storage) {
                 val correctionId =
                     when (element) {
                         null -> null
@@ -138,21 +137,21 @@ internal class RoomContentRepository
                     val textPart = undone.imageId?.let { database.images().find(it)?.partId }
                     database.refresh(documentId, current, undone.partId ?: textPart)
                 }
-                undone != null
+                Outcome.Success(undone != null)
             }
         }
 
-        override suspend fun rerunOcr(imageIds: Set<Long>) {
-            database.ocrTasks().readAgain(imageIds)
-            queue.start()
-        }
+        override suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError> =
+            database
+                .writeSafely(CorrectionError::Storage) { Outcome.Success(database.ocrTasks().readAgain(imageIds)) }
+                .also { if (it is Outcome.Success) queue.start() }
 
         private suspend fun changeText(
             imageId: Long,
             change: suspend (documentId: Long, current: CorrectionEntity?) -> Unit,
         ): Outcome<Unit, CorrectionError> {
             val currentRules = rules.current()
-            return database.withWriteTransaction {
+            return database.writeSafely(CorrectionError::Storage) {
                 val part = database.images().find(imageId)?.let { database.parts().find(it.partId) }
                 if (part == null) {
                     Outcome.Failure(CorrectionError.NotFound)

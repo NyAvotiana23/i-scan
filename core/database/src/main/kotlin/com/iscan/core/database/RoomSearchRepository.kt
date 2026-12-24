@@ -3,7 +3,9 @@ package com.iscan.core.database
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSummary
 import com.iscan.core.model.DraftRepository
+import com.iscan.core.model.Outcome
 import com.iscan.core.model.SearchRepository
+import com.iscan.core.model.StorageError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -44,7 +46,7 @@ internal class RoomSearchRepository
 internal class RoomDraftRepository
     @Inject
     constructor(
-        database: IScanDatabase,
+        private val database: IScanDatabase,
     ) : DraftRepository {
         private val drafts = database.drafts()
 
@@ -55,5 +57,9 @@ internal class RoomDraftRepository
             documentId: Long,
             key: String,
             text: String?,
-        ) = if (text == null) drafts.delete(documentId, key) else drafts.save(DraftEntity(documentId, key, text))
+        ): Outcome<Unit, StorageError> =
+            database.writeSafely({ it }) {
+                if (text == null) drafts.delete(documentId, key) else drafts.save(DraftEntity(documentId, key, text))
+                Outcome.Success(Unit)
+            }
     }

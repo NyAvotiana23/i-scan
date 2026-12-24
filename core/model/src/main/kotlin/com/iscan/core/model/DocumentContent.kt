@@ -123,4 +123,9 @@ sealed interface CorrectionError {
 
     /** In faces, the label is changed through the company. */
     data object LabelFollowsCompany : CorrectionError
+
+    /** The phone could not save the correction, for example because it is full. */
+    data class Storage(
+        val cause: StorageError,
+    ) : CorrectionError
 }

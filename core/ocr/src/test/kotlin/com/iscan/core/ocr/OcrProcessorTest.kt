@@ -33,6 +33,18 @@ class OcrProcessorTest {
             assertEquals(listOf("recover", "fail 1", "save 2 Bonjour"), events)
         }
 
+    @Test
+    fun anUnexpectedErrorOfTheEngineDoesNotStopTheQueue() =
+        runTest {
+            queue += listOf(OcrTask.Read(1, "a"), OcrTask.Read(2, "b"))
+            engine.readings["b"] = readingOf("Bonjour")
+            engine.onRead = { if (it.name == "a") error("Unexpected") }
+
+            processor.run()
+
+            assertEquals(listOf("recover", "fail 1", "save 2 Bonjour"), events)
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aStoppedReadingIsPutBackWithoutCountingAFailure() =

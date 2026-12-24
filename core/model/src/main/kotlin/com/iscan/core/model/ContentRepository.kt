@@ -64,10 +64,10 @@ interface ContentRepository {
     suspend fun undo(
         documentId: Long,
         element: CorrectedElement? = null,
-    ): Boolean
+    ): Outcome<Boolean, CorrectionError>
 
     /** Reads the images again. Corrections stay. */
-    suspend fun rerunOcr(imageIds: Set<Long>)
+    suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError>
 }
 
 /**
@@ -155,7 +155,7 @@ interface DraftRepository {
         documentId: Long,
         key: String,
         text: String?,
-    )
+    ): Outcome<Unit, StorageError>
 }
 
 interface SearchRepository {

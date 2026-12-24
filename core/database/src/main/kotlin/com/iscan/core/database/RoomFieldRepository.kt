@@ -1,7 +1,6 @@
 package com.iscan.core.database
 
 import androidx.room3.withReadTransaction
-import androidx.room3.withWriteTransaction
 import com.iscan.core.extraction.CustomFieldResult
 import com.iscan.core.extraction.compileCustomField
 import com.iscan.core.model.CategoryRules
@@ -13,6 +12,7 @@ import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.OcrQueue
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ReapplyProgress
+import com.iscan.core.model.StorageError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,35 +43,38 @@ internal class RoomFieldRepository
             categoryId: Long,
             field: FieldRef,
             isEnabled: Boolean,
-        ) = if (isEnabled) {
-            fields.enable(categoryId, field.storageKey())
-        } else {
-            fields.disable(DisabledFieldEntity(categoryId, field.storageKey()))
-        }
+        ): Outcome<Unit, StorageError> =
+            write {
+                if (isEnabled) {
+                    fields.enable(categoryId, field.storageKey())
+                } else {
+                    fields.disable(DisabledFieldEntity(categoryId, field.storageKey()))
+                }
+            }
 
         override suspend fun create(
             name: String,
             definition: CustomFieldDefinition,
         ): Outcome<Long, CustomFieldError> =
-            database.withWriteTransaction { database.createCustomField(name, definition) }
+            database.writeSafely(CustomFieldError::Storage) { database.createCustomField(name, definition) }
 
         override suspend fun update(
             id: Long,
             name: String,
             definition: CustomFieldDefinition,
         ): Outcome<Unit, CustomFieldError> =
-            database.withWriteTransaction {
+            database.writeSafely(CustomFieldError::Storage) {
                 val all = fields.all()
                 val error =
                     if (all.none { it.id == id }) CustomFieldError.NotFound else findProblem(id, name, definition, all)
-                if (error != null) return@withWriteTransaction Outcome.Failure(error)
+                if (error != null) return@writeSafely Outcome.Failure(error)
                 fields.update(newField(name, definition, all.filter { it.id != id }).copy(id = id))
                 Outcome.Success(Unit)
             }
 
-        override suspend fun delete(id: Long) =
-            database.withWriteTransaction {
-                val name = fields.all().firstOrNull { it.id == id }?.name ?: return@withWriteTransaction
+        override suspend fun delete(id: Long): Outcome<Unit, StorageError> =
+            write {
+                val name = fields.all().firstOrNull { it.id == id }?.name ?: return@write
                 val field = FieldRef.Custom(id).storageKey()
                 database.corrections().ofField(field).forEach {
                     if (it.state.isRemoved) {
@@ -108,15 +111,16 @@ internal class RoomFieldRepository
                 }
             }
 
-        override suspend fun reapplyToDocuments() {
-            database.reapply().markAll()
-            queue.start()
-        }
+        override suspend fun reapplyToDocuments(): Outcome<Unit, StorageError> =
+            write { database.reapply().markAll() }.also { if (it is Outcome.Success) queue.start() }
 
         override fun observeReapply(): Flow<ReapplyProgress?> =
             combine(database.reapply().observeRemaining(), database.reapply().observeTotal()) { remaining, total ->
                 if (remaining == 0) null else ReapplyProgress((total - remaining).coerceAtLeast(0), total)
             }.distinctUntilChanged()
+
+        private suspend fun write(change: suspend () -> Unit): Outcome<Unit, StorageError> =
+            database.writeSafely({ it }) { Outcome.Success(change()) }
     }
 
 /** Creates a personal field, or refuses it. Call it inside a transaction. */

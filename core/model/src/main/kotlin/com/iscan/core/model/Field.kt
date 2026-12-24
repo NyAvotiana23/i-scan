@@ -69,4 +69,9 @@ sealed interface CustomFieldError {
     data class InvalidExpression(
         val detail: String,
     ) : CustomFieldError
+
+    /** The phone could not save the field. */
+    data class Storage(
+        val cause: StorageError,
+    ) : CustomFieldError
 }
