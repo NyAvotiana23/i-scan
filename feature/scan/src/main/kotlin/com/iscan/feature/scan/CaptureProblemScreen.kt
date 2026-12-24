@@ -38,31 +38,7 @@ internal fun CaptureProblemScreen(
         },
         bottomBar = {
             BottomActions {
-                when (problem) {
-                    is CaptureState.NotSaved -> {
-                        if (problem.canRetrySaving) {
-                            PrimaryAction(stringResource(UiR.string.ui_retry), onRetrySave)
-                        } else {
-                            PrimaryAction(stringResource(R.string.scan_again), { onRetryScan(false) })
-                        }
-                        SecondaryAction(stringResource(R.string.scan_discard), onLeave)
-                    }
-
-                    CaptureState.LowSpace -> {
-                        PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
-                        SecondaryAction(stringResource(R.string.scan_low_space_ignore)) { onRetryScan(true) }
-                    }
-
-                    CaptureState.TargetMissing,
-                    CaptureState.Unavailable(ScannerProblem.DEVICE_UNSUPPORTED),
-                    -> {
-                        PrimaryAction(stringResource(UiR.string.ui_back), onLeave)
-                    }
-
-                    else -> {
-                        PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
-                    }
-                }
+                ProblemActions(problem, onRetryScan, onRetrySave, onLeave)
             }
         },
     ) { padding ->
@@ -76,7 +52,41 @@ internal fun CaptureProblemScreen(
 }
 
 @Composable
-internal fun SecondaryAction(
+private fun ProblemActions(
+    problem: CaptureState,
+    onRetryScan: (ignoreLowSpace: Boolean) -> Unit,
+    onRetrySave: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    when (problem) {
+        is CaptureState.NotSaved -> {
+            if (problem.canRetrySaving) {
+                PrimaryAction(stringResource(UiR.string.ui_retry), onRetrySave)
+            } else {
+                PrimaryAction(stringResource(R.string.scan_again), { onRetryScan(false) })
+            }
+            SecondaryAction(stringResource(R.string.scan_discard), onLeave)
+        }
+
+        CaptureState.LowSpace -> {
+            PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
+            SecondaryAction(stringResource(R.string.scan_low_space_ignore)) { onRetryScan(true) }
+        }
+
+        CaptureState.TargetMissing,
+        CaptureState.Unavailable(ScannerProblem.DEVICE_UNSUPPORTED),
+        -> {
+            PrimaryAction(stringResource(UiR.string.ui_back), onLeave)
+        }
+
+        else -> {
+            PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
+        }
+    }
+}
+
+@Composable
+private fun SecondaryAction(
     text: String,
     onClick: () -> Unit,
 ) {

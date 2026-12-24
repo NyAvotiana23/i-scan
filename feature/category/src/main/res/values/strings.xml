@@ -16,7 +16,7 @@
     <string name="category_new_title">Nouvelle catégorie</string>
     <string name="category_edit_title">Modifier la catégorie</string>
     <string name="category_name">Nom</string>
-    <string name="category_name_example">Exemple : Brochure</string>
+    <string name="category_name_example">Comme Brochure ou Catalogue.</string>
     <string name="category_organization">Organisation</string>
     <string name="category_organization_faces">Faces</string>
     <string name="category_organization_faces_help">Un nombre limité de côtés : carte, flyer, dépliant.</string>
@@ -32,7 +32,7 @@
     <string name="category_advanced_hide">Masquer</string>
     <string name="category_icon">Icône</string>
     <string name="category_face_names">Noms des faces</string>
-    <string name="category_face_names_help">Facultatif. Exemple : Recto, Verso.</string>
+    <string name="category_face_names_help">Facultatif : Recto, Verso, Rabat…</string>
     <string name="category_face_name">Face %1$d</string>
     <string name="category_pages_per_session">Pages par session</string>
     <string name="category_pages_per_session_help">Le scanner s’arrête après ce nombre de pages, les enregistre, puis propose de continuer.</string>

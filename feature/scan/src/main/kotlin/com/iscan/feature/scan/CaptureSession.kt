@@ -46,7 +46,10 @@ internal class CaptureSession(
 
     /** Last scan saved from this screen, when it has a document to show. */
     var saved: SavedScan?
-        get() = savedState.get<Long>(DOCUMENT)?.let { SavedScan(it, savedState.get<IntArray>(MISSING_IMAGES).orEmpty()) }
+        get() {
+            val documentId: Long = savedState[DOCUMENT] ?: return null
+            return SavedScan(documentId, savedState.get<IntArray>(MISSING_IMAGES).orEmpty())
+        }
         set(value) {
             savedState[DOCUMENT] = value?.documentId
             savedState[MISSING_IMAGES] = value?.missingImages?.toIntArray()

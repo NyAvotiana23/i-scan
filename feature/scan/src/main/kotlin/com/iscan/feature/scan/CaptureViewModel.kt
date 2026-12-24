@@ -10,10 +10,10 @@ import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
-import com.iscan.core.model.ScanPreparation
-import com.iscan.core.model.ScanResult
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.ScanPreparation
 import com.iscan.core.model.ScanRecovery
+import com.iscan.core.model.ScanResult
 import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.StorageMonitor
 import com.iscan.core.scanner.DocumentScanner

@@ -29,8 +29,8 @@
         <item quantity="other">%1$d scans interrompus ont été enregistrés.</item>
     </plurals>
     <plurals name="library_pending">
-        <item quantity="one">Un scan attend d’être enregistré.</item>
-        <item quantity="other">%1$d scans attendent d’être enregistrés.</item>
+        <item quantity="one">Un scan est en attente d’enregistrement.</item>
+        <item quantity="other">%1$d scans sont en attente d’enregistrement.</item>
     </plurals>
     <plurals name="library_discard_title">
         <item quantity="one">Supprimer le scan en attente ?</item>
