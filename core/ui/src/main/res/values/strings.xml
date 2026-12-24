@@ -3,7 +3,9 @@
     <string name="ui_back">Retour</string>
     <string name="ui_cancel">Annuler</string>
     <string name="ui_close">Fermer</string>
+    <string name="ui_decrease">Diminuer : %1$s</string>
     <string name="ui_delete">Supprimer</string>
+    <string name="ui_increase">Augmenter : %1$s</string>
     <string name="ui_loading">Chargement en cours</string>
     <string name="ui_more_options">Plus d’options</string>
     <string name="ui_ok">Compris</string>

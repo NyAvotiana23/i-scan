@@ -1,4 +1,4 @@
-package com.iscan.feature.category
+package com.iscan.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -23,20 +25,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.iscan.core.ui.ActionIcon
-import com.iscan.core.ui.R as UiR
 
 private const val DISABLED_ALPHA = 0.38f
 
 @Composable
-internal fun SectionTitle(text: String) {
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+fun SectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 }
 
 @Composable
-internal fun HelpText(
+fun HelpText(
     text: String,
     modifier: Modifier = Modifier,
 ) {
@@ -50,7 +55,7 @@ internal fun HelpText(
 
 /** One option of a group, with the reason to choose it. */
 @Composable
-internal fun RadioRow(
+fun RadioRow(
     title: String,
     help: String,
     isSelected: Boolean,
@@ -77,7 +82,7 @@ internal fun RadioRow(
 }
 
 @Composable
-internal fun SwitchRow(
+fun SwitchRow(
     title: String,
     help: String,
     isChecked: Boolean,
@@ -102,7 +107,7 @@ internal fun SwitchRow(
 
 /** Number changed with two buttons, always within [range]. */
 @Composable
-internal fun Stepper(
+fun Stepper(
     title: String,
     help: String,
     value: Int,
@@ -119,8 +124,8 @@ internal fun Stepper(
             HelpText(help)
         }
         ActionIcon(
-            icon = UiR.drawable.ui_remove,
-            description = stringResource(R.string.category_decrease, title),
+            icon = R.drawable.ui_remove,
+            description = stringResource(R.string.ui_decrease, title),
             onClick = { onChange((value - step).coerceIn(range)) },
             enabled = value > range.first,
         )
@@ -131,10 +136,35 @@ internal fun Stepper(
             textAlign = TextAlign.Center,
         )
         ActionIcon(
-            icon = UiR.drawable.ui_add,
-            description = stringResource(R.string.category_increase, title),
+            icon = R.drawable.ui_add,
+            description = stringResource(R.string.ui_increase, title),
             onClick = { onChange((value + step).coerceIn(range)) },
             enabled = value < range.last,
         )
     }
+}
+
+/** One line of a form, with its help or its error under it. */
+@Composable
+fun FormTextField(
+    value: String,
+    label: String,
+    onChange: (String) -> Unit,
+    help: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
+) {
+    val supporting = error ?: help
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        label = { Text(label) },
+        supportingText = supporting?.let { { Text(it) } },
+        isError = error != null,
+        keyboardOptions = KeyboardOptions(capitalization = capitalization, imeAction = ImeAction.Next),
+        singleLine = true,
+    )
 }
