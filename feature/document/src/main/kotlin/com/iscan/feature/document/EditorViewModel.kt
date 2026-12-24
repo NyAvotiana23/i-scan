@@ -176,18 +176,11 @@ internal class EditorViewModel
             editor: EditorState,
         ): Outcome<Unit, CorrectionError> {
             if (editor.input.value.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
-            val name = editor.input.name
-            val renaming =
-                if (id is ValueId.Corrected && name != null && name != editor.initial.name) {
-                    values.renameFreeField(documentId, id, name)
-                } else {
-                    Outcome.Success(Unit)
-                }
-            val isSameValue = editor.input.value == editor.initial.value
-            return if (renaming is Outcome.Failure || isSameValue) {
-                renaming
+            val (value, name) = editor.input
+            return if (id is ValueId.Corrected && name != null && name != editor.initial.name) {
+                values.renameFreeField(documentId, id, name, value)
             } else {
-                values.changeValue(documentId, id, editor.input.value)
+                values.changeValue(documentId, id, value)
             }
         }
 

@@ -229,6 +229,22 @@ class CorrectionTest {
         }
 
     @Test
+    fun aRenamedFieldIsCancelledAtOnce() =
+        runTest {
+            val card = card()
+            val hall = FieldRef.Free("Hall")
+            reading.values.addValue(card.id, null, hall, "4").value()
+            reading.values.addValue(card.id, null, hall, "5").value()
+            val id = reading.firstId(card.id, hall) as ValueId.Corrected
+
+            reading.values.renameFreeField(card.id, id, "Pavillon", "40").value()
+            assertEquals(listOf("40", "5"), reading.shown(card.id, FieldRef.Free("Pavillon")))
+            assertTrue(reading.contents.undo(card.id).value())
+
+            assertEquals(listOf("4", "5"), reading.shown(card.id, hall))
+        }
+
+    @Test
     fun aStaleValueOfAnotherDocumentIsRefused() =
         runTest {
             val first = card()

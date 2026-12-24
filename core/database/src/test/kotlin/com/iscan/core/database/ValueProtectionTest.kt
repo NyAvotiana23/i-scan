@@ -7,7 +7,6 @@ import com.iscan.core.model.ValueOrigin
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -140,7 +139,7 @@ class ValueProtectionTest {
                 }
 
             assertEquals(listOf(listOf(TYPED), emptyList(), listOf(TYPED), listOf(READ)), seen)
-            assertNull(card.undo())
+            assertTrue(card.undo().isEmpty())
             assertFalse(card.content().canUndo)
         }
 
@@ -208,7 +207,13 @@ class ValueProtectionTest {
         runTest {
             card.edit { add(null, FieldRef.Free("Hall"), "4") }
             card.edit { add(null, FieldRef.Free("Allée"), "B") }
-            card.edit { rename(card.first(FieldRef.Free("Hall")) as ValueId.Corrected, "Pavillon") }
+            card.edit {
+                rename(
+                    card.first(FieldRef.Free("Hall")) as ValueId.Corrected,
+                    "Pavillon",
+                    card.shown(FieldRef.Free("Hall")).first(),
+                )
+            }
 
             val names = card.sheet().freeFields.map { (it.field as FieldRef.Free).name }
             assertEquals(listOf("Pavillon", "Allée"), names)

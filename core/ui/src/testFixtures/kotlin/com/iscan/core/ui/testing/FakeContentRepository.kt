@@ -109,7 +109,8 @@ class FakeContentRepository(
         documentId: Long,
         id: ValueId.Corrected,
         name: String,
-    ): Outcome<Unit, CorrectionError> = record("rename $id $name")
+        value: String,
+    ): Outcome<Unit, CorrectionError> = record("rename $id $name $value")
 
     override suspend fun convertFreeField(
         documentId: Long,

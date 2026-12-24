@@ -124,11 +124,15 @@ interface ValueRepository {
         field: FieldRef,
     ): Outcome<Unit, CorrectionError>
 
-    /** Renames a free field, given by one of its values. */
+    /**
+     * Renames a free field, given by one of its values, which becomes [value]. Every value of the field on the same
+     * page follows, and « Annuler » cancels all of it at once.
+     */
     suspend fun renameFreeField(
         documentId: Long,
         id: ValueId.Corrected,
         name: String,
+        value: String,
     ): Outcome<Unit, CorrectionError>
 
     /** Creates a personal field from the free field [name]; its values in this document move to the new field. */
