@@ -98,6 +98,7 @@ internal class RoomValueRepository
                     }
                     // Cancelling an older change would bring the free field back beside the new one.
                     database.history().clear(documentId)
+                    database.refresh(documentId, rules.current())
                 }
                 created
             }
@@ -112,8 +113,8 @@ internal class RoomValueRepository
             documentId: Long,
             change: suspend ValueEditor.(ContentSnapshot, ReadingRules) -> Outcome<Unit, CorrectionError>,
         ): Outcome<Unit, CorrectionError> {
-            val currentRules = rules.current()
             return database.writeSafely(CorrectionError::Storage) {
+                val currentRules = rules.current()
                 val content =
                     database.loadContent(documentId)?.takeIf { it.parts.isNotEmpty() }
                         ?: return@writeSafely Outcome.Failure(CorrectionError.NotFound)

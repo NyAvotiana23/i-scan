@@ -57,10 +57,18 @@ internal class ValueEditor(
         return edit(
             id,
             onAutomatic = { automatic, state ->
+                val key = rules.keyOf(fieldRefOf(state.field), value)
                 val isSame = automatic.raw == value && state.field != FieldRef.Company.storageKey()
-                if (!isSame) log.insert(state.with(value, rules.keyOf(fieldRefOf(state.field), value), now))
+                when {
+                    isSame -> Unit
+                    content.alreadyShows(state, key) -> log.insert(state.copy(isRemoved = true))
+                    else -> log.insert(state.with(value, key, now))
+                }
             },
-            onCorrected = { replace(it, value, rules.keyOf(fieldRefOf(it.state.field), value)) },
+            onCorrected = {
+                val key = rules.keyOf(fieldRefOf(it.state.field), value)
+                if (content.alreadyShows(it.state, key, except = it.id)) hide(it) else replace(it, value, key)
+            },
         )
     }
 
@@ -68,20 +76,17 @@ internal class ValueEditor(
         edit(
             id,
             onAutomatic = { _, state -> log.insert(state.copy(isRemoved = true)) },
-            onCorrected = {
-                if (!it.state.isRemoved) {
-                    log.update(it, it.state.copy(isRemoved = true, needsReview = false, modifiedAt = now))
-                }
-            },
+            onCorrected = ::hide,
         )
+
+    private suspend fun hide(correction: CorrectionEntity) =
+        log.update(correction, correction.state.copy(isRemoved = true, needsReview = false, modifiedAt = now))
 
     suspend fun confirm(id: ValueId): Outcome<Unit, CorrectionError> =
         edit(
             id,
             onAutomatic = { automatic, state -> log.insert(state.with(automatic.raw, automatic.key, now)) },
-            onCorrected = {
-                if (it.state.needsReview) log.update(it, it.state.copy(needsReview = false, modifiedAt = now))
-            },
+            onCorrected = { log.update(it, it.state.copy(needsReview = false, modifiedAt = now)) },
         )
 
     suspend fun restore(id: ValueId.Corrected): Outcome<Unit, CorrectionError> =
@@ -106,6 +111,7 @@ internal class ValueEditor(
             }
         }
 
+    /** Every value of the free field on the same page follows. */
     suspend fun rename(
         id: ValueId.Corrected,
         name: String,
@@ -114,8 +120,8 @@ internal class ValueEditor(
         if (correction == null) return NOT_FOUND
         changedPart = correction.state.partId
         val field = FieldRef.Free(name.trim()).storageKey()
-        if (field != correction.state.field) {
-            log.update(correction, correction.state.copy(field = field, modifiedAt = now))
+        content.correctionsOf(correction.state.partId, correction.state.field).forEach {
+            log.update(it, it.state.copy(field = field, modifiedAt = now))
         }
         return SAVED
     }
@@ -124,33 +130,33 @@ internal class ValueEditor(
         id: ValueId,
         onAutomatic: suspend (AutomaticValue, CorrectionState) -> Unit,
         onCorrected: suspend (CorrectionEntity) -> Unit,
-    ): Outcome<Unit, CorrectionError> =
-        when (id) {
-            is ValueId.Automatic -> {
-                content.findShown(id)?.let {
-                    changedPart = id.partId
-                    onAutomatic(it, newState(id.partId, id.field, it, it.partId))
-                    SAVED
-                }
+    ): Outcome<Unit, CorrectionError> {
+        val corrected = content.findCorrection(id)
+        when {
+            corrected != null -> {
+                changedPart = corrected.state.partId
+                onCorrected(corrected)
             }
 
-            is ValueId.Corrected -> {
-                content.findCorrected(id)?.let {
-                    changedPart = it.state.partId
-                    onCorrected(it)
-                    SAVED
-                }
+            id is ValueId.Automatic && id.partId in content.scopes() -> {
+                changedPart = id.partId
+                // The text may have been read again since the screen was shown: the decision still counts.
+                val automatic = content.findShown(id) ?: AutomaticValue(id.value, id.key, partId = null)
+                onAutomatic(automatic, newState(id.partId, id.field, automatic, automatic.partId))
             }
-        } ?: NOT_FOUND
+
+            else -> {
+                return NOT_FOUND
+            }
+        }
+        return SAVED
+    }
 
     private suspend fun replace(
         current: CorrectionEntity,
         value: String,
         key: String,
-    ) {
-        val state = current.state.with(value, key, now)
-        if (state.copy(modifiedAt = current.state.modifiedAt) != current.state) log.update(current, state)
-    }
+    ) = log.update(current, current.state.with(value, key, now))
 
     private fun newState(
         scope: Long?,
@@ -181,6 +187,31 @@ private fun CorrectionState.with(
 /** The company of a document in faces is proposed, whatever its text. */
 private fun FieldRef.isProposed(scope: Long?) = this == FieldRef.Company && scope == null
 
+/** Another correction already shows the value of this [key]: a second one would repeat it. */
+private fun ContentSnapshot.alreadyShows(
+    state: CorrectionState,
+    key: String,
+    except: Long? = null,
+): Boolean =
+    correctionsOf(state.partId, state.field).any {
+        it.id != except && !it.state.isRemoved && it.state.valueKey == key
+    }
+
+/** The correction named by [id], or the one that already stands for this automatic value. */
+private fun ContentSnapshot.findCorrection(id: ValueId): CorrectionEntity? =
+    when (id) {
+        is ValueId.Corrected -> {
+            findCorrected(id)
+        }
+
+        is ValueId.Automatic -> {
+            val shown = AutomaticValue(id.value, id.key, partId = null)
+            correctionsOf(id.partId, id.field.storageKey()).firstOrNull {
+                id.field.isProposed(id.partId) || it.state.covers(shown)
+            }
+        }
+    }
+
 private fun ContentSnapshot.findShown(id: ValueId.Automatic): AutomaticValue? {
     val shown =
         when {
@@ -203,7 +234,7 @@ private fun ContentSnapshot.replaceable(
     field: FieldRef,
 ): List<AutomaticValue> =
     if (field.isProposed(scope)) {
-        listOfNotNull(document.autoLabel?.let { AutomaticValue(it, key = "", partId = null) })
+        listOfNotNull(proposedCompany())
     } else {
         automaticValues(scope, field.storageKey())
     }

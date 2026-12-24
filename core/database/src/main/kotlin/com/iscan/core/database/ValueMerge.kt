@@ -95,14 +95,19 @@ internal fun List<CorrectionState>.toPages(pages: List<PageValues>): List<Correc
  *
  * A document has a single company: the next ones become free fields, named by [extraCompanyName] from 2.
  *
+ * A removal is forgotten when a page still shows the value: it would disappear from the whole document.
+ *
  * @param pageIds pages in order.
+ * @param shown values shown on the pages, by field.
  */
 internal fun List<CorrectionState>.toFaces(
     pageIds: List<Long>,
+    shown: Map<String, List<AutomaticValue>>,
     extraCompanyName: (Int) -> String,
 ): List<CorrectionState> {
     val ordered = sortedBy { pageIds.indexOf(it.partId) }
-    val (companies, others) = ordered.partition { it.field == COMPANY_FIELD }
+    val (companies, values) = ordered.partition { it.field == COMPANY_FIELD }
+    val others = values.filterNot { it.isRemoved && shown[it.field].orEmpty().any(it::covers) }
     val named =
         companies.filterNot { it.isRemoved }.mapIndexed { index, company ->
             if (index == 0) company else company.copy(field = FieldRef.Free(extraCompanyName(index + 1)).storageKey())

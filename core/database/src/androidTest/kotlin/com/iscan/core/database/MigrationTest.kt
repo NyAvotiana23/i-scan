@@ -10,6 +10,7 @@ import com.iscan.core.model.documentCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -105,13 +106,25 @@ class MigrationTest {
                     checkNotNull(database.ocrTasks().nextToRead()).also { database.ocrTasks().start(it.id) }.fileName
                 }
             val afterLast = database.ocrTasks().nextToRead()
+            database.readSearchAndDelete(imageId = 5)
             database.close()
             assertEquals(
                 setOf("carte-001", "carte-003", "livre-001"),
                 summaries.map { documentCode(it.prefix, it.number) }.toSet(),
             )
-            assertEquals(6, files.size)
-            assertEquals(files.toSet(), queued.toSet())
-            assertEquals(null, afterLast)
+            assertEquals(List(6) { "image-${it + 1}.jpg" }.toSet(), queued.toSet())
+            assertNull(afterLast)
         }
+
+    /** The migrated tables and index work together: a new text is found, and forgotten with its document. */
+    private suspend fun IScanDatabase.readSearchAndDelete(imageId: Long) {
+        RoomOcrTaskStore(this, RulesProvider(this, FakeSettings()))
+            .saveReading(imageId, recognized("Salon du bois\n01 23 45 67 89"), codes = emptyList())
+        assertEquals(listOf(4L), search().observeMatches("\"bois*\"").first())
+
+        documents().delete(setOf(4))
+
+        assertEquals(emptyList<Long>(), search().observeMatches("\"bois*\"").first())
+        assertEquals(emptyList<Long>(), search().observeMatches("\"livre 001*\"").first())
+    }
 }

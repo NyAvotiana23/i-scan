@@ -15,6 +15,7 @@ import com.iscan.core.model.TextLine
 import com.iscan.core.model.ValueId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 
 internal val PHONE = FieldRef.BuiltIn(FieldType.PHONE)
@@ -28,11 +29,16 @@ internal class CountingQueue : OcrQueue {
 }
 
 internal class FakeSettings : SettingsRepository {
-    override val reading = MutableStateFlow(ReadingSettings())
+    private val saved = MutableStateFlow(ReadingSettings())
 
-    override suspend fun setPhoneRegion(region: String) = reading.update { it.copy(phoneRegion = region) }
+    /** Runs each time the settings are read. */
+    var onRead: suspend () -> Unit = {}
 
-    override suspend fun setLabelLength(length: Int) = reading.update { it.copy(labelLength = length) }
+    override val reading = saved.onStart { onRead() }
+
+    override suspend fun setPhoneRegion(region: String) = saved.update { it.copy(phoneRegion = region) }
+
+    override suspend fun setLabelLength(length: Int) = saved.update { it.copy(labelLength = length) }
 }
 
 /** Repositories of the content, and what the engine would have read. */
@@ -44,7 +50,7 @@ internal class ReadingFixture(
 ) {
     val contents = RoomContentRepository(database, rules, queue)
     val values = RoomValueRepository(database, rules)
-    val fields = RoomFieldRepository(database, queue)
+    val fields = RoomFieldRepository(database, rules, queue)
     val search = RoomSearchRepository(database, documents)
     val drafts = RoomDraftRepository(database)
     val tasks = RoomOcrTaskStore(database, rules)

@@ -80,6 +80,8 @@ internal data class ScanImageEntity(
     @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
     /** The quality of the category was applied. Before that, the file is still the one received. */
     @ColumnInfo(defaultValue = "0") val isReduced: Boolean = false,
+    /** Reductions or extractions started since the last one that ended. */
+    @ColumnInfo(defaultValue = "0") val followUpAttempts: Int = 0,
     /** The rules changed since the values were found. */
     @ColumnInfo(defaultValue = "0") val isOutdated: Boolean = false,
 )

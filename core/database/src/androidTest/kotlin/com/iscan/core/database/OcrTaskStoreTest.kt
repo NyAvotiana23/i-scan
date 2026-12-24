@@ -1,5 +1,6 @@
 package com.iscan.core.database
 
+import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.OcrTask
@@ -126,5 +127,80 @@ class OcrTaskStoreTest {
             db.reading.read(id, "Alpha")
 
             assertNull(tasks.next())
+        }
+
+    @Test
+    fun aReductionOrNewRulesThatStopTheApplicationAreGivenUp() =
+        runTest {
+            val card = db.scan(db.category("carte").id, "a", "b")
+            db.reading.read(card, "Alpha", "Beta")
+            val (first, second) = card.parts.map { it.images.single().id }
+
+            repeat(3) { killDuring<OcrTask.Reduce>(first) }
+            assertEquals(second, (tasks.next() as OcrTask.Reduce).imageId)
+            tasks.saveReduction(second, image = null)
+            assertNull(tasks.next())
+
+            db.reading.fields
+                .reapplyToDocuments()
+                .value()
+            repeat(3) { killDuring<OcrTask.Extract>(first) }
+            assertEquals(second, (tasks.next() as OcrTask.Extract).imageId)
+            tasks.extract(second)
+            assertNull(tasks.next())
+            assertEquals(OcrStatus.DONE, db.document(card.id).ocrStatus)
+        }
+
+    private suspend inline fun <reified T : OcrTask> killDuring(imageId: Long) {
+        val task = tasks.next()
+        assertTrue("$task", task is T)
+        assertEquals(imageId, task?.imageId)
+        db.restart()
+        tasks.recover()
+    }
+
+    @Test
+    fun anInterruptedFollowUpIsNotCounted() =
+        runTest {
+            val card = db.scan(db.category("carte").id, "a")
+            db.reading.read(card, "Alpha")
+            repeat(5) { tasks.release(checkNotNull(tasks.next()).imageId) }
+            tasks.recover()
+
+            assertTrue(tasks.next() is OcrTask.Reduce)
+        }
+
+    @Test
+    fun aNewScanComesBeforeNewRules() =
+        runTest {
+            val old = db.scan(db.category("carte").id, "a")
+            db.reading.read(old, "Alpha")
+            db.reading.extractAll()
+            db.reading.fields
+                .reapplyToDocuments()
+                .value()
+            db.scan(db.category("carte").id, "b")
+
+            assertTrue(tasks.next() is OcrTask.Read)
+            assertTrue(tasks.next() is OcrTask.Extract)
+        }
+
+    @Test
+    fun theRulesAreThoseOfTheMomentWhenTheResultIsSaved() =
+        runTest {
+            val card = db.scan(db.category("carte").id, "a")
+            val inTransaction = mutableListOf<Boolean>()
+            db.settings.onRead = { inTransaction += db.database.useWriterConnection { it.inTransaction() } }
+
+            db.reading.read(card, "Alpha")
+            tasks.extract(
+                card.parts
+                    .single()
+                    .images
+                    .single()
+                    .id,
+            )
+
+            assertEquals(listOf(true, true), inTransaction)
         }
 }

@@ -22,6 +22,8 @@ sealed interface ValueId {
         val partId: Long?,
         val field: FieldRef,
         val key: String,
+        /** As shown to the user: this is what a decision applies to, even if the text is read again meanwhile. */
+        val value: String,
     ) : ValueId
 
     data class Corrected(
@@ -93,6 +95,10 @@ data class PartContent(
     /** Starts at 1. */
     val position: Int,
     val images: List<ImageContent>,
+    /** What the rules found in the text of the engine and in the codes, whatever was corrected. Without duplicates. */
+    val originalValues: Map<FieldRef, List<String>> = emptyMap(),
+    /** Last correction still in place on this face or page: its texts, and its values in pages. */
+    val correctedAt: Instant? = null,
 )
 
 /** What was read on a document, with the corrections of the user. */

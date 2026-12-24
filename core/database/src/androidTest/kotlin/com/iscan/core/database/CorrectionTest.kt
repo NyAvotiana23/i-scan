@@ -113,16 +113,18 @@ class CorrectionTest {
             val card = card()
             val changed = reading.firstId(card.id, PHONE)
             reading.values.changeValue(card.id, changed, "03 11 22 33 44").value()
-            reading.contents.correctText(card.firstImage, "Texte corrigé").value()
+            reading.contents.correctText(card.firstImage, "Texte corrigé\n04 11 22 33 44").value()
 
             db.documents.replacePart(card.parts.first().id, db.uris("new").single()).value()
             val image = firstImageOf(card.id)
-            assertEquals("Texte corrigé" to true, image.correctedText to image.needsReview)
+            assertEquals("Texte corrigé\n04 11 22 33 44" to true, image.correctedText to image.needsReview)
             assertEquals(OcrStatus.PENDING, image.status)
+            // The kept text gives its values without waiting for the new reading.
+            assertEquals(listOf("04 11 22 33 44", PHONE_2, "03 11 22 33 44"), phonesOf(card.id).map { it.value })
             reading.read(image.imageId, "Nouveau\n$PHONE_1")
 
             val phone = phonesOf(card.id)
-            assertEquals(listOf(PHONE_2, "03 11 22 33 44"), phone.map { it.value })
+            assertEquals(listOf("04 11 22 33 44", PHONE_2, "03 11 22 33 44"), phone.map { it.value })
             assertTrue(phone.last().needsReview)
             reading.contents.confirmText(image.imageId).value()
             reading.values.confirmValue(card.id, phone.last().id).value()

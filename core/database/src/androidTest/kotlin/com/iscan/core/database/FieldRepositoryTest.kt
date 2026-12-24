@@ -1,10 +1,12 @@
 package com.iscan.core.database
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.CustomFieldError
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.ValueId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -128,5 +130,44 @@ class FieldRepositoryTest {
                     .first()
                     .map { it.key },
             )
+        }
+
+    @Test
+    fun cancellingNeverBringsBackADeletedField() =
+        runTest {
+            val card = db.scan(db.category("carte").id, "a")
+            val id = reading.fields.create("Stand", stand).value()
+            reading.values.addValue(card.id, null, FieldRef.Custom(id), "B12").value()
+            val value = reading.firstId(card.id, FieldRef.Custom(id)) as ValueId.Corrected
+            reading.contents.undo(card.id, CorrectedElement.Value(value)).value()
+            reading.values.addValue(card.id, null, FieldRef.Custom(id), "C3").value()
+            reading.values.removeValue(card.id, reading.firstId(card.id, FieldRef.Custom(id))).value()
+
+            reading.fields.delete(id).value()
+
+            assertEquals(false, reading.contents.undo(card.id).value())
+            assertEquals(emptyList<String>(), reading.shown(card.id, FieldRef.Free("Stand")))
+        }
+
+    @Test
+    fun theSearchFollowsTheFields() =
+        runTest {
+            val category = db.category("carte").id
+            val card = db.scan(category, "a")
+            reading.read(card, "Alpha 0123456789")
+            reading.values.addValue(card.id, null, FieldRef.Free("Hall"), "Quatre").value()
+            assertEquals(listOf("carte-001"), reading.find("01 23 45 67 89"))
+
+            reading.fields.setEnabled(category, PHONE, isEnabled = false).value()
+            reading.extractAll()
+            assertEquals(emptyList<String>(), reading.find("01 23 45 67 89"))
+            reading.fields.setEnabled(category, PHONE, isEnabled = true).value()
+            reading.extractAll()
+            assertEquals(listOf("carte-001"), reading.find("01 23 45 67 89"))
+
+            val id = reading.values.convertFreeField(card.id, "Hall").value()
+            assertEquals(emptyList<String>(), reading.find("hall"))
+            reading.fields.delete(id).value()
+            assertEquals(listOf("carte-001"), reading.find("hall quatre"))
         }
 }

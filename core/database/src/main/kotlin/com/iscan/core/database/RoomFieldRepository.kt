@@ -29,6 +29,7 @@ internal class RoomFieldRepository
     @Inject
     constructor(
         private val database: IScanDatabase,
+        private val rules: RulesProvider,
         private val queue: OcrQueue,
     ) : FieldRepository {
         private val fields = database.fields()
@@ -50,7 +51,9 @@ internal class RoomFieldRepository
                 } else {
                     fields.disable(DisabledFieldEntity(categoryId, field.storageKey()))
                 }
-            }
+                // Only for the search: the screens filter the values when they show them.
+                database.followUp().markCategory(categoryId)
+            }.also { if (it is Outcome.Success) queue.start() }
 
         override suspend fun create(
             name: String,
@@ -76,7 +79,8 @@ internal class RoomFieldRepository
             write {
                 val name = fields.all().firstOrNull { it.id == id }?.name ?: return@write
                 val field = FieldRef.Custom(id).storageKey()
-                database.corrections().ofField(field).forEach {
+                val corrected = database.corrections().ofField(field)
+                corrected.forEach {
                     if (it.state.isRemoved) {
                         database.corrections().delete(it.id)
                     } else {
@@ -85,10 +89,14 @@ internal class RoomFieldRepository
                     }
                     database.history().clear(it.state.documentId)
                 }
+                database.history().clearField(field)
+                database.followUp().markField(field)
                 database.readingWriter().deleteField(field)
                 fields.forget(field)
                 fields.delete(id)
-            }
+                val current = rules.current()
+                corrected.map { it.state.documentId }.distinct().forEach { database.refresh(it, current) }
+            }.also { if (it is Outcome.Success) queue.start() }
 
         override suspend fun preview(
             documentId: Long,
@@ -112,10 +120,10 @@ internal class RoomFieldRepository
             }
 
         override suspend fun reapplyToDocuments(): Outcome<Unit, StorageError> =
-            write { database.reapply().markAll() }.also { if (it is Outcome.Success) queue.start() }
+            write { database.followUp().markAll() }.also { if (it is Outcome.Success) queue.start() }
 
         override fun observeReapply(): Flow<ReapplyProgress?> =
-            combine(database.reapply().observeRemaining(), database.reapply().observeTotal()) { remaining, total ->
+            combine(database.followUp().observeRemaining(), database.followUp().observeTotal()) { remaining, total ->
                 if (remaining == 0) null else ReapplyProgress((total - remaining).coerceAtLeast(0), total)
             }.distinctUntilChanged()
 

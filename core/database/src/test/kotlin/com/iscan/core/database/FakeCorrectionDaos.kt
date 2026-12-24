@@ -51,5 +51,7 @@ internal class FakeHistoryDao : HistoryDao {
         changes.removeAll { it.ownerId == documentId }
     }
 
+    override suspend fun clearField(field: String) = error("Tested on a real database")
+
     override suspend fun trim(documentId: Long) = Unit
 }

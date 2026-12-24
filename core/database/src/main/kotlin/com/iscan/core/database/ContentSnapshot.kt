@@ -53,6 +53,10 @@ internal data class ContentSnapshot(
             }
         }
 
+    /** Company proposed for a document in faces until the user decides. */
+    fun proposedCompany(): AutomaticValue? =
+        document.autoLabel?.let { AutomaticValue(it, key = searchable(it), partId = null) }
+
     fun merged(
         scope: Long?,
         field: String,
