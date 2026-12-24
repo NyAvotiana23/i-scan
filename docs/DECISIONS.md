@@ -34,6 +34,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 | detekt | 1.23.8 | 1.23.8 | La 2.0 n'existe qu'en alpha |
 
 - **Room 3** (`androidx.room3`) plutôt que Room 2 : c'est la version stable actuelle, et la base est neuve. Elle demande un `SQLiteDriver` et n'expose plus les API `SupportSQLite`.
+- **Hilt 2.61** ne sait pas lire les classes compilées par Kotlin 2.5. `iscan.hilt` impose donc `kotlin-metadata-jvm` 2.5.0 à son processeur. À retirer dès qu'une version de Hilt prend en charge Kotlin 2.5.
 - **API 37** est stable : `compileSdk` 37.0 et `targetSdk` 37.
 - Le catalogue contient les versions de toutes les bibliothèques prévues. Un module ne déclare que ce qu'il utilise.
 
