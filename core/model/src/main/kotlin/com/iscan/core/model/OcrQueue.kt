@@ -31,10 +31,13 @@ sealed interface OcrTask {
 
 /** Persistent state of the queue, used by the worker only. */
 interface OcrTaskStore {
-    /** Puts back the images left running by a killed process. Only call it when no other worker runs. */
+    /**
+     * Puts back the images left running by a killed process, and gives up the steps that stopped it too often.
+     * Only call it when no other worker runs.
+     */
     suspend fun recover()
 
-    /** Returns the next step, or null when nothing is left. A [OcrTask.Read] is then marked as running. */
+    /** Returns the next step, or null when nothing is left, and counts an attempt. */
     suspend fun next(): OcrTask?
 
     /** Saves what was read and finds the values, in one transaction. */
@@ -47,7 +50,7 @@ interface OcrTaskStore {
     /** Records a failure: the image is tried again later, then marked in error after a few attempts. */
     suspend fun fail(imageId: Long)
 
-    /** Puts back an image whose reading was interrupted, without counting an attempt. */
+    /** Puts back a step that was interrupted, without counting an attempt. */
     suspend fun release(imageId: Long)
 
     /** Records the size of the reduced image, or null when the reduction failed and the image stays as it is. */

@@ -61,7 +61,7 @@ class VatExtractor : FieldExtractor {
     override fun extract(source: SourceText): List<ExtractedValue> =
         source.text
             .lines()
-            .flatMap { line -> french(line) + foreign(line) }
+            .flatMap { line -> french(line) + foreignVats(line).map { it.value } }
             .map { Match(it, compactVat(it)) }
             .toValues(field, source)
 
@@ -71,12 +71,12 @@ class VatExtractor : FieldExtractor {
             .map { it.value }
             .filter { hasFrenchKey(compactVat(it)) }
             .toList()
+}
 
-    /** Without a known key to check, a foreign number needs a label before it on the same line. */
-    private fun foreign(line: String): List<String> {
-        val label = vatLabel.find(line) ?: return emptyList()
-        return foreignVatRegex.findAll(line, label.range.last + 1).map { it.value }.toList()
-    }
+/** Without a known key to check, a foreign number needs a label before it on the same line. */
+internal fun foreignVats(line: String): List<MatchResult> {
+    val label = vatLabel.find(line) ?: return emptyList()
+    return foreignVatRegex.findAll(line, label.range.last + 1).toList()
 }
 
 internal fun isVat(value: String): Boolean {

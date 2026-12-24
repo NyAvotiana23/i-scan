@@ -17,6 +17,12 @@ class EmailExtractorTest {
     }
 
     @Test
+    fun `accepts the endings used by event companies`() {
+        val addresses = listOf("a@exemple.catering", "b@exemple.management", "c@exemple.tours")
+        assertEquals(addresses, extractor.raw(addresses.joinToString("\n")))
+    }
+
+    @Test
     fun `keeps the source`() {
         val value = extractor.extract(SourceText("face-2", "a.martin@exemple.fr")).single()
         assertEquals(ExtractedValue(FieldType.EMAIL, "a.martin@exemple.fr", "a.martin@exemple.fr", "face-2"), value)

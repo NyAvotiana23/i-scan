@@ -1,5 +1,6 @@
 package com.iscan.core.database
 
+import com.iscan.core.model.BatchChange
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Organization
 
@@ -56,7 +57,7 @@ internal suspend fun IScanDatabase.moveCorrections(
             if (company != null && before.label == null) saveLabel(company)
             values.toPages(before.parts.map { part -> before.pageValues(part.part.id, values) })
         } else {
-            val states = values.toFaces(before.parts.map { it.part.id }, extraCompanyName)
+            val states = values.toFaces(before.parts.map { it.part.id }, before.shownValues(values), extraCompanyName)
             val main = states.firstOrNull { it.field == FieldRef.Company.storageKey() && !it.isRemoved }
             before.label?.takeIf { it.state.value == main?.value }?.let { corrections().delete(it.id) }
             states
@@ -75,6 +76,27 @@ private suspend fun IScanDatabase.saveLabel(company: CorrectionState) {
             modifiedAt = company.modifiedAt,
         )
     corrections().save(CorrectionEntity(state = state))
+}
+
+/** Values shown on the pages in the fields of [corrections], those of a field that is off included. */
+private fun ContentSnapshot.shownValues(corrections: List<CorrectionState>): Map<String, List<AutomaticValue>> =
+    corrections.map { it.field }.distinct().associateWith { field ->
+        scopes().flatMap { scope ->
+            mergeValues(automaticValues(scope, field), correctionsOf(scope, field)).map {
+                val key = it.correction?.state?.valueKey ?: it.automatic?.key
+                AutomaticValue(it.value, key.orEmpty(), scope)
+            }
+        }
+    }
+
+/** Computes what depends on the images of [change]. The text corrected on a face scanned again is read at once. */
+internal suspend fun IScanDatabase.refreshAfter(
+    change: BatchChange,
+    applied: AppliedChange,
+    rules: ReadingRules,
+) {
+    if (change is BatchChange.ReplacePart) images().imagesOf(applied.partId).forEach { extractValues(it.id, rules) }
+    refresh(applied.documentId, rules, applied.partId)
 }
 
 private fun ContentSnapshot.pageValues(

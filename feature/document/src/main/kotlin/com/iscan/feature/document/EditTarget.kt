@@ -69,7 +69,7 @@ private val ValueId.draftKey: String
     get() =
         when (this) {
             is ValueId.Corrected -> "value:$correctionId"
-            is ValueId.Automatic -> "value:$partId:${field.draftKey}:$key"
+            is ValueId.Automatic -> "value:$partId:${field.draftKey}:$key\n$value"
         }
 
 private val FieldRef.draftKey: String
@@ -96,7 +96,7 @@ internal fun DocumentContent.imageOf(target: EditTarget.Text): ImageContent? =
 
 /** A new reading may no longer find an automatic value. What was typed in its place can still be saved. */
 private fun DocumentContent.inputOfValue(target: EditTarget.Value): EditInput? {
-    val value = valueOf(target)?.value ?: "".takeIf { target.id is ValueId.Automatic }
+    val value = valueOf(target)?.value ?: (target.id as? ValueId.Automatic)?.value
     return value?.let { EditInput(it, (target.field as? FieldRef.Free)?.name) }
 }
 
@@ -121,18 +121,18 @@ internal fun DocumentContent.editTargets(): Sequence<EditTarget> =
         }
     }
 
-/** Element of an interrupted typing. An automatic value that is no longer found is named by its draft alone. */
+/** Element of an interrupted typing. An automatic value that is no longer found is known by its draft alone. */
 internal fun DocumentContent.targetOfDraft(keys: Set<String>): EditTarget? =
     editTargets().firstOrNull { it.draftKey in keys } ?: keys.firstNotNullOfOrNull(::lostValue)
 
-private fun DocumentContent.lostValue(key: String): EditTarget? =
+private fun DocumentContent.lostValue(draftKey: String): EditTarget? =
     sheets.firstNotNullOfOrNull { sheet ->
-        (listOf(FieldRef.Company) + sheet.fields.map { it.field }).firstNotNullOfOrNull { field ->
-            val prefix = ValueId.Automatic(sheet.partId, field, key = "").draftKey
-            if (key.startsWith(prefix)) {
-                EditTarget.Value(ValueId.Automatic(sheet.partId, field, key.removePrefix(prefix)), field)
-            } else {
-                null
+        val fields = listOf(FieldRef.Company) + sheet.fields.map { it.field }
+        fields.firstNotNullOfOrNull { field ->
+            val prefix = "value:${sheet.partId}:${field.draftKey}:"
+            draftKey.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.let { rest ->
+                val key = rest.substringBefore('\n')
+                EditTarget.Value(ValueId.Automatic(sheet.partId, field, key, rest.substringAfter('\n')), field)
             }
         }
     }

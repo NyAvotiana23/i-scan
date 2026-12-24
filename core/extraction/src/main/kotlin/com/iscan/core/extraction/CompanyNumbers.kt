@@ -16,10 +16,11 @@ private val sirenRegex = Regex("$NUMBER_START$SIREN_DIGITS$NUMBER_END")
 private val phoneLabel =
     Regex(
         "(?:(?<!\\p{L})(?:t[ée]l[\\p{L}]*|phone|mobile?|port(?:able)?|fax|gsm|whatsapp)" +
-            "|[☎✆📞📱]|(?<!\\p{L})[TMFP](?=\\s*[.:]))[\\s.:/°-]*$",
+            "|[☎✆📞📱]|(?<!\\p{L})[TMFP](?=\\s{0,3}[.:]))[\\s.:/°-]{0,8}$",
         RegexOption.IGNORE_CASE,
     )
 
+private const val LABEL_LENGTH = 30
 private const val SIREN_LENGTH = 9
 private const val SIRET_LENGTH = 14
 private const val LUHN_MODULO = 10
@@ -50,8 +51,14 @@ internal fun findSirens(text: String): List<MatchResult> =
     sirenRegex
         .findAll(text)
         .filter { isSiren(it.value.digits()) }
-        .filterNot { phoneLabel.containsMatchIn(text.substring(0, it.range.first).substringAfterLast('\n')) }
+        .filterNot { phoneLabel.containsMatchIn(before(text, it.range.first)) }
         .toList()
+
+/** The end of the line before [position]: searching it all for each number would take too long. */
+private fun before(
+    text: String,
+    position: Int,
+): String = text.substring((position - LABEL_LENGTH).coerceAtLeast(0), position).substringAfterLast('\n')
 
 internal fun isSiren(digits: String): Boolean =
     digits.length == SIREN_LENGTH && digits.any { it != '0' } && passesLuhn(digits)

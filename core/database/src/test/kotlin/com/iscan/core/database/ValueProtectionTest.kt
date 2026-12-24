@@ -1,9 +1,7 @@
 package com.iscan.core.database
 
-import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Organization
-import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 import com.iscan.core.model.ValueOrigin
 import kotlinx.coroutines.test.runTest
@@ -203,15 +201,6 @@ class ValueProtectionTest {
             card.edit { add(null, EMAIL, "martin(at)exemple") }
 
             assertTrue(card.values(EMAIL).single().isDoubtful)
-        }
-
-    @Test
-    fun aValueThatNoLongerExistsIsRefused() =
-        runTest {
-            val old = card.first(PHONE)
-            card.readAgain("")
-
-            assertEquals(Outcome.Failure(CorrectionError.NotFound), card.tryEdit { change(old, TYPED) })
         }
 
     @Test

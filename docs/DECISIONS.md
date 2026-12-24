@@ -114,3 +114,9 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Règle R8 pour ML Kit** (`core/ocr/consumer-rules.pro`) : sans elle, R8 retire les constructeurs que ML Kit appelle par réflexion, et la lecture échoue seulement dans l'APK publié.
 - **Erreur imprévue de ML Kit :** elle compte comme un essai raté de l'image et la file continue. Seul le type de l'erreur est journalisé.
 - **Téléphone plein :** toutes les écritures des corrections, champs et brouillons renvoient une erreur au lieu de fermer l'application.
+- **Décision prise pendant une nouvelle lecture :** elle s'applique à la valeur que l'utilisateur avait sous les yeux, même si le texte a changé entre-temps.
+- **Pages vers faces, valeur supprimée d'une seule page :** elle reste visible si une autre page l'affiche encore.
+- **Pages vers faces, libellé manuel :** en mode faces, le libellé suit l'entreprise. Le libellé tapé reste en base et revient si le document repasse en pages.
+- **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
+- **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
+- **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.

@@ -70,6 +70,15 @@ internal interface HistoryDao {
     @Query("DELETE FROM CorrectionHistory WHERE ownerId = :documentId")
     suspend fun clear(documentId: Long)
 
+    /** Clears the documents where cancelling would bring back [field], which no longer exists. */
+    @Query(
+        """
+        DELETE FROM CorrectionHistory
+        WHERE ownerId IN (SELECT ownerId FROM CorrectionHistory WHERE old_field = :field)
+        """,
+    )
+    suspend fun clearField(field: String)
+
     @Query(
         """
         DELETE FROM CorrectionHistory WHERE ownerId = :documentId AND id NOT IN
@@ -108,6 +117,8 @@ internal class CorrectionLog(
         current: CorrectionEntity,
         state: CorrectionState,
     ) {
+        // Saving the same thing again is not a change to cancel.
+        if (state.copy(modifiedAt = current.state.modifiedAt) == current.state) return
         corrections.save(current.copy(state = state))
         remember(current.id, state.documentId, current.state)
     }

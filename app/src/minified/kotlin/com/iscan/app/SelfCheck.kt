@@ -15,9 +15,11 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.ContentRepository
+import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.FieldRef
+import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.FieldType
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.OcrStatus
@@ -40,12 +42,13 @@ import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
 private const val TAG = "SelfCheck"
+private val PROVIDED_CATEGORIES = setOf("carte", "flyer", "livre")
 private const val PHONE = "01 23 45 67 89"
+private const val REDUCED_WIDTH = 3_000
 private const val QR_CONTENT = "https://exemple.fr/salon"
 
 /**
- * Checks the application as R8 leaves it: start, real recognition, codes, values, search, and preparation
- * of the real scanner.
+ * Checks the application as R8 leaves it: start, database, recognition, codes, values, search and scanner.
  *
  * It is part of the application, not of a separate test package: a test package would need rules that keep code
  * R8 removes from the published version.
@@ -59,6 +62,8 @@ class SelfCheck : Instrumentation() {
         fun documents(): DocumentRepository
 
         fun contents(): ContentRepository
+
+        fun fields(): FieldRepository
 
         fun search(): SearchRepository
 
@@ -85,15 +90,24 @@ class SelfCheck : Instrumentation() {
         val activity = startActivitySync(intent)
         val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
         return runBlocking {
-            withTimeout(3.minutes) {
-                dependencies.checkReading()
-                dependencies.scanner().check(activity)
+            withTimeout(5.minutes) {
+                dependencies.checkReading(drawCard(targetContext))
+                dependencies.checkScanner(activity)
             }
         }
     }
 
-    private suspend fun Dependencies.checkReading() {
-        val content = readCard(drawCard(targetContext))
+    private suspend fun Dependencies.checkReading(card: File) {
+        val prefixes =
+            categories()
+                .observeAll()
+                .first()
+                .map { it.settings.prefix }
+        check(prefixes.toSet() == PROVIDED_CATEGORIES) { "Categories $prefixes" }
+        // Before the scan, so that its rule is applied by the queue, with the engine of the personal expressions.
+        val custom = fields().create("Gérant", CustomFieldDefinition.Expression("Boulangerie (\\p{Lu}\\p{L}+)"))
+        check(custom is Outcome.Success) { "Field refused: $custom" }
+        val content = readCard(card)
         val image =
             content.parts
                 .single()
@@ -101,20 +115,35 @@ class SelfCheck : Instrumentation() {
                 .single()
         check(image.status == OcrStatus.DONE) { "Status ${image.status}" }
         check(image.codes.map { it.content } == listOf(QR_CONTENT)) { "Codes ${image.codes}" }
-        val phones = content.valuesOf(FieldType.PHONE)
+        val phones = content.valuesOf(FieldRef.BuiltIn(FieldType.PHONE))
         check(phones == listOf(PHONE)) { "Phones $phones in ${image.text}" }
-        val sites = content.valuesOf(FieldType.WEBSITE)
+        val sites = content.valuesOf(FieldRef.BuiltIn(FieldType.WEBSITE))
         check(sites == listOf(QR_CONTENT)) { "Sites $sites" }
+        val names = content.valuesOf(FieldRef.Custom(custom.value))
+        check(names == listOf("Martin")) { "Personal field $names" }
+        // Fails by the time limit if the image is not reduced to the quality of the category.
+        documents().observe(content.documentId).first { document ->
+            document?.parts?.all { part -> part.images.all { it.widthPx == REDUCED_WIDTH } } == true
+        }
         val found = search().search("0123456789").first()
         check(found.any { it.id == content.documentId }) { "Not found by its number" }
     }
 
-    private suspend fun DocumentScanner.check(activity: Activity): String {
-        val end = prepare(activity, pageLimit = 2).onEach { Log.i(TAG, "Scanner: ${it.name()}") }.last()
+    private suspend fun Dependencies.checkScanner(activity: Activity): String {
+        val steps = scanner().prepare(activity, pageLimit = 2)
+        val end = steps.onEach { Log.i(TAG, "Scanner: ${it.name()}") }.last()
         // The scanner turns any exception into UNKNOWN: that is how a class removed by R8 shows.
         check(end != ScanPreparation.Unavailable(ScannerProblem.UNKNOWN)) { "Scanner failed" }
         return end.name()
     }
+
+    // R8 renames the classes.
+    private fun ScanPreparation.name(): String =
+        when (this) {
+            is ScanPreparation.Downloading -> "downloading $percent"
+            is ScanPreparation.Ready -> "ready"
+            is ScanPreparation.Unavailable -> "unavailable, $problem"
+        }
 
     private suspend fun Dependencies.readCard(card: File): DocumentContent {
         val category = categories().observeAll().first().first()
@@ -127,11 +156,11 @@ class SelfCheck : Instrumentation() {
             .first { content -> content.parts.all { part -> part.images.all { it.status in ended } } }
     }
 
-    private fun DocumentContent.valuesOf(type: FieldType): List<String> =
+    private fun DocumentContent.valuesOf(field: FieldRef): List<String> =
         sheets
             .single()
             .fields
-            .first { it.field == FieldRef.BuiltIn(type) }
+            .first { it.field == field }
             .values
             .map { it.value }
 
@@ -152,12 +181,4 @@ class SelfCheck : Instrumentation() {
     }
 
     private fun unscaled() = BitmapFactory.Options().apply { inScaled = false }
-
-    // R8 renames the classes.
-    private fun ScanPreparation.name(): String =
-        when (this) {
-            is ScanPreparation.Downloading -> "downloading $percent"
-            is ScanPreparation.Ready -> "ready"
-            is ScanPreparation.Unavailable -> "unavailable, $problem"
-        }
 }

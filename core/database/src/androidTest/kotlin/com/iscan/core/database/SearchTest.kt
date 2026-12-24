@@ -30,8 +30,18 @@ class SearchTest {
             val card = db.scan(db.category("carte").id, "a", "b")
             reading.read(card, "Hôtel Cœur d'Été\n01.23.45.67.89", "contact@hotel.fr")
 
-            listOf("hotel", "HÔTEL cœ", "coeur ete", "carte-001", "001", "contact@hot", "hotel contact", "0123456789")
-                .forEach { assertEquals(it, listOf("carte-001"), reading.find(it)) }
+            listOf(
+                "hotel",
+                "HÔTEL cœ",
+                "coeur ete",
+                "carte-001",
+                "001",
+                "contact@hot",
+                "hotel contact",
+                "0123456789",
+                "01 23 45 67 89",
+                "+33123456789",
+            ).forEach { assertEquals(it, listOf("carte-001"), reading.find(it)) }
             listOf("motel", "hotel absent", "*", "\"", "tel").forEach {
                 assertEquals(it, emptyList<String>(), reading.find(it))
             }

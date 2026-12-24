@@ -214,7 +214,7 @@ internal class ImageTransaction
 
                             is Outcome.Success -> {
                                 unusedFiles = applied.value.replacedFiles
-                                database.refresh(applied.value.documentId, rules.current(), applied.value.partId)
+                                database.refreshAfter(batch.change, applied.value, rules.current())
                                 val saved = SavedScan(applied.value.documentId, prepared.missingImages)
                                 savedBatches.insert(saved.toEntity(batch.id.value, isToReport = true))
                                 savedBatches.replace(replacedBatches, saved.documentId)

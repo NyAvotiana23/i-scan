@@ -151,7 +151,7 @@ class EditorViewModelTest {
     fun keepsTheDraftOfAValueThatIsNoLongerFound() =
         runTest {
             val phone = FieldRef.BuiltIn(FieldType.PHONE)
-            val target = EditTarget.Value(ValueId.Automatic(null, phone, "p"), phone)
+            val target = EditTarget.Value(ValueId.Automatic(null, phone, "p", "01 23 45 67 89"), phone)
             viewModel().apply {
                 open(target)
                 type(EditInput("01 23 45 67 80"))

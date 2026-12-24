@@ -39,7 +39,10 @@ fun sampleContent(
             customName = null,
             values =
                 listOf(
-                    sampleValue("01 23 45 67 89", ValueId.Automatic(null, FieldRef.BuiltIn(FieldType.PHONE), "p")),
+                    sampleValue(
+                        "01 23 45 67 89",
+                        ValueId.Automatic(null, FieldRef.BuiltIn(FieldType.PHONE), "p", "01 23 45 67 89"),
+                    ),
                 ),
         )
     val sheet =
@@ -52,7 +55,7 @@ fun sampleContent(
         )
     val label = text.lines().first()
     val company =
-        sampleValue(label, ValueId.Automatic(null, FieldRef.Company, ""), ValueOrigin.OCR, needsReview = true)
+        sampleValue(label, ValueId.Automatic(null, FieldRef.Company, "", label), ValueOrigin.OCR, needsReview = true)
     return DocumentContent(
         documentId = document.id,
         label = label,

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "0aceedff72137d5be2da0b48fab1e42e",
+    "identityHash": "c237a2309d83ea627c460a21eaeadc86",
     "entities": [
       {
         "tableName": "Category",
@@ -295,7 +295,7 @@
       },
       {
         "tableName": "ScanImage",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `partId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `fileName` TEXT NOT NULL, `widthPx` INTEGER NOT NULL, `heightPx` INTEGER NOT NULL, `source` TEXT NOT NULL, `ocrStatus` TEXT NOT NULL, `attempts` INTEGER NOT NULL DEFAULT 0, `isReduced` INTEGER NOT NULL DEFAULT 0, `isOutdated` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`partId`) REFERENCES `Part`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `partId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `fileName` TEXT NOT NULL, `widthPx` INTEGER NOT NULL, `heightPx` INTEGER NOT NULL, `source` TEXT NOT NULL, `ocrStatus` TEXT NOT NULL, `attempts` INTEGER NOT NULL DEFAULT 0, `isReduced` INTEGER NOT NULL DEFAULT 0, `followUpAttempts` INTEGER NOT NULL DEFAULT 0, `isOutdated` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`partId`) REFERENCES `Part`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -355,6 +355,13 @@
           {
             "fieldPath": "isReduced",
             "columnName": "isReduced",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "followUpAttempts",
+            "columnName": "followUpAttempts",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -1251,7 +1258,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0aceedff72137d5be2da0b48fab1e42e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c237a2309d83ea627c460a21eaeadc86')"
     ]
   }
 }

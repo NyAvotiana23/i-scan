@@ -60,7 +60,7 @@ class ContentRulesTest {
                 correction(COMPANY, "Beta", partId = 7),
             )
 
-        val moved = pages.toFaces(pageIds = listOf(7, 9)) { "Entreprise $it" }
+        val moved = pages.toFaces(pageIds = listOf(7, 9), shown = emptyMap()) { "Entreprise $it" }
 
         assertEquals(
             listOf(COMPANY to "Alpha", "FREE:Entreprise 2" to "Beta", "FREE:Entreprise 3" to "Gamma"),
@@ -79,7 +79,7 @@ class ContentRulesTest {
             )
         val pages = List(3) { PageValues(it + 1L, emptyMap()) }
 
-        val back = start.toPages(pages).toFaces(pages.map { it.partId }) { "Entreprise $it" }
+        val back = start.toPages(pages).toFaces(pages.map { it.partId }, shown = emptyMap()) { "Entreprise $it" }
 
         assertEquals(start.toSet(), back.map { it.copy(sourcePartId = null) }.toSet())
     }
@@ -115,5 +115,16 @@ class ContentRulesTest {
                 listOf(FieldRef.Company, FieldRef.Custom(12), FieldRef.Free("Hall : 4"))
 
         assertEquals(fields, fields.map { fieldRefOf(it.storageKey()) })
+    }
+
+    @Test
+    fun aRemovalIsForgottenWhenAnotherPageStillShowsTheValue() {
+        val removed = listOf(correction("PHONE", value = null, partId = 1, original = read))
+
+        val hidden = removed.toFaces(listOf(1, 2), shown = emptyMap()) { "$it" }
+        val visible = removed.toFaces(listOf(1, 2), shown = mapOf("PHONE" to listOf(read.copy(partId = 2)))) { "$it" }
+
+        assertEquals(1, hidden.size)
+        assertEquals(emptyList<CorrectionState>(), visible)
     }
 }

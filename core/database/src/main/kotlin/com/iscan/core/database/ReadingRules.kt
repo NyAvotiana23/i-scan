@@ -6,6 +6,7 @@ import com.iscan.core.extraction.FieldExtraction
 import com.iscan.core.extraction.FormatChecker
 import com.iscan.core.extraction.LibPhoneNumbers
 import com.iscan.core.extraction.SourceText
+import com.iscan.core.extraction.ValueFormatter
 import com.iscan.core.extraction.compileCustomField
 import com.iscan.core.model.CustomField
 import com.iscan.core.model.FieldRef
@@ -16,6 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val SPACES = Regex("\\s+")
+private val NUMBERS = setOf(FieldType.PHONE, FieldType.SIRET, FieldType.SIREN)
 
 /** A value before it is attached to an image. */
 internal data class FoundValue(
@@ -32,6 +34,7 @@ internal class ReadingRules(
     private val phoneNumbers = LibPhoneNumbers(phoneRegion)
     private val extraction = FieldExtraction(phoneNumbers)
     private val formats = FormatChecker(phoneNumbers)
+    private val formatter = ValueFormatter(phoneNumbers)
 
     // A saved definition was checked before; one that a later engine refuses finds nothing.
     private val customRules: Map<String, CustomFieldRule> =
@@ -82,17 +85,16 @@ internal class ReadingRules(
         value: String,
     ): Boolean = field is FieldRef.BuiltIn && formats.isDoubtful(field.type, value)
 
-    /** What to index for a value: a phone number is also found when typed without spaces. */
+    /** What to index for a value: a number is found with or without its spaces, and a phone with +33 too. */
     fun searchForms(
         field: FieldRef,
         value: String,
     ): List<String> {
-        val isPhone = field == FieldRef.BuiltIn(FieldType.PHONE)
-        val isNumber =
-            isPhone || field == FieldRef.BuiltIn(FieldType.SIRET) || field == FieldRef.BuiltIn(FieldType.SIREN)
-        if (!isNumber) return listOf(value)
-        val national = if (isPhone) phoneNumbers.format(value) else value
-        return listOf(value, national.filter(Char::isDigit))
+        val type = (field as? FieldRef.BuiltIn)?.type
+        if (type !in NUMBERS) return listOf(value)
+        val formatted = type?.let { formatter.format(it, value) }.orEmpty()
+        val international = if (type == FieldType.PHONE) phoneNumbers.find(value).map { it.second } else emptyList()
+        return (listOf(value, formatted, formatted.filter(Char::isDigit)) + international).distinct()
     }
 
     private fun plainKey(value: String): String = searchable(value)

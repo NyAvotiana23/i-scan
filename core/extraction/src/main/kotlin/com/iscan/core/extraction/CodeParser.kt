@@ -73,7 +73,9 @@ internal class CodeParser(
                 link.scheme.isNotEmpty() || isWebsite(link.raw) -> FieldType.WEBSITE
                 else -> null
             }
-        return listOfNotNull(field?.let { ExtractedValue(it, address, link.normalized, sourceId) })
+        // The identifier of a profile has no case, unlike the path of a site.
+        val normalized = if (field == FieldType.SOCIAL) link.normalized.lowercase() else link.normalized
+        return listOfNotNull(field?.let { ExtractedValue(it, address, normalized, sourceId) })
     }
 
     /** ADR: post box; extension; street; town; region; postal code; country. */

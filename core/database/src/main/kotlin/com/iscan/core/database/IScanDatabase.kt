@@ -62,7 +62,7 @@ internal abstract class IScanDatabase : RoomDatabase() {
 
     abstract fun ocrTasks(): OcrTaskDao
 
-    abstract fun reapply(): ReapplyDao
+    abstract fun followUp(): FollowUpDao
 
     companion object {
         const val VERSION = 2

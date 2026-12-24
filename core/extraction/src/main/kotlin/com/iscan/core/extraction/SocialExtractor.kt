@@ -36,7 +36,8 @@ private val anyLabel = SocialNetwork.entries.joinToString("|") { "(${it.labels})
 // « Instagram : @nom », or « Instagram : nom » alone at the end of the line.
 private val labelledHandle =
     Regex(
-        "$HANDLE_START(?:$anyLabel)$SPACE*(?:[–:-]?$SPACE*@($HANDLE)$HANDLE_END|:$SPACE*($HANDLE)$SPACE*$)",
+        "$HANDLE_START(?:$anyLabel)$SPACE{0,3}" +
+            "(?:[–:-]?$SPACE{0,3}@($HANDLE)$HANDLE_END|:$SPACE{0,3}($HANDLE)$SPACE{0,3}$)",
         setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
     )
 private val bareHandle = Regex("$HANDLE_START@($HANDLE)$HANDLE_END")
@@ -45,7 +46,7 @@ class SocialExtractor : FieldExtractor {
     override val field = FieldType.SOCIAL
 
     override fun extract(source: SourceText): List<ExtractedValue> {
-        val links = findLinks(source.text).filter(::isProfile).map { Match(it.raw, it.normalized) }
+        val links = findLinks(source.text).filter(::isProfile).map { Match(it.raw, it.normalized.lowercase()) }
         val labelled = labelledHandle.findAll(source.text).mapNotNull(::labelledMatch).toList()
         // An identifier already tied to its network is not repeated alone.
         val bare =

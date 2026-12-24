@@ -46,6 +46,17 @@ private fun ContentSnapshot.partContent(part: PartWithImages) =
                     codes = codes[image.id].orEmpty().map { DetectedCode(it.format, it.content) },
                 )
             },
+        originalValues =
+            part.images
+                .flatMap { values[it.id].orEmpty() }
+                .filter { !it.isFromCorrection && it.field !in disabledFields }
+                .distinctBy { it.field to it.valueKey }
+                .groupBy({ fieldRefOf(it.field) }, { it.raw }),
+        correctedAt =
+            corrections
+                .filter { it.state.partId == part.part.id || part.images.any { image -> image.id == it.state.imageId } }
+                .maxOfOrNull { it.state.modifiedAt }
+                ?.let(Instant::ofEpochMilli),
     )
 
 private fun ContentSnapshot.sheet(
@@ -90,7 +101,7 @@ private fun ContentSnapshot.values(
 /** In faces, the first readable line is proposed until the user decides. */
 internal fun ContentSnapshot.companies(scope: Long?): List<MergedValue> {
     val decided = correctionsOf(scope, COMPANY_FIELD)
-    val proposed = document.autoLabel?.takeIf { scope == null }?.let { AutomaticValue(it, key = "", partId = null) }
+    val proposed = proposedCompany().takeIf { scope == null }
     return if (decided.isEmpty()) {
         listOfNotNull(proposed?.let { MergedValue(it, correction = null) })
     } else {
@@ -106,7 +117,7 @@ private fun MergedValue.toModel(
     if (correction == null) {
         val isCompany = field == FieldRef.Company
         return FieldValue(
-            id = ValueId.Automatic(scope, field, automatic?.key.orEmpty()),
+            id = ValueId.Automatic(scope, field, automatic?.key.orEmpty(), value),
             value = value,
             origin = if (isCompany) ValueOrigin.OCR else ValueOrigin.RULE,
             needsReview = isCompany,

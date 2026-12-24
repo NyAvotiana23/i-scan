@@ -94,8 +94,8 @@ internal class RoomContentRepository
             label: String?,
         ): Outcome<Unit, CorrectionError> {
             if (label != null && label.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
-            val current = rules.current()
             return database.writeSafely(CorrectionError::Storage) {
+                val current = rules.current()
                 val document = database.loadDocument(documentId)
                 when {
                     document == null -> {
@@ -120,9 +120,9 @@ internal class RoomContentRepository
         override suspend fun undo(
             documentId: Long,
             element: CorrectedElement?,
-        ): Outcome<Boolean, CorrectionError> {
-            val current = rules.current()
-            return database.writeSafely(CorrectionError::Storage) {
+        ): Outcome<Boolean, CorrectionError> =
+            database.writeSafely(CorrectionError::Storage) {
+                val current = rules.current()
                 val correctionId =
                     when (element) {
                         null -> null
@@ -139,7 +139,6 @@ internal class RoomContentRepository
                 }
                 Outcome.Success(undone != null)
             }
-        }
 
         override suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError> =
             database
@@ -149,9 +148,9 @@ internal class RoomContentRepository
         private suspend fun changeText(
             imageId: Long,
             change: suspend (documentId: Long, current: CorrectionEntity?) -> Unit,
-        ): Outcome<Unit, CorrectionError> {
-            val currentRules = rules.current()
-            return database.writeSafely(CorrectionError::Storage) {
+        ): Outcome<Unit, CorrectionError> =
+            database.writeSafely(CorrectionError::Storage) {
+                val currentRules = rules.current()
                 val part = database.images().find(imageId)?.let { database.parts().find(it.partId) }
                 if (part == null) {
                     Outcome.Failure(CorrectionError.NotFound)
@@ -162,7 +161,6 @@ internal class RoomContentRepository
                     Outcome.Success(Unit)
                 }
             }
-        }
     }
 
 internal data class DocumentKind(
