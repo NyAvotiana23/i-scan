@@ -24,10 +24,19 @@ sealed interface ScanPreparation {
 enum class ScannerProblem {
     PLAY_SERVICES_MISSING,
 
+    /** Installed, but turned off in the settings of the phone. */
+    PLAY_SERVICES_DISABLED,
+
+    /** Too old, or being updated. */
+    PLAY_SERVICES_OUTDATED,
+
     /** Not enough memory or an unsupported system. */
     DEVICE_UNSUPPORTED,
 
-    /** Usually no network or no space: the user can try again. */
+    /** Not enough space to download the scanner. */
+    NOT_ENOUGH_SPACE,
+
+    /** Usually no network: the user can try again. */
     DOWNLOAD_FAILED,
 
     UNKNOWN,

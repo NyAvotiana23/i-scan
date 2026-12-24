@@ -3,16 +3,23 @@ package com.iscan.core.storage
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.model.BatchChange
+import com.iscan.core.model.BatchId
+import com.iscan.core.model.BatchImage
+import com.iscan.core.model.DocumentSource
+import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.ImageQuality
-import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.PreparedBatch
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImage
 import kotlinx.coroutines.test.runTest
@@ -26,12 +33,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class FileImageStoreTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folders = ImageFolders(context)
-    private val store = FileImageStore(context, folders, ImageProcessor())
+    private val store = FileImageStore(context)
     private val sources = File(context.cacheDir, "sources")
 
     @Before
@@ -110,30 +119,92 @@ class FileImageStoreTest {
         }
 
     @Test
-    fun keepsNothingWhenOneImageIsUnreadable() =
+    fun oneUnreadableImageDoesNotLoseTheOthers() =
         runTest {
             val broken = File(sources, "b.jpg").apply { writeText("not an image") }
+            val missing = File(sources, "missing.jpg")
 
-            val result = store.stage(listOf(uri(jpeg("a.jpg", 100, 100)), uri(broken)))
-            val missing = store.stage(listOf(uri(File(sources, "missing.jpg"))))
+            val prepared = prepare(batch(jpeg("a.jpg", 100, 50), broken, missing, jpeg("c.jpg", 200, 50)))
 
-            assertEquals(Outcome.Failure(StorageError.UNREADABLE_IMAGE), result)
-            assertEquals(Outcome.Failure(StorageError.UNREADABLE_IMAGE), missing)
-            assertEquals(0, fileCount())
+            assertEquals(listOf(2, 3), prepared.missingImages)
+            assertEquals(listOf(100, 200), prepared.images.map { it.widthPx })
+        }
+
+    /** Whatever the state of each image, a second call must give the result that the first would have given. */
+    @Test
+    fun finishesABatchInterruptedAtAnyStep() =
+        runTest {
+            val batch = batch(jpeg("a.jpg", 100, 50), jpeg("b.jpg", 200, 50), jpeg("c.jpg", 300, 50))
+            val expected = prepare(batch).images
+            val (published, ready, raw) = batch.images.map { it.name }
+            val folder = BatchFolder(folders, batch.id)
+            folder.thumbnail(published).renameTo(store.thumbnailFile(published))
+            folder.ready(published).renameTo(store.imageFile(published))
+            folder.ready(raw).renameTo(folder.raw(raw))
+            folder.thumbnail(raw).delete()
+            sources.deleteRecursively()
+            assertTrue(folder.ready(ready).exists())
+
+            val resumed = FileImageStore(context)
+            val again = resumed.pendingBatches().single()
+            val prepared = (resumed.prepare(again) as Outcome.Success).value
+
+            assertEquals(expected, prepared.images)
+            assertTrue(resumed.publish(prepared))
+            expected.forEach {
+                assertTrue(store.imageFile(it.name).exists())
+                assertTrue(store.thumbnailFile(it.name).exists())
+            }
+            resumed.forget(batch.id)
+            assertTrue(resumed.pendingBatches().isEmpty())
         }
 
     @Test
-    fun cleaningKeepsOnlyReferencedFiles() =
+    fun cleaningKeepsReferencedAndPendingImages() =
         runTest {
             val kept = save(jpeg("a.jpg", 100, 100)).single()
-            save(jpeg("b.jpg", 100, 100))
-            store.stage(listOf(uri(jpeg("c.jpg", 100, 100))))
+            val orphan = save(jpeg("b.jpg", 100, 100)).single()
+            val pending = batch(jpeg("c.jpg", 100, 100))
+            store.publish(prepare(pending))
+            val active = BatchFolder(folders, BatchId("active")).folder.apply { mkdirs() }
+            val abandoned = BatchFolder(folders, BatchId("abandoned")).folder.apply { mkdirs() }
 
-            store.deleteAllExcept(setOf(kept.name))
+            store.clean(setOf(kept.name)) { it.value == "active" }
 
             assertTrue(store.imageFile(kept.name).exists())
-            assertTrue(store.thumbnailFile(kept.name).exists())
-            assertEquals(2, fileCount())
+            assertTrue(store.imageFile(pending.images.single().name).exists())
+            assertTrue(active.exists())
+            assertFalse(abandoned.exists())
+            assertFalse(store.imageFile(orphan.name).exists())
+            assertFalse(store.thumbnailFile(orphan.name).exists())
+            assertTrue("Kept for a few days", File(folders.quarantine, orphan.name).exists())
+        }
+
+    @Test
+    fun theQuarantineEndsAfterAFewDays() =
+        runTest {
+            folders.create()
+            val old = File(folders.quarantine, "old.jpg").apply { writeText("x") }
+            old.setLastModified(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(ImageConfig.QUARANTINE_DAYS + 1))
+            val recent = File(folders.quarantine, "recent.jpg").apply { writeText("x") }
+
+            store.clean(emptySet()) { false }
+
+            assertFalse(old.exists())
+            assertTrue(recent.exists())
+        }
+
+    /** Larger than what is decoded at once: the result is smaller, but upright and complete. */
+    @Test
+    fun turnsAVeryLargeImageWithinTheMemoryLimit() =
+        runTest {
+            val source = jpeg("a.jpg", 6_000, 4_000)
+            exif(source) { setAttribute(ExifInterface.TAG_ORIENTATION, "${ExifInterface.ORIENTATION_ROTATE_90}") }
+
+            val image = save(source).single()
+
+            assertEquals(2_000 to 3_000, image.widthPx to image.heightPx)
+            assertEquals(2_000 to 3_000, sizeOf(store.imageFile(image.name)))
         }
 
     @Test
@@ -158,7 +229,7 @@ class FileImageStoreTest {
     @Test
     fun measuresTheSpaceUsed() =
         runTest {
-            val monitor = FileStorageMonitor(folders)
+            val monitor = FileStorageMonitor(context)
             assertEquals(0L, monitor.usedBytes())
 
             val image = save(jpeg("a.jpg", 100, 100)).single()
@@ -169,10 +240,21 @@ class FileImageStoreTest {
         }
 
     private suspend fun save(vararg files: File): List<StoredImage> {
-        val staged = (store.stage(files.map(::uri)) as Outcome.Success).value
-        assertTrue(store.publish(staged))
-        return staged
+        val prepared = prepare(batch(*files))
+        assertTrue(store.publish(prepared))
+        store.forget(prepared.batch.id)
+        return prepared.images
     }
+
+    private suspend fun prepare(batch: ImageBatch): PreparedBatch = (store.prepare(batch) as Outcome.Success).value
+
+    private fun batch(vararg files: File) =
+        ImageBatch(
+            id = BatchId.random(),
+            change = BatchChange.AddParts(documentId = 1),
+            source = DocumentSource.SCAN,
+            images = files.map { BatchImage(it.toUri().toString(), "${UUID.randomUUID()}.jpg") },
+        )
 
     private fun assertReducedTo(
         width: Int,
@@ -182,10 +264,6 @@ class FileImageStoreTest {
         val image = (result as Outcome.Success).value
         assertEquals(width to height, image.widthPx to image.heightPx)
     }
-
-    private fun uri(file: File) = ImageUri(file.toUri().toString())
-
-    private fun fileCount() = folders.all.sumOf { it.listFiles().orEmpty().size }
 
     private fun sizeOf(file: File) = BitmapFactory.decodeFile(file.path).let { it.width to it.height }
 
@@ -203,9 +281,12 @@ class FileImageStoreTest {
         width: Int,
         height: Int,
     ): File {
-        val bitmap = createBitmap(width, height)
-        val pixels = IntArray(width * height) { if (it % width < width / 2) Color.RED else Color.BLUE }
-        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        val bitmap = createBitmap(width, height, Bitmap.Config.RGB_565)
+        val paint = Paint().apply { color = Color.RED }
+        Canvas(bitmap).apply {
+            drawColor(Color.BLUE)
+            drawRect(0f, 0f, width / 2f, height.toFloat(), paint)
+        }
         return File(sources, name).apply {
             outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         }

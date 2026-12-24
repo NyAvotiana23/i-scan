@@ -40,10 +40,10 @@ private val LOCATION_TAGS =
         ExifInterface.TAG_XMP,
     )
 
-/** Deletes the position from the file, without touching a file that has none. */
+internal fun ExifInterface.hasLocation(): Boolean = LOCATION_TAGS.any { hasAttribute(it) }
+
+/** Deletes the position from the file. */
 internal fun ExifInterface.removeLocation() {
-    val present = LOCATION_TAGS.filter { hasAttribute(it) }
-    if (present.isEmpty()) return
-    present.forEach { setAttribute(it, null) }
+    LOCATION_TAGS.forEach { setAttribute(it, null) }
     saveAttributes()
 }
