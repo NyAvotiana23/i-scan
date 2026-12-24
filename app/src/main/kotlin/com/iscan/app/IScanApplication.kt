@@ -2,6 +2,7 @@ package com.iscan.app
 
 import android.app.Application
 import android.util.Log
+import com.iscan.core.model.OcrQueue
 import com.iscan.core.model.ScanRecovery
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -18,6 +19,9 @@ class IScanApplication : Application() {
     @Inject
     lateinit var scanRecovery: ScanRecovery
 
+    @Inject
+    lateinit var ocrQueue: OcrQueue
+
     // The application must open even if this fails: the next start tries again.
     private val logFailure =
         CoroutineExceptionHandler { _, cause ->
@@ -29,5 +33,7 @@ class IScanApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         scope.launch { scanRecovery.resumeAtStartup() }
+        // Finishes what a closed application left, and reads the documents saved before version 0.3.0.
+        scope.launch { ocrQueue.start() }
     }
 }

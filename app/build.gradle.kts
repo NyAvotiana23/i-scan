@@ -18,6 +18,7 @@ android {
 dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:model"))
+    implementation(project(":core:ocr"))
     implementation(project(":core:scanner"))
     implementation(project(":core:storage"))
     implementation(project(":feature:library"))
