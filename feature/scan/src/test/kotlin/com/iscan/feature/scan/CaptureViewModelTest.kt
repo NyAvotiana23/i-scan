@@ -18,6 +18,7 @@ import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -77,6 +78,20 @@ class CaptureViewModelTest {
             viewModel.scan()
             assertEquals("carte-002", viewModel.saved.code)
             assertEquals(listOf(2, 2), pageLimits)
+        }
+
+    @Test
+    fun showsTheLabelAsSoonAsItIsRead() =
+        runTest {
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+
+            documents.all.update { all -> all.map { it.copy(label = "Menuiserie Dupont") } }
+            assertEquals("Menuiserie Dupont", viewModel.saved.label)
+
+            viewModel.scanNext(viewModel.saved)
+            documents.all.update { all -> all.map { it.copy(label = "Autre") } }
+            assertEquals(false, viewModel.state.value is CaptureState.Saved)
         }
 
     @Test

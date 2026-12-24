@@ -59,7 +59,7 @@ class MainJourneyTest {
             compose.awaitText("carte-001", substring = true).assertIsDisplayed()
             compose.awaitText("carte-002", substring = true).assertIsDisplayed().performClick()
 
-            compose.awaitText("Ajouter une face").assertIsDisplayed()
+            compose.awaitText("Modifier").assertIsDisplayed()
             compose.awaitText("Face 1").assertIsDisplayed()
         }
     }
