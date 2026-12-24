@@ -40,6 +40,7 @@ import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RadioRow
 import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.customFieldErrorMessage
+import com.iscan.core.ui.leaveAction
 import com.iscan.core.ui.R as UiR
 
 @Composable
@@ -51,10 +52,11 @@ internal fun CustomFieldScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val close by rememberUpdatedState(onSaved)
     LaunchedEffect(state.step) { if (state.step == CustomFieldState.Step.CLOSED) close() }
+    val leave = leaveAction(isChanged = state.form != state.initial, onLeave = onBack)
     Scaffold(
         topBar = {
             val title = if (viewModel.isNew) R.string.settings_new_field else R.string.settings_edit_field
-            BackTopBar(stringResource(title), onBack)
+            BackTopBar(stringResource(title), leave)
         },
         bottomBar = {
             BottomActions(Modifier.imePadding()) {

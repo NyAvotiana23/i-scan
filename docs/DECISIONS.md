@@ -91,6 +91,8 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Détail et correction :** un seul écran, avec l'image au-dessus et le contenu dessous (côte à côte en paysage). « Modifier » ajoute les actions de correction sans déplacer l'image. Toucher une ligne marche dans les deux cas, d'où les trois appuis.
 - **Lignes sur l'image :** chacune réagit sur au moins 48 dp ; entre deux lignes proches, la plus proche du doigt gagne. La liste du texte propose les mêmes lignes, pour TalkBack et les grandes polices.
 - **Saisie en cours :** écrite en base à chaque frappe. « Retour » la garde et le détail propose de la reprendre ; « Annuler » l'efface.
+- **« Annuler » d'un message :** il annule l'action que le message annonce, pas la dernière en date. Le dépôt renvoie cette action, ou rien si la saisie ne change rien.
+- **Renommer un champ libre :** toutes ses valeurs changent ensemble, avec la valeur saisie, et s'annulent ensemble. Une valeur modifiée depuis garde sa modification et reprend seulement l'ancien nom.
 - **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
 - **Réglages :** ils n'affichent que ce qui existe. Prompts, modèles d'export, sauvegarde et licences viendront avec leurs étapes.

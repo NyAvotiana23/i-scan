@@ -26,13 +26,15 @@ internal fun MessageHost(models: ContentModels) {
     }
 
     val text = last?.value?.text()
-    val action = stringResource(UiR.string.ui_cancel).takeIf { last?.value == ContentMessage.Saved }
+    val action = stringResource(UiR.string.ui_cancel).takeIf { last?.value is ContentMessage.Saved }
     LaunchedEffect(last) {
         if (text == null) return@LaunchedEffect
+        val saved = last?.value as? ContentMessage.Saved
         // With an action, the default is to stay until it is closed, over the end of the list.
         val duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long
         if (host.showSnackbar(text, action, duration = duration) == SnackbarResult.ActionPerformed) {
-            models.content.correct(Correction.Undo())
+            // Only what the message announced, whatever was done since.
+            models.content.correct(Correction.Undo(saved?.action))
         }
     }
     SnackbarHost(host)

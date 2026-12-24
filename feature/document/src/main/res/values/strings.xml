@@ -30,6 +30,7 @@
 
     <string name="document_correct">Modifier</string>
     <string name="document_saved">Modification enregistrée</string>
+    <string name="document_unchanged">Aucun changement</string>
     <string name="document_undone">Modification annulée</string>
     <string name="document_nothing_to_undo">Rien à annuler</string>
     <string name="document_undo">Annuler la modification</string>
@@ -48,6 +49,7 @@
     <string name="document_call">Appeler %1$s</string>
     <string name="document_write">Écrire à %1$s</string>
     <string name="document_open">Ouvrir %1$s</string>
+    <string name="document_no_application">Aucune application ne peut ouvrir cette valeur. Elle est copiée.</string>
     <string name="document_copy">Copier %1$s</string>
     <string name="document_copied">Copié</string>
     <string name="document_qr_code">QR code</string>

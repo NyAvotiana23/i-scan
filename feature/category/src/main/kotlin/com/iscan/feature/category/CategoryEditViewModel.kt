@@ -24,6 +24,8 @@ private const val FORM = "form"
 internal data class CategoryEditState(
     val isLoading: Boolean,
     val form: CategoryForm = CategoryForm(),
+    /** Before any change. */
+    val initial: CategoryForm = CategoryForm(),
     /** The category being modified, or null for a new one. */
     val category: Category? = null,
     val error: CategoryError? = null,
@@ -113,7 +115,8 @@ internal class CategoryEditViewModel
                 if (category == null) {
                     CategoryEditState(isLoading = false, error = CategoryError.NotFound)
                 } else {
-                    CategoryEditState(isLoading = false, form = typed ?: CategoryForm.of(category), category = category)
+                    val saved = CategoryForm.of(category)
+                    CategoryEditState(isLoading = false, form = typed ?: saved, initial = saved, category = category)
                 }
         }
 

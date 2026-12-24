@@ -5,12 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.DraftRepository
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 import com.iscan.core.model.ValueRepository
-import com.iscan.core.model.errorOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -39,6 +39,8 @@ internal data class EditorState(
     val error: CorrectionError? = null,
     /** What is typed is only on the screen: it would be lost if the application closed. */
     val isDraftLost: Boolean = false,
+    /** What would be typed meanwhile would not be saved. */
+    val isSaving: Boolean = false,
 ) {
     val isChanged: Boolean
         get() = input != initial
@@ -72,17 +74,15 @@ internal class EditorViewModel
                 content?.targetOfDraft(kept.keys).takeIf { editor == null }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
-        init {
-            // What was typed meanwhile is more recent than what was read.
-            viewModelScope.launch { draftStore.load(documentId).let { loaded -> drafts.update { loaded + it } } }
-        }
+        private val loading = viewModelScope.launch { drafts.value = draftStore.load(documentId) }
 
-        /** Starts typing, from the draft if there is one. [proposed] fills a new element. */
+        /** Starts typing, from the draft if there is one. [proposed] was just chosen: it replaces an older value. */
         fun open(
             target: EditTarget,
             proposed: String = "",
         ) {
             viewModelScope.launch {
+                loading.join()
                 val initial = contents.observe(documentId).first()?.inputOf(target)
                 if (initial == null) {
                     savedChannel.send(ContentMessage.Refused(CorrectionError.NotFound))
@@ -90,12 +90,13 @@ internal class EditorViewModel
                 }
                 val draft = drafts.value[target.draftKey]?.let { EditInput.fromDraft(it, target.hasName) }
                 mutableState.value = EditorState(target, initial, initial)
-                type(draft ?: initial.copy(value = initial.value.ifEmpty { proposed }))
+                val input = draft ?: initial
+                type(input.copy(value = proposed.ifEmpty { input.value }))
             }
         }
 
         fun type(input: EditInput) {
-            val editor = state.value ?: return
+            val editor = state.value?.takeUnless { it.isSaving } ?: return
             mutableState.value = editor.copy(input = input, error = null)
             keepDraft(editor.target, input.takeIf { it != editor.initial })
             val field = editor.target.field ?: return
@@ -103,7 +104,7 @@ internal class EditorViewModel
             checking =
                 viewModelScope.launch {
                     val isDoubtful = values.isDoubtful(field, input.value)
-                    mutableState.update { it?.copy(isDoubtful = isDoubtful) }
+                    updateEditor(editor.target) { it.copy(isDoubtful = isDoubtful) }
                 }
         }
 
@@ -120,21 +121,32 @@ internal class EditorViewModel
         }
 
         fun save() {
-            val editor = state.value ?: return
-            if (saving?.isActive == true) return
+            val editor = state.value?.takeIf { saving?.isActive != true } ?: return
+            if (!editor.isChanged) {
+                close()
+                return
+            }
+            mutableState.value = editor.copy(isSaving = true)
             saving =
                 viewModelScope.launch {
-                    val error = store(editor).errorOrNull()
-                    if (error == null) {
-                        discard(editor.target)
-                        savedChannel.send(ContentMessage.Saved)
+                    val outcome = store(editor)
+                    if (outcome is Outcome.Failure) {
+                        updateEditor(editor.target) { it.copy(error = outcome.error, isSaving = false) }
                     } else {
-                        mutableState.update { it?.copy(error = error) }
+                        keepDraft(editor.target, null)
+                        // Another element may have been opened meanwhile.
+                        if (state.value?.target == editor.target) close()
+                        savedChannel.send(outcome.toMessage())
                     }
                 }
         }
 
-        private suspend fun store(editor: EditorState): Outcome<Unit, CorrectionError> {
+        private fun updateEditor(
+            target: EditTarget,
+            change: (EditorState) -> EditorState,
+        ) = mutableState.update { if (it?.target == target) change(it) else it }
+
+        private suspend fun store(editor: EditorState): CorrectionOutcome {
             val value = editor.input.value
             return when (val target = editor.target) {
                 is EditTarget.Text -> {
@@ -162,7 +174,7 @@ internal class EditorViewModel
         private suspend fun storeText(
             target: EditTarget.Text,
             text: String,
-        ): Outcome<Unit, CorrectionError> {
+        ): CorrectionOutcome {
             val image = contents.observe(documentId).first()?.imageOf(target)
             return if (image == null) {
                 Outcome.Failure(CorrectionError.NotFound)
@@ -174,7 +186,7 @@ internal class EditorViewModel
         private suspend fun storeValue(
             id: ValueId,
             editor: EditorState,
-        ): Outcome<Unit, CorrectionError> {
+        ): CorrectionOutcome {
             if (editor.input.value.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
             val (value, name) = editor.input
             return if (id is ValueId.Corrected && name != null && name != editor.initial.name) {
@@ -197,7 +209,7 @@ internal class EditorViewModel
                 viewModelScope.launch {
                     previous?.join()
                     val isLost = draftStore.save(documentId, key, draft) is Outcome.Failure
-                    mutableState.update { it?.copy(isDraftLost = isLost) }
+                    updateEditor(target) { it.copy(isDraftLost = isLost) }
                 }
         }
     }

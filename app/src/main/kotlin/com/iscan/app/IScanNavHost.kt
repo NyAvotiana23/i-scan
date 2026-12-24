@@ -50,7 +50,7 @@ fun IScanNavHost() {
             onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
             onView = { documentId -> navController.onTap { viewDocument(documentId) } },
             // The confirmation stays behind: the next scan is one step away.
-            onCorrect = { documentId -> open(CorrectionRoute(documentId)) },
+            onCorrect = { documentId, partId -> open(CorrectionRoute(documentId, partId)) },
         )
         documentScreen(
             onBack = back,

@@ -106,6 +106,8 @@ class CaptureViewModelTest {
             viewModel.scan()
 
             assertEquals(4, viewModel.saved.parts.size)
+            // « Modifier » opens the first page just added.
+            assertEquals(viewModel.saved.parts[2].id, (viewModel.state.value as CaptureState.Saved).firstPartId)
             assertEquals(1, documents.all.value.size)
             assertEquals(listOf(20, 20), pageLimits)
         }
