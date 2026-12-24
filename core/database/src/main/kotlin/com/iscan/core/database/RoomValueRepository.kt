@@ -18,8 +18,6 @@ internal class RoomValueRepository
         private val database: IScanDatabase,
         private val rules: RulesProvider,
     ) : ValueRepository {
-        private val log = CorrectionLog(database.corrections(), database.history())
-
         override suspend fun addValue(
             documentId: Long,
             partId: Long?,
@@ -73,12 +71,10 @@ internal class RoomValueRepository
             documentId: Long,
             id: ValueId.Corrected,
             name: String,
+            value: String,
         ): Outcome<Unit, CorrectionError> =
-            if (name.isBlank()) {
-                Outcome.Failure(CorrectionError.EmptyName)
-            } else {
-                edit(documentId) { _, _ -> rename(id, name) }
-            }
+            invalid(FieldRef.Free(name), value)?.let { Outcome.Failure(it) }
+                ?: edit(documentId) { _, _ -> rename(id, name, value) }
 
         override suspend fun convertFreeField(
             documentId: Long,
@@ -118,7 +114,8 @@ internal class RoomValueRepository
                 val content =
                     database.loadContent(documentId)?.takeIf { it.parts.isNotEmpty() }
                         ?: return@writeSafely Outcome.Failure(CorrectionError.NotFound)
-                val editor = ValueEditor(content, currentRules, log)
+                val editor =
+                    ValueEditor(content, currentRules, CorrectionLog(database.corrections(), database.history()))
                 val result = editor.change(content, currentRules)
                 if (result is Outcome.Success) database.refresh(documentId, currentRules, editor.changedPart)
                 result

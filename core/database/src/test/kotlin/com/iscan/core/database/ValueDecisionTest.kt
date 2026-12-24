@@ -18,6 +18,8 @@ private const val OTHER = "02 98 76 54 32"
 class ValueDecisionTest {
     private val card = EditedDocument(Organization.FACES, "Boulangerie Martin\n$READ")
 
+    private val hall = FieldRef.Free("Hall")
+
     private suspend fun EditedDocument.first(field: FieldRef) = values(field).first().id
 
     @Test
@@ -78,10 +80,42 @@ class ValueDecisionTest {
             card.edit { add(null, FieldRef.Free("Hall"), "4") }
             card.edit { add(null, FieldRef.Free("Hall"), "5") }
 
-            card.edit { rename(card.first(FieldRef.Free("Hall")) as ValueId.Corrected, "Pavillon") }
+            card.edit { rename(card.first(FieldRef.Free("Hall")) as ValueId.Corrected, "Pavillon", "4") }
 
             assertEquals(listOf("4", "5"), card.shown(FieldRef.Free("Pavillon")))
             assertEquals(1, card.sheet().freeFields.size)
+        }
+
+    @Test
+    fun aRenamedFieldIsCancelledAtOnceWithItsNewValue() =
+        runTest {
+            card.edit { add(null, hall, "4") }
+            card.edit { add(null, hall, "5") }
+
+            card.edit { rename(card.first(hall) as ValueId.Corrected, "Pavillon", "40") }
+            assertEquals(listOf("40", "5"), card.shown(FieldRef.Free("Pavillon")))
+
+            // From the menu of the other value: it is the same action.
+            card.undo((card.values(FieldRef.Free("Pavillon")).last().id as ValueId.Corrected).correctionId)
+
+            assertEquals(listOf("4", "5"), card.shown(hall))
+            assertEquals(1, card.sheet().freeFields.size)
+        }
+
+    @Test
+    fun cancellingANameKeepsTheValueChangedSince() =
+        runTest {
+            card.edit { add(null, hall, "4") }
+            card.edit { add(null, hall, "5") }
+            val (first, second) = card.values(hall).map { it.id as ValueId.Corrected }
+            card.edit { rename(first, "Pavillon", "4") }
+            card.edit { change(second, "50") }
+
+            card.undo(first.correctionId)
+            assertEquals(listOf("4", "50"), card.shown(hall))
+
+            card.undo(second.correctionId)
+            assertEquals(listOf("4", "5"), card.shown(hall))
         }
 
     @Test

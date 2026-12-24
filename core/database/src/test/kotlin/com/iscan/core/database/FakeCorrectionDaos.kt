@@ -31,10 +31,14 @@ internal class FakeCorrectionDao : CorrectionDao {
 
 internal class FakeHistoryDao : HistoryDao {
     private val changes = mutableListOf<CorrectionHistoryEntity>()
+    private var lastId = 0L
 
-    override suspend fun insert(change: CorrectionHistoryEntity) {
-        changes += change.copy(id = (changes.maxOfOrNull { it.id } ?: 0) + 1)
+    override suspend fun save(change: CorrectionHistoryEntity) {
+        val index = changes.indexOfFirst { it.id == change.id }
+        if (index >= 0) changes[index] = change else changes += change.copy(id = ++lastId)
     }
+
+    override suspend fun of(documentId: Long) = changes.filter { it.ownerId == documentId }
 
     override suspend fun isPresent(documentId: Long) = changes.any { it.ownerId == documentId }
 

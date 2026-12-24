@@ -25,7 +25,9 @@ internal class RoomContentRepository
         private val queue: OcrQueue,
     ) : ContentRepository {
         private val corrections = database.corrections()
-        private val log = CorrectionLog(database.corrections(), database.history())
+
+        /** One for each action. */
+        private val log get() = CorrectionLog(database.corrections(), database.history())
 
         override fun observe(documentId: Long): Flow<DocumentContent?> =
             database.invalidationTracker
@@ -131,7 +133,7 @@ internal class RoomContentRepository
                         CorrectedElement.Label -> corrections.labelOf(documentId)?.id
                     }
                 val isGone = element != null && correctionId == null
-                val undone = if (isGone) null else log.undo(documentId, correctionId)
+                val undone = if (isGone) null else log.undo(documentId, correctionId).firstOrNull()
                 if (undone != null) {
                     undone.imageId?.let { database.extractValues(it, current) }
                     val textPart = undone.imageId?.let { database.images().find(it)?.partId }
