@@ -1,6 +1,5 @@
 package com.iscan.core.database
 
-import androidx.room3.withWriteTransaction
 import com.iscan.core.extraction.CustomFieldResult
 import com.iscan.core.extraction.compileCustomField
 import com.iscan.core.model.CorrectionError
@@ -87,10 +86,10 @@ internal class RoomValueRepository
             definition: CustomFieldDefinition,
         ): Outcome<Long, CustomFieldError> {
             (compileCustomField(definition) as? CustomFieldResult.Invalid)?.let { return Outcome.Failure(it.error) }
-            return database.withWriteTransaction {
+            return database.writeSafely(CustomFieldError::Storage) {
                 val field = FieldRef.Free(name.trim()).storageKey()
                 val values = database.corrections().of(documentId).filter { it.state.field == field }
-                if (values.isEmpty()) return@withWriteTransaction Outcome.Failure(CustomFieldError.NotFound)
+                if (values.isEmpty()) return@writeSafely Outcome.Failure(CustomFieldError.NotFound)
                 val created = database.createCustomField(name, definition)
                 if (created is Outcome.Success) {
                     values.forEach {
@@ -114,10 +113,10 @@ internal class RoomValueRepository
             change: suspend ValueEditor.(ContentSnapshot, ReadingRules) -> Outcome<Unit, CorrectionError>,
         ): Outcome<Unit, CorrectionError> {
             val currentRules = rules.current()
-            return database.withWriteTransaction {
+            return database.writeSafely(CorrectionError::Storage) {
                 val content =
                     database.loadContent(documentId)?.takeIf { it.parts.isNotEmpty() }
-                        ?: return@withWriteTransaction Outcome.Failure(CorrectionError.NotFound)
+                        ?: return@writeSafely Outcome.Failure(CorrectionError.NotFound)
                 val editor = ValueEditor(content, currentRules, log)
                 val result = editor.change(content, currentRules)
                 if (result is Outcome.Success) database.refresh(documentId, currentRules, editor.changedPart)

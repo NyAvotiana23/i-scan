@@ -95,3 +95,5 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **`OcrWorker` sans `HiltWorkerFactory` :** il prend ses dépendances par un `EntryPoint`, ce qui évite de remplacer l'initialisation de WorkManager.
 - **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Règle R8 pour ML Kit** (`core/ocr/consumer-rules.pro`) : sans elle, R8 retire les constructeurs que ML Kit appelle par réflexion, et la lecture échoue seulement dans l'APK publié.
+- **Erreur imprévue de ML Kit :** elle compte comme un essai raté de l'image et la file continue. Seul le type de l'erreur est journalisé.
+- **Téléphone plein :** toutes les écritures des corrections, champs et brouillons renvoient une erreur au lieu de fermer l'application.

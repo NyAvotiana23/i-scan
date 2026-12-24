@@ -25,7 +25,7 @@ interface FieldRepository {
         categoryId: Long,
         field: FieldRef,
         isEnabled: Boolean,
-    )
+    ): Outcome<Unit, StorageError>
 
     /** Creates a field, on in every category. Existing documents wait for [reapplyToDocuments]. */
     suspend fun create(
@@ -41,7 +41,7 @@ interface FieldRepository {
     ): Outcome<Unit, CustomFieldError>
 
     /** Deletes a field and what its rule found. Values typed by the user become free fields of their document. */
-    suspend fun delete(id: Long)
+    suspend fun delete(id: Long): Outcome<Unit, StorageError>
 
     /** Shows what [definition] finds in a document, without saving anything. Meant to be called while typing. */
     suspend fun preview(
@@ -53,7 +53,7 @@ interface FieldRepository {
      * Applies the current rules to the text already read, without a new recognition.
      * Runs in the background, resumes after an interruption and never changes what the user corrected.
      */
-    suspend fun reapplyToDocuments()
+    suspend fun reapplyToDocuments(): Outcome<Unit, StorageError>
 
     /** Emits the progress of [reapplyToDocuments], or null when it is not running. */
     fun observeReapply(): Flow<ReapplyProgress?>
