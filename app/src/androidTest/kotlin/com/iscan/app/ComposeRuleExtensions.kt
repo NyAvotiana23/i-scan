@@ -1,0 +1,36 @@
+package com.iscan.app
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+
+private const val TIMEOUT_MS = 15_000L
+
+/** Waits for a node: saving images and reading the database take a moment. */
+fun ComposeTestRule.await(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+    waitUntil(TIMEOUT_MS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    return onNode(matcher)
+}
+
+fun ComposeTestRule.awaitText(
+    text: String,
+    substring: Boolean = false,
+): SemanticsNodeInteraction = await(hasText(text, substring = substring))
+
+fun ComposeTestRule.tap(text: String) {
+    awaitText(text).performClick()
+}
+
+fun ComposeTestRule.tapIcon(description: String) {
+    await(hasContentDescription(description)).performClick()
+}
+
+/** The name is the only text field of a new category while the advanced options are closed. */
+fun ComposeTestRule.typeCategory(name: String) {
+    await(hasSetTextAction()).performTextInput(name)
+}

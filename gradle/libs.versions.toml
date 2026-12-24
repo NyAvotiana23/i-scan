@@ -29,7 +29,7 @@ coroutines = "1.11.0"
 serialization = "1.13.0"
 
 # Bibliothèques externes
-coil = "3.7.0"
+coil = "3.6.3"
 libphonenumber = "9.0.46"
 mlkitBarcodeScanning = "17.3.0"
 mlkitDocumentScanner = "16.0.0"

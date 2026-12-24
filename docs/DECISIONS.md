@@ -41,6 +41,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 | AGP | 9.4.1 | 9.5.3 | Dernière prise en charge par Kotlin 2.5.0 d'après sa [table de compatibilité](https://kotlinlang.org/docs/gradle-configure-project.html) |
 | Gradle | 9.8.2 | 9.9.4 | Même table : série 9.8 |
 | Compose BOM | 2026.09.00 | 2026.12.00 | Les BOM suivantes exigent `compileSdk` 37.1, absent du poste de développement |
+| Coil | 3.6.3 | 3.7.0 | Même raison : la 3.7 exige `compileSdk` 37.1 |
 | detekt | 1.23.8 | 1.23.8 | La 2.0 n'existe qu'en alpha |
 
 - **Room 3** (`androidx.room3`) plutôt que Room 2 : c'est la version stable actuelle, et la base est neuve. Elle demande un `SQLiteDriver` et n'expose plus les API `SupportSQLite`.
@@ -69,3 +70,13 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Image à l'envers :** ses pixels sont tournés et le JPEG est réécrit en qualité 95, y compris en qualité Maximum. Une image déjà droite garde ses pixels intacts.
 - **Très grande image à tourner ou à convertir :** au-delà de 24 millions de pixels, elle est décodée à une résolution inférieure pour ne pas saturer la mémoire.
 - **Qualité Léger :** comme en Standard, une image déjà assez petite n'est pas recompressée.
+
+## Interface
+
+- **Un seul écran de capture :** il ouvre le scanner et enregistre, pour un nouveau document comme pour refaire, compléter ou continuer. La cible du scan est dans la route, donc dans l'état sauvegardé : les images sont enregistrées même si Android a fermé i-Scan entre-temps.
+- **Interruption pendant l'enregistrement :** il est refait au retour. Dans un cas très rare, le document peut être créé deux fois ; c'est préférable à un scan perdu.
+- **Espace insuffisant :** l'alerte propose de réessayer ou de scanner quand même.
+- **Réordonner :** la poignée se glisse, et s'ouvre aussi en menu (monter, descendre, premier, dernier) pour ceux qui ne peuvent pas glisser. TalkBack reçoit les mêmes actions.
+- **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.
+- **Faux dépôts des tests :** dans les `testFixtures` de `:core:ui`, partagés par les modules d'écran.
+- **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
