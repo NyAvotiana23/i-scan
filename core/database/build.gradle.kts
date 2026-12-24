@@ -1,7 +1,27 @@
 plugins {
     id("iscan.android.library")
+    id("iscan.hilt")
+    id("androidx.room3")
 }
 
 android {
     namespace = "com.iscan.core.database"
+}
+
+// Committed: migration tests rebuild every past version from these files.
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+    api(project(":core:model"))
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite.bundled)
+    ksp(libs.androidx.room.compiler)
+
+    androidTestImplementation(project(":core:storage"))
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }

@@ -1,7 +1,33 @@
 package com.iscan.app
 
 import android.app.Application
+import android.util.Log
+import com.iscan.core.model.ScanRecovery
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private const val TAG = "IScanApplication"
 
 @HiltAndroidApp
-class IScanApplication : Application()
+class IScanApplication : Application() {
+    @Inject
+    lateinit var scanRecovery: ScanRecovery
+
+    // The application must open even if this fails: the next start tries again.
+    private val logFailure =
+        CoroutineExceptionHandler { _, cause ->
+            // Only the kind of failure: its message could contain scanned text or addresses.
+            Log.e(TAG, "Startup recovery failed: ${cause.javaClass.simpleName}")
+        }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + logFailure)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch { scanRecovery.resumeAtStartup() }
+    }
+}
