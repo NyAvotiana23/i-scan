@@ -1,0 +1,111 @@
+package com.iscan.core.export
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class CsvReportTest {
+    @Test
+    fun `writes the default columns in order`() {
+        val expected =
+            "\uFEFFdocument_id;categorie;numero;date_ajout;source;libelle;entreprise;partie;emails;telephones;sites;" +
+                "siret;siren;tva;adresses;reseaux_sociaux;codes_qr;stand;champs_libres;texte_face_1;texte_face_2;" +
+                "texte_page;corrige_manuellement;statut_ocr;chemin\r\n"
+        assertEquals(expected, CsvReport(request(customFields = listOf(STAND)), maxFaces = 2).header())
+    }
+
+    @Test
+    fun `writes one row per document in faces`() {
+        val expected =
+            "flyer-001;Flyer;1;2026-12-05;SCAN;boulangerie-martin;Boulangerie Martin (à vérifier);face-1 | face-2;;" +
+                "01 23 45 67 89;https://exemple.fr;;;;;;https://exemple.fr;B12;;" +
+                "\"Boulangerie Martin\n01 23 45 67 89\";Dos;;non;TERMINE;flyers/20261205_flyer-001_boulangerie-martin\r\n"
+        val document = BAKERY.copy(parts = BAKERY.parts + ExportPart(2, listOf(image("dos", "Dos"))))
+        assertEquals(expected, CsvReport(request(customFields = listOf(STAND)), maxFaces = 2).rows(document))
+    }
+
+    @Test
+    fun `writes one row per page in pages`() {
+        val path = "livres/20261205_livre-001_salon"
+        val start = "livre-001;Livre de salon;1;2026-12-05;IMPORT;salon"
+        val expected =
+            "$start;Alpha | Beta;page-001;;;;;;;;;;Hall=4;;Page une;oui;TERMINE;$path/page-001\r\n" +
+                "$start;;page-002;;;;;;;;;;;;;non;SANS_TEXTE;$path/page-002\r\n"
+        assertEquals(expected, CsvReport(request(), maxFaces = 1).rows(book()))
+    }
+
+    @Test
+    fun `uses corrected values and formats numbers`() {
+        val values = listOf("+33 1 23 45 67 89", "+44 20 7946 0958").map { ExportValue(it, ExportOrigin.MANUEL) }
+        val corrected = BAKERY_IMAGE.copy(textCorrection = ExportTextCorrection("Corrigé", ADDED_AT))
+        val document =
+            BAKERY.copy(
+                parts = listOf(ExportPart(1, listOf(corrected))),
+                edits =
+                    ExportEdits(
+                        companies = listOf(company("Boulangerie Martine")),
+                        fields =
+                            mapOf(
+                                ExportField.PHONES to values,
+                                ExportField.SITES to emptyList(),
+                                ExportField.SIRET to listOf(ExportValue("12345678900012", ExportOrigin.MANUEL)),
+                            ),
+                        modifiedAt = ADDED_AT,
+                    ),
+            )
+        val columns =
+            listOf(
+                FaceTextColumns,
+                StandardColumn.COMPANY,
+                ExportField.PHONES,
+                ExportField.SITES,
+                ExportField.SIRET,
+                StandardColumn.CORRECTED,
+            )
+        assertEquals(
+            "flyer-001;Corrigé;Boulangerie Martine;01 23 45 67 89 | +44 20 7946 0958;;123 456 789 00012;oui\r\n",
+            CsvReport(request().copy(columns = columns), maxFaces = 1).rows(document),
+        )
+    }
+
+    @Test
+    fun `keeps the chosen order and always has the document id`() {
+        fun header(vararg columns: ExportColumn) =
+            CsvReport(request().copy(columns = columns.toList()), maxFaces = 0).header()
+        assertEquals("\uFEFFdocument_id;emails;libelle\r\n", header(ExportField.EMAILS, StandardColumn.LABEL))
+        assertEquals("\uFEFFlibelle;document_id\r\n", header(StandardColumn.LABEL, StandardColumn.DOCUMENT_ID))
+        val clash = CustomFieldColumn(ExportCustomField("emails", "Emails"))
+        assertEquals("\uFEFFdocument_id;champ_emails\r\n", header(clash))
+    }
+
+    @Test
+    fun `escapes quotes, separators and line breaks`() {
+        assertEquals("Éric à Orléans", csvCell("Éric à Orléans"))
+        assertEquals("\"a;b\"", csvCell("a;b"))
+        assertEquals("\"dit \"\"Le Four\"\"\"", csvCell("dit \"Le Four\""))
+        assertEquals("\"a\r\nb\nc\"", csvCell("a\r\nb\nc"))
+    }
+
+    @Test
+    fun `neutralises formulas`() {
+        listOf("=1+1", "+33", "-1", "@SUM(A1)", "\tx", "＝1").forEach { assertEquals("'$it", csvCell(it)) }
+        assertEquals("\"'=1+2\"\";=1+2\"", csvCell("=1+2\";=1+2"))
+        assertEquals("\"'\r=1\"", csvCell("\r=1"))
+        assertEquals("a=1", csvCell("a=1"))
+    }
+
+    @Test
+    fun `refuses to drop a face missing from the summary`() {
+        assertThrows(IllegalStateException::class.java) { CsvReport(request(), maxFaces = 0).rows(BAKERY) }
+    }
+
+    @Test
+    fun `formats only the numbers it recognises`() {
+        assertEquals("06 12 34 56 78", formatPhone("06.12.34.56.78", "FR"))
+        assertEquals("01 23 45 67 89", formatPhone("+33 (0)1 23 45 67 89", "BE"))
+        assertEquals("0470123456", formatPhone("0470123456", "BE"))
+        assertEquals("3630", formatPhone("3630", "FR"))
+        assertEquals("123 456 789", formatCompanyNumber("123456789"))
+        assertEquals("1234", formatCompanyNumber("1234"))
+    }
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "document_id": "flyer-001",
+  "categorie": { "nom": "Flyer", "prefixe": "flyer", "organisation": "FACES" },
+  "numero": 1,
+  "libelle": "boulangerie-martin",
+  "partie": "face-1",
+  "partie_nom": "Recto",
+  "image": 1,
+  "fichier": "20261205_flyer-001_boulangerie-martin_face-1_image-1.jpg",
+  "source": "SCAN",
+  "ajoute_le": "2026-12-05T14:32:10+01:00",
+  "fichier_origine": null,
+  "date_origine": null,
+  "largeur_px": 2100,
+  "hauteur_px": 2970,
+  "ocr": {
+    "statut": "TERMINE",
+    "moteur": "mlkit-text-recognition-v2",
+    "traite_le": "2026-12-05T14:32:12+01:00",
+    "premiere_ligne": "Boulangerie Martin",
+    "texte": "Boulangerie Martin\n01 23 45 67 89",
+    "blocs": [
+      {
+        "texte": "Boulangerie Martin",
+        "confiance": 0.97,
+        "position": { "x": 0.10, "y": 0.08, "largeur": 0.55, "hauteur": 0.06 }
+      }
+    ]
+  },
+  "codes": [{ "format": "QR_CODE", "contenu": "https://exemple.fr" }],
+  "champs": {
+    "emails": [],
+    "telephones": ["01 23 45 67 89"],
+    "sites": ["https://exemple.fr"],
+    "siret": [],
+    "siren": [],
+    "tva": [],
+    "adresses": [],
+    "reseaux_sociaux": []
+  },
+  "champs_personnalises": { "stand": ["B12"] },
+  "entreprise": [{ "valeur": "Boulangerie Martin", "origine": "OCR", "a_verifier": true }],
+  "corrections": null
+}
