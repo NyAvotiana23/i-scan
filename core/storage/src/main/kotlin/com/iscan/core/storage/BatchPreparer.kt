@@ -25,7 +25,18 @@ internal class BatchPreparer(
         val folder = BatchFolder(folders, batch.id)
         val saved = folder.describe(batch)
         copyAll(folder, saved.images)
-        val stored = saved.images.map { store(folder, it.name) }
+        val failures = mutableListOf<IOException>()
+        val stored =
+            saved.images.map { image ->
+                try {
+                    store(folder, image.name)
+                } catch (e: UndecodableImageException) {
+                    failures += e
+                    null
+                }
+            }
+        // The others are ready: the next try only has these images left.
+        failures.firstOrNull()?.let { throw it }
         return PreparedBatch(
             batch = saved,
             images = stored.filterNotNull(),
@@ -68,17 +79,30 @@ internal class BatchPreparer(
             unreadable(e)
         }
 
-    /** Returns null when the image is unreadable. */
+    /**
+     * Returns null when the image is unreadable.
+     *
+     * A failed decoding may come from a lack of memory: it is only final the second time.
+     */
     private fun store(
         folder: BatchFolder,
         name: String,
     ): StoredImage? =
         try {
-            val file = finished(folder, name)
-            if (!file.exists()) makeReady(folder, name)
-            val size = processor.sizeOf(file)
-            StoredImage(name, size.width, size.height)
+            reportingLackOfMemory {
+                val file = finished(folder, name)
+                if (!file.exists()) {
+                    makeReady(folder, name)
+                } else if (!folder.thumbnail(name).exists() && !File(folders.thumbnails, name).exists()) {
+                    makeThumbnail(folder, name, file)
+                }
+                val size = processor.sizeOf(finished(folder, name))
+                StoredImage(name, size.width, size.height)
+            }
         } catch (e: UnreadableImageException) {
+            unreadable(e)
+        } catch (e: UndecodableImageException) {
+            if (!folder.hasFailedBefore(name)) throw e
             unreadable(e)
         }
 
@@ -88,16 +112,22 @@ internal class BatchPreparer(
     ) {
         val raw = folder.raw(name)
         val upright = processor.normalize(raw, File(folder.folder, "work-$name"))
-        processor.writeScaled(
-            source = upright,
-            target = folder.thumbnail(name),
-            maxSide = ImageConfig.THUMBNAIL_SIDE_PX,
-            quality = ImageConfig.THUMBNAIL_JPEG_QUALITY,
-        )
+        makeThumbnail(folder, name, upright)
         upright.moveTo(folder.ready(name))
         folder.folder.sync()
         raw.deleteOrLog()
     }
+
+    private fun makeThumbnail(
+        folder: BatchFolder,
+        name: String,
+        image: File,
+    ) = processor.writeScaled(
+        source = image,
+        target = folder.thumbnail(name),
+        maxSide = ImageConfig.THUMBNAIL_SIDE_PX,
+        quality = ImageConfig.THUMBNAIL_JPEG_QUALITY,
+    )
 
     /** The published image if the batch had gone that far, otherwise the one ready to be. */
     private fun finished(

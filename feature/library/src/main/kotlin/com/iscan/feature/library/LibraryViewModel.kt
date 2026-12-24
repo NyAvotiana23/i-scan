@@ -97,7 +97,9 @@ internal class LibraryViewModel
             viewModelScope.launch { recovery.pending.value.forEach { recovery.discard(it.batchId) } }
         }
 
-        fun dismissRecovered() = recovery.dismissRecovered()
+        fun dismissRecovered() {
+            viewModelScope.launch { recovery.dismissRecovered() }
+        }
 
         fun filterBy(categoryId: Long?) {
             clearSelection()

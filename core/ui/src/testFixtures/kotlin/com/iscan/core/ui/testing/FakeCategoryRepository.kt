@@ -45,7 +45,8 @@ class FakeCategoryRepository(
         isHidden: Boolean,
     ): Outcome<Unit, CategoryError> = unlessRefused { change(id) { it.copy(isHidden = isHidden) } }
 
-    override suspend fun reorder(ids: List<Long>) = all.update { list -> list.sortedBy { ids.indexOf(it.id) } }
+    override suspend fun reorder(ids: List<Long>): Outcome<Unit, CategoryError> =
+        unlessRefused { all.update { list -> list.sortedBy { ids.indexOf(it.id) } } }
 
     override suspend fun delete(id: Long): Outcome<Unit, CategoryError> =
         unlessRefused { all.update { list -> list.filterNot { it.id == id } } }

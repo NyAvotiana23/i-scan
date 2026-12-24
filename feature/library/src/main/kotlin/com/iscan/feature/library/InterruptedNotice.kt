@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.ui.DeleteDialog
-import com.iscan.core.ui.storageErrorText
+import com.iscan.core.ui.documentErrorMessage
 import com.iscan.core.ui.R as UiR
 
 /** Tells what became of the scans whose saving was interrupted. Nothing is shown when all went well. */
@@ -42,7 +42,7 @@ internal fun InterruptedNotices(viewModel: LibraryViewModel) {
     }
     if (pending.isEmpty()) return
     val title = pluralStringResource(R.plurals.library_pending, pending.size, pending.size)
-    Notice("$title ${stringResource(storageErrorText(pending.first().cause))}") {
+    Notice("$title ${documentErrorMessage(pending.first().cause)}") {
         TextButton({ isDiscarding = true }) { Text(stringResource(R.string.library_discard)) }
         TextButton(viewModel::retryInterrupted) { Text(stringResource(UiR.string.ui_retry)) }
     }

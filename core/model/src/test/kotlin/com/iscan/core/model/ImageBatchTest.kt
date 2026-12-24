@@ -12,12 +12,13 @@ class ImageBatchTest {
         val batch =
             ImageBatch(
                 id = BatchId("a-1"),
-                change = BatchChange.NewDocument(categoryId = 2, addedAtMillis = 3, zoneId = "Europe/Paris"),
+                createdAtMillis = 3,
+                change = BatchChange.NewDocument(categoryId = 2, zoneId = "Europe/Paris"),
                 source = DocumentSource.SCAN,
                 images = listOf(BatchImage(uri = "file:///a", name = "b.jpg")),
             )
         val json =
-            """{"id":"a-1","change":{"type":"new_document","categoryId":2,"addedAtMillis":3,""" +
+            """{"id":"a-1","createdAtMillis":3,"change":{"type":"new_document","categoryId":2,""" +
                 """"zoneId":"Europe/Paris"},"source":"SCAN","images":[{"uri":"file:///a","name":"b.jpg"}]}"""
 
         assertEquals(json, Json.encodeToString(batch))

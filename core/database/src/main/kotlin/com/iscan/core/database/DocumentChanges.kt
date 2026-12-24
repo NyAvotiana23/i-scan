@@ -17,10 +17,11 @@ internal data class AppliedChange(
     val replacedFiles: List<String> = emptyList(),
 )
 
-/** Images of a batch, in order, with their common source. */
+/** Images of a batch, in order, with their common source and the time of the scan. */
 internal data class NewImages(
     val images: List<StoredImage>,
     val source: DocumentSource,
+    val createdAtMillis: Long,
 )
 
 internal suspend fun IScanDatabase.apply(
@@ -54,7 +55,7 @@ private suspend fun IScanDatabase.createDocument(
                     categoryId = change.categoryId,
                     number = counters().next(change.categoryId),
                     label = null,
-                    addedAt = change.addedAtMillis,
+                    addedAt = new.createdAtMillis,
                     zoneId = change.zoneId,
                     source = new.source,
                 )

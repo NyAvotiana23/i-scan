@@ -20,6 +20,7 @@ import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.ImageQuality
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.PreparedBatch
+import com.iscan.core.model.StagingFailure
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImage
 import kotlinx.coroutines.test.runTest
@@ -28,11 +29,13 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -146,7 +149,12 @@ class FileImageStoreTest {
             assertTrue(folder.ready(ready).exists())
 
             val resumed = FileImageStore(context)
-            val again = resumed.pendingBatches().single()
+            val again =
+                resumed
+                    .stagedBatches()
+                    .single()
+                    .batch
+                    .let { checkNotNull(it) }
             val prepared = (resumed.prepare(again) as Outcome.Success).value
 
             assertEquals(expected, prepared.images)
@@ -155,9 +163,63 @@ class FileImageStoreTest {
                 assertTrue(store.imageFile(it.name).exists())
                 assertTrue(store.thumbnailFile(it.name).exists())
             }
-            resumed.forget(batch.id)
-            assertTrue(resumed.pendingBatches().isEmpty())
+            resumed.forget(batch.id, keepImages = true)
+            assertTrue(resumed.stagedBatches().isEmpty())
         }
+
+    /** Publishing an image takes two moves: the process can end between them. */
+    @Test
+    fun finishesAPublicationStoppedBetweenTheImageAndItsThumbnail() =
+        runTest {
+            val batch = batch(jpeg("a.jpg", 100, 50), jpeg("b.jpg", 200, 50))
+            prepare(batch)
+            val (first, second) = batch.images.map { it.name }
+            val folder = BatchFolder(folders, batch.id)
+            folder.thumbnail(first).renameTo(store.thumbnailFile(first))
+            // After a power cut, the disk may have kept the second move only.
+            folder.ready(second).renameTo(store.imageFile(second))
+            folder.thumbnail(second).delete()
+
+            assertTrue(store.publish(prepare(batch)))
+
+            batch.images.forEach {
+                assertTrue(store.imageFile(it.name).exists())
+                assertTrue(store.thumbnailFile(it.name).exists())
+            }
+        }
+
+    @Test
+    fun aGoodImageThatCannotBeDecodedIsTriedAgainThenSetAside() =
+        runTest {
+            val batch = batch(jpeg("a.jpg", 100, 50), jpeg("b.jpg", 200, 50))
+            val bad = batch.images.first().name
+            val failing =
+                FileImageStore(
+                    context,
+                    ImageProcessor { path, options ->
+                        if (path.endsWith(bad)) null else BitmapFactory.decodeFile(path, options)
+                    },
+                )
+
+            val first = failing.prepare(batch)
+            assertEquals(Outcome.Failure(StagingFailure(StorageError.OUT_OF_MEMORY, isKept = true)), first)
+            val second = (failing.prepare(batch) as Outcome.Success).value
+            assertEquals(listOf(1), second.missingImages)
+            assertEquals(listOf(200), second.images.map { it.widthPx })
+
+            assertTrue(failing.publish(second))
+            failing.forget(batch.id, keepImages = true)
+            assertEquals(listOf("raw-$bad"), folders.quarantine.children().map { it.name })
+        }
+
+    @Test
+    fun aFailedWriteLeavesNothingBehind() {
+        val target = File(sources, "a")
+
+        assertThrows(IOException::class.java) { target.writeAtomically { throw IOException("full") } }
+
+        assertTrue(sources.children().isEmpty())
+    }
 
     @Test
     fun cleaningKeepsReferencedAndPendingImages() =
@@ -226,6 +288,15 @@ class FileImageStoreTest {
             assertReducedTo(2_000, 1_000, store.reduce(image.name, ImageQuality.LIGHT))
         }
 
+    /** Decoding by powers of two must not stop below the requested size. */
+    @Test
+    fun reducesALargePhotoToTheRequestedSize() =
+        runTest {
+            val image = save(jpeg("a.jpg", 5_472, 3_648)).single()
+
+            assertReducedTo(3_000, 2_000, store.reduce(image.name, ImageQuality.STANDARD))
+        }
+
     @Test
     fun measuresTheSpaceUsed() =
         runTest {
@@ -242,7 +313,7 @@ class FileImageStoreTest {
     private suspend fun save(vararg files: File): List<StoredImage> {
         val prepared = prepare(batch(*files))
         assertTrue(store.publish(prepared))
-        store.forget(prepared.batch.id)
+        store.forget(prepared.batch.id, keepImages = true)
         return prepared.images
     }
 
@@ -251,6 +322,7 @@ class FileImageStoreTest {
     private fun batch(vararg files: File) =
         ImageBatch(
             id = BatchId.random(),
+            createdAtMillis = 1,
             change = BatchChange.AddParts(documentId = 1),
             source = DocumentSource.SCAN,
             images = files.map { BatchImage(it.toUri().toString(), "${UUID.randomUUID()}.jpg") },

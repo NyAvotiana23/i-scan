@@ -1,6 +1,5 @@
 package com.iscan.core.database
 
-import com.iscan.core.model.BatchId
 import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
@@ -35,6 +34,4 @@ internal class InterruptibleImageStore(
         store.delete(names)
         onStep(Step.OLD_FILES_DELETED)
     }
-
-    override suspend fun forget(id: BatchId) = store.forget(id)
 }
