@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.model.SavedScan
 import com.iscan.core.model.documentCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -43,6 +44,7 @@ class MigrationTest {
                 execSQL("INSERT INTO Counter VALUES (1, 'flyer', 'flyers', 7)")
                 execSQL("INSERT INTO Document VALUES (1, 1, 7, NULL, 1796477530000, 'Europe/Paris', 'SCAN')")
                 execSQL("INSERT INTO Part VALUES (1, 1, 1)")
+                execSQL("INSERT INTO SavedBatch VALUES ('batch', 1, '2,5')")
                 execSQL("INSERT INTO ScanImage VALUES (1, 1, 1, 'a.jpg', 2100, 2970, 'SCAN', 'PENDING')")
                 close()
             }
@@ -56,8 +58,10 @@ class MigrationTest {
                     .observeSummaries(null)
                     .first()
                     .single()
+            val saved = database.savedBatches().find("batch")?.toModel()
             database.close()
             assertEquals("flyer-007", documentCode(summary.prefix, summary.number))
             assertEquals("a.jpg", summary.firstFile)
+            assertEquals(SavedScan(documentId = 1, missingImages = listOf(2, 5)), saved)
         }
 }

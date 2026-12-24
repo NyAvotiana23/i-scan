@@ -54,8 +54,13 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **SQLite embarqué** (`BundledSQLiteDriver`) plutôt que celui du téléphone : même version, donc même comportement, d'Android 8 à la dernière version.
 - **Table `Counter` :** elle porte aussi le préfixe et le dossier, et survit à sa catégorie. C'est ce qui réserve ces identifiants à vie. Un préfixe changé avant le premier document redevient libre, car aucun export n'a pu l'utiliser.
 - **Fréquence d'usage :** nombre de numéros attribués par la catégorie, documents supprimés ou déplacés compris.
-- **Ordre des écritures :** copie dans un dossier temporaire, déplacement, puis transaction. Pour une suppression : transaction, puis fichiers. Une interruption laisse au pire un fichier inutile, supprimé au démarrage suivant.
+- **Lots d'images :** chaque enregistrement passe par un dossier de travail, dont la description est écrite avant la première copie. Toutes les images sont copiées, puis traitées, publiées et ajoutées à la base en une transaction. Un lot interrompu est repris au démarrage ; la table `SavedBatch` évite d'enregistrer deux fois le même.
+- **Lot qui échoue :** faute de place ou à cause de la base, il est gardé et l'utilisateur peut réessayer. Après trois reprises automatiques sans succès, il attend une demande de l'utilisateur, pour ne pas empêcher l'application de s'ouvrir.
+- **Image illisible :** elle est signalée par sa position, et les autres images du lot sont enregistrées.
+- **Journal `TRUNCATE` :** le journal par défaut de Room peut perdre les dernières transactions lors d'une coupure de courant. Celui-ci est plus lent en écriture, sans effet visible à ce volume.
+- **Quarantaine :** une image publiée que la base ne mentionne pas est mise de côté sept jours avant d'être supprimée.
+- **Préfixe et dossier :** 30 caractères au plus, et aucun nom réservé par Windows (`con`, `aux`, `nul`…), car les exports y sont ouverts.
 - **Contrat d'activité pour le scanner :** Android peut fermer i-Scan pendant que le scanner de Google est ouvert. Un contrat enregistré reçoit quand même les images, contrairement à une fonction suspendue.
 - **Image à l'envers :** ses pixels sont tournés et le JPEG est réécrit en qualité 95, y compris en qualité Maximum. Une image déjà droite garde ses pixels intacts.
-- **Très grande image à tourner ou à convertir :** au-delà de 24 millions de pixels, elle est décodée à une résolution inférieure pour ne pas saturer la mémoire.
+- **Très grande image à tourner ou à convertir :** au-delà de 16 millions de pixels, elle est décodée à une résolution inférieure pour ne pas saturer la mémoire.
 - **Qualité Léger :** comme en Standard, une image déjà assez petite n'est pas recompressée.

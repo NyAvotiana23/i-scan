@@ -8,8 +8,10 @@ import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Outcome
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -28,7 +30,12 @@ internal class RoomCategoryRepository
         private val counters = database.counters()
 
         override fun observeAll(): Flow<List<Category>> =
-            categories.observeAll().map { rows -> rows.map { it.toModel() } }.distinctUntilChanged()
+            categories
+                .observeAll()
+                .map { rows ->
+                    rows.map { it.toModel() }
+                }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
 
         override fun observeForScan(): Flow<List<Category>> =
             observeAll().map { all ->
@@ -119,7 +126,7 @@ private suspend fun firstFree(
 ): String {
     var candidate = base
     var suffix = 2
-    while (isTaken(candidate)) candidate = "$base-${suffix++}"
+    while (isTaken(candidate)) candidate = CategoryRules.limited(base, "-${suffix++}")
     return candidate
 }
 

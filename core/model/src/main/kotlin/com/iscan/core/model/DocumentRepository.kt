@@ -5,8 +5,8 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Scanned documents.
  *
- * Images are copied into private storage before a function returns, and every change is saved as a whole
- * or not at all, even if the application is killed.
+ * Images are copied into private storage before a function returns. A save interrupted after that, or
+ * stopped by a full phone, is finished later by [ScanRecovery].
  */
 interface DocumentRepository {
     /** Emits the documents of one category, or all of them when [categoryId] is null, newest first. */
@@ -15,25 +15,28 @@ interface DocumentRepository {
     /** Emits one document, then null once it no longer exists. */
     fun observe(id: Long): Flow<Document?>
 
-    /** Creates a document with one face or page per image and returns its identifier. */
+    /** Creates a document with one face or page per image; unreadable images are skipped and reported. */
     suspend fun create(
         categoryId: Long,
         images: List<ImageUri>,
         source: DocumentSource = DocumentSource.SCAN,
-    ): Outcome<Long, DocumentError>
+        batchId: BatchId = BatchId.random(),
+    ): Outcome<SavedScan, DocumentError>
 
     /** Adds one face or page per image at the end; this is how a book session is saved. */
     suspend fun addParts(
         documentId: Long,
         images: List<ImageUri>,
         source: DocumentSource = DocumentSource.SCAN,
-    ): Outcome<Unit, DocumentError>
+        batchId: BatchId = BatchId.random(),
+    ): Outcome<SavedScan, DocumentError>
 
     /** Adds an image to a face or page that did not fit in a single photo. */
     suspend fun addImage(
         partId: Long,
         image: ImageUri,
         source: DocumentSource = DocumentSource.SCAN,
+        batchId: BatchId = BatchId.random(),
     ): Outcome<Unit, DocumentError>
 
     /** Replaces all the images of a face or page with a new scan. */
@@ -41,6 +44,7 @@ interface DocumentRepository {
         partId: Long,
         image: ImageUri,
         source: DocumentSource = DocumentSource.SCAN,
+        batchId: BatchId = BatchId.random(),
     ): Outcome<Unit, DocumentError>
 
     /** Deletes a face or page and closes the gap in the numbering of the others. */
@@ -59,11 +63,5 @@ interface DocumentRepository {
     ): Outcome<Unit, DocumentError>
 
     /** Deletes documents and their images; their numbers are never given again. */
-    suspend fun delete(documentIds: Set<Long>)
-}
-
-/** Repairs private storage after an interruption. */
-interface OrphanCleaner {
-    /** Deletes files left by an interrupted operation; called when the application starts. */
-    suspend fun removeOrphanFiles()
+    suspend fun delete(documentIds: Set<Long>): Outcome<Unit, DocumentError>
 }

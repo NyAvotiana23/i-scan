@@ -83,7 +83,8 @@ sealed interface CategoryError {
     /** Names are compared without case or accents. */
     data object NameTaken : CategoryError
 
-    /** Only `a-z`, `0-9` and `-` are allowed, with a letter or a digit at both ends. */
+    /** Only `a-z`, `0-9` and `-` are allowed, with a letter or a digit at both ends,
+     * at most [CategoryRules.MAX_IDENTIFIER_LENGTH] characters, and no name reserved by Windows. */
     data object PrefixInvalid : CategoryError
 
     /** Also returned for the prefix of a deleted category, which stays reserved. */

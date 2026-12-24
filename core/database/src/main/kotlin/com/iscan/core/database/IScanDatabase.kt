@@ -15,6 +15,7 @@ import androidx.room3.migration.Migration
         DocumentEntity::class,
         PartEntity::class,
         ScanImageEntity::class,
+        SavedBatchEntity::class,
     ],
     version = IScanDatabase.VERSION,
 )
@@ -28,6 +29,8 @@ internal abstract class IScanDatabase : RoomDatabase() {
     abstract fun parts(): PartDao
 
     abstract fun images(): ScanImageDao
+
+    abstract fun savedBatches(): SavedBatchDao
 
     companion object {
         const val VERSION = 1

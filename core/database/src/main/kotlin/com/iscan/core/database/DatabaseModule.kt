@@ -2,10 +2,11 @@ package com.iscan.core.database
 
 import android.content.Context
 import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.DocumentRepository
-import com.iscan.core.model.OrphanCleaner
+import com.iscan.core.model.ScanRecovery
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -25,7 +26,7 @@ internal interface DatabaseModule {
     fun documentRepository(repository: RoomDocumentRepository): DocumentRepository
 
     @Binds
-    fun orphanCleaner(transaction: ImageTransaction): OrphanCleaner
+    fun scanRecovery(recovery: RoomScanRecovery): ScanRecovery
 
     companion object {
         @Provides
@@ -36,7 +37,12 @@ internal interface DatabaseModule {
     }
 }
 
-/** The SQLite shipped with the application behaves the same on every phone, whatever its Android version. */
+/**
+ * The SQLite shipped with the application behaves the same on every phone, whatever its Android version.
+ *
+ * With this journal, unlike Room's default one, a finished transaction survives a power cut. Otherwise the images
+ * of the last scans would no longer be mentioned by any document.
+ */
 internal fun openDatabase(
     context: Context,
     fileName: String,
@@ -44,6 +50,7 @@ internal fun openDatabase(
     Room
         .databaseBuilder<IScanDatabase>(context, fileName)
         .setDriver(BundledSQLiteDriver())
+        .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
         .setQueryCoroutineContext(Dispatchers.IO)
         .apply { IScanDatabase.MIGRATIONS.forEach { addMigrations(it) } }
         .addCallback(ProvidedCategories(context))
