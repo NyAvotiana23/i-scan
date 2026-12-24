@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Chaque commit de main garde son résultat ; une PR ne garde que le dernier.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Qualité, tests et build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: ktlint et detekt
+        run: ./gradlew :build-logic:ktlintCheck :build-logic:detekt ktlintCheck detekt --continue
+      - name: Android Lint
+        run: ./gradlew lint --continue
+      - name: Tests unitaires
+        run: ./gradlew :build-logic:test testDebugUnitTest --continue
+      - name: Build debug
+        run: ./gradlew assembleDebug
+
+      - name: Publier les rapports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-check
+          path: "**/build/reports/"
+          if-no-files-found: ignore
+          retention-days: 7
+
+  instrumented:
+    name: Tests instrumentés
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Compilé avant le démarrage de l'émulateur, pour ne pas partager la mémoire avec lui.
+      - name: Compiler les tests
+        run: ./gradlew assembleDebug assembleDebugAndroidTest
+
+      - name: Lancer les tests sur émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew connectedDebugAndroidTest --continue
+
+      - name: Publier les rapports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-instrumentes
+          path: |
+            **/build/reports/androidTests/
+            **/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 7
