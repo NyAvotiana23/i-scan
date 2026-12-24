@@ -1,5 +1,7 @@
 package com.iscan.app
 
+import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -58,4 +60,9 @@ fun ComposeTestRule.tapImage(
         val shown = Offset(shownWidth, shownWidth / aspectRatio)
         click(center + Offset((position.x - 0.5f) * shown.x, (position.y - 0.5f) * shown.y))
     }
+}
+
+/** Runs a command on the device and waits for its end. */
+fun UiAutomation.shell(command: String) {
+    ParcelFileDescriptor.AutoCloseInputStream(executeShellCommand(command)).use { it.readBytes() }
 }

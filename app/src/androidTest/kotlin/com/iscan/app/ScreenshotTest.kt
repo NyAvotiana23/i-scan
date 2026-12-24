@@ -2,7 +2,6 @@ package com.iscan.app
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -16,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -83,8 +83,8 @@ class ScreenshotTest {
 
     @After
     fun restoreTheDevice() {
-        shell("cmd uimode night no")
-        shell("settings put system font_scale 1.0")
+        automation.shell("cmd uimode night no")
+        automation.shell("settings put system font_scale 1.0")
     }
 
     @Test
@@ -92,13 +92,13 @@ class ScreenshotTest {
 
     @Test
     fun dark() {
-        shell("cmd uimode night yes")
+        automation.shell("cmd uimode night yes")
         tour("sombre")
     }
 
     @Test
     fun largeFonts() {
-        shell("settings put system font_scale 2.0")
+        automation.shell("settings put system font_scale 2.0")
         tour("police-200")
     }
 
@@ -122,13 +122,13 @@ class ScreenshotTest {
     }
 
     private fun scanSamples() {
-        scan("Flyer", context.scanOf(FLYER, width = 1_200, height = 1_700))
+        scan("Flyer", context.scanOf(Samples.FLYER, width = 1_200, height = 1_700))
         compose.tap("Terminer")
-        val pages = Array(6) { SamplePage("Exposants ${it + 1}", EXHIBITORS) }
+        val pages = Array(6) { SamplePage("Exposants ${it + 1}", Samples.EXHIBITORS) }
         scan("Livre de salon", context.scanOf(*pages, width = 1_200, height = 1_700))
         capture("confirmation-livre")
         compose.tap("Terminer")
-        scan("Carte de visite", context.scanOf(CARD_FRONT, CARD_BACK))
+        scan("Carte de visite", context.scanOf(Samples.CARD_FRONT, Samples.CARD_BACK))
         compose.awaitText("Modifier")
         capture("confirmation")
         compose.tap("Terminer")
@@ -158,7 +158,7 @@ class ScreenshotTest {
     }
 
     private fun pendingScans() {
-        runBlocking { recovery.leaveTwoPending(store, context.scanOf(CARD_FRONT)) }
+        runBlocking { recovery.leaveTwoPending(store, context.scanOf(Samples.CARD_FRONT)) }
         compose.awaitText("Scan en attente 1/2.", substring = true)
         capture("scans-en-attente")
         compose.onAllNodesWithText("Abandonner").onFirst().performClick()
@@ -240,7 +240,11 @@ class ScreenshotTest {
         compose.onAllNodes(hasSetTextAction())[1].performTextInput("Devis")
         Espresso.closeSoftKeyboard()
         capture("champ-creation")
-        repeat(3) { Espresso.pressBack() }
+        leaveForm()
+        compose.awaitText("Champs fournis")
+        Espresso.pressBack()
+        compose.awaitText("Pays des téléphones")
+        Espresso.pressBack()
     }
 
     private fun categories() {
@@ -258,8 +262,20 @@ class ScreenshotTest {
         compose.tap("Options avancées")
         compose.onRoot().performTouchInput { swipeUp() }
         capture("categorie-options")
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Brochure")
+        Espresso.closeSoftKeyboard()
+        leaveForm()
+        compose.awaitText("Livre de salon")
         Espresso.pressBack()
+    }
+
+    /** What was typed is not saved: leaving asks first. */
+    private fun leaveForm() {
         Espresso.pressBack()
+        compose.awaitText("Quitter sans enregistrer ?")
+        capture("quitter")
+        compose.tap("Quitter")
     }
 
     private fun problem() {
@@ -278,13 +294,6 @@ class ScreenshotTest {
         val folder = checkNotNull(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir"))
         File(folder, "$look-$name.png").outputStream().use {
             automation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
-
-    private fun shell(command: String) {
-        // Reading until the end waits for the command.
-        automation.executeShellCommand(command).use { output ->
-            ParcelFileDescriptor.AutoCloseInputStream(output).readBytes()
         }
     }
 }
