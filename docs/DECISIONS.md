@@ -42,6 +42,7 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Colonnes et taille des lots :** le dernier choix est gardé pour l'export suivant. Tant que les colonnes sont celles par défaut, un nouveau champ personnalisé s'y ajoute.
 - **Rétablir l'original** remplit le champ sans enregistrer : on peut encore revenir en arrière.
 - **Plusieurs lots** s'enregistrent dans un dossier choisi, un fichier seul sous un nom choisi.
+- **Langue :** l'activité est toujours en français, comme les textes. Sans cela, le calendrier de Material s'affiche dans la langue du téléphone.
 - **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Les fichiers sont supprimés au début de l'export suivant, car l'application qui les reçoit peut encore être en train de les lire.
 
 ## Versions des outils et bibliothèques
