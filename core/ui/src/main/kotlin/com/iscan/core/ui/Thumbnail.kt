@@ -22,6 +22,7 @@ fun Thumbnail(
     file: File?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val shape = MaterialTheme.shapes.small
     Box(
@@ -35,7 +36,7 @@ fun Thumbnail(
         AsyncImage(
             model = file,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),
         )
     }
