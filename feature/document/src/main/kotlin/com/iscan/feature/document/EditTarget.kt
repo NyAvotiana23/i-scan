@@ -4,12 +4,16 @@ import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldValue
 import com.iscan.core.model.FieldValues
+import com.iscan.core.model.ImageContent
 import com.iscan.core.model.ValueId
 
 /** Something the user types. */
 internal sealed interface EditTarget {
+    /** Not named by its image, which changes when the face is scanned again: the draft must survive that. */
     data class Text(
-        val imageId: Long,
+        val partId: Long,
+        /** Place of the image in its face or page, from 0. */
+        val position: Int,
     ) : EditTarget
 
     /** Only for a document in pages. */
@@ -54,7 +58,7 @@ internal val EditTarget.hasName: Boolean
 internal val EditTarget.draftKey: String
     get() =
         when (this) {
-            is EditTarget.Text -> "text:$imageId"
+            is EditTarget.Text -> "text:$partId:$position"
             EditTarget.Label -> "label"
             is EditTarget.NewValue -> "add:$partId:${field.draftKey}"
             is EditTarget.NewFreeField -> "free:$partId"
@@ -80,12 +84,21 @@ private val FieldRef.draftKey: String
 /** Text to correct, or null when the element no longer exists. */
 internal fun DocumentContent.inputOf(target: EditTarget): EditInput? =
     when (target) {
-        is EditTarget.Text -> images.firstOrNull { it.imageId == target.imageId }?.let { EditInput(it.text) }
+        is EditTarget.Text -> imageOf(target)?.let { EditInput(it.text) }
         EditTarget.Label -> EditInput(label.orEmpty())
         is EditTarget.NewValue -> EditInput("")
         is EditTarget.NewFreeField -> EditInput("", name = "")
-        is EditTarget.Value -> valueOf(target)?.let { EditInput(it.value, (target.field as? FieldRef.Free)?.name) }
+        is EditTarget.Value -> inputOfValue(target)
     }
+
+internal fun DocumentContent.imageOf(target: EditTarget.Text): ImageContent? =
+    parts.firstOrNull { it.partId == target.partId }?.images?.getOrNull(target.position)
+
+/** A new reading may no longer find an automatic value. What was typed in its place can still be saved. */
+private fun DocumentContent.inputOfValue(target: EditTarget.Value): EditInput? {
+    val value = valueOf(target)?.value ?: "".takeIf { target.id is ValueId.Automatic }
+    return value?.let { EditInput(it, (target.field as? FieldRef.Free)?.name) }
+}
 
 private fun DocumentContent.valueOf(target: EditTarget.Value): FieldValue? =
     sheets.asSequence().flatMap { it.allValues }.firstOrNull { it.id == target.id }
@@ -94,7 +107,7 @@ private fun DocumentContent.valueOf(target: EditTarget.Value): FieldValue? =
 internal fun DocumentContent.editTargets(): Sequence<EditTarget> =
     sequence {
         yield(EditTarget.Label)
-        images.forEach { yield(EditTarget.Text(it.imageId)) }
+        parts.forEach { part -> part.images.indices.forEach { yield(EditTarget.Text(part.partId, it)) } }
         sheets.forEach { sheet ->
             // In faces, a value belongs to the document but is typed over one of its faces.
             val partIds = if (sheet.partId == null) parts.map { it.partId } else listOf(sheet.partId)
@@ -108,13 +121,29 @@ internal fun DocumentContent.editTargets(): Sequence<EditTarget> =
         }
     }
 
+/** Element of an interrupted typing. An automatic value that is no longer found is named by its draft alone. */
+internal fun DocumentContent.targetOfDraft(keys: Set<String>): EditTarget? =
+    editTargets().firstOrNull { it.draftKey in keys } ?: keys.firstNotNullOfOrNull(::lostValue)
+
+private fun DocumentContent.lostValue(key: String): EditTarget? =
+    sheets.firstNotNullOfOrNull { sheet ->
+        (listOf(FieldRef.Company) + sheet.fields.map { it.field }).firstNotNullOfOrNull { field ->
+            val prefix = ValueId.Automatic(sheet.partId, field, key = "").draftKey
+            if (key.startsWith(prefix)) {
+                EditTarget.Value(ValueId.Automatic(sheet.partId, field, key.removePrefix(prefix)), field)
+            } else {
+                null
+            }
+        }
+    }
+
 private fun FieldValues.targets() = values.map { EditTarget.Value(it.id, field) }
 
 /** Face or page to show while [target] is edited, or null when any would do. */
 internal fun DocumentContent.partIdOf(target: EditTarget): Long? =
     when (target) {
         is EditTarget.Text -> {
-            parts.firstOrNull { part -> part.images.any { it.imageId == target.imageId } }?.partId
+            target.partId
         }
 
         EditTarget.Label -> {

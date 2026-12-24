@@ -119,16 +119,17 @@ internal class ContentViewModel
             }
 
         private suspend fun undo(correction: Correction.Undo): ContentMessage =
-            if (contents.undo(documentId, correction.element)) ContentMessage.Undone else ContentMessage.NothingToUndo
+            when (val outcome = contents.undo(documentId, correction.element)) {
+                is Outcome.Success -> if (outcome.value) ContentMessage.Undone else ContentMessage.NothingToUndo
+                is Outcome.Failure -> ContentMessage.Refused(outcome.error)
+            }
 
         private suspend fun convert(name: String): ContentMessage =
             values.convertFreeField(documentId, name).errorOrNull()?.let(ContentMessage::FieldRefused)
                 ?: ContentMessage.FieldCreated(name)
 
-        private suspend fun rerun(imageId: Long): ContentMessage {
-            contents.rerunOcr(setOf(imageId))
-            return ContentMessage.OcrStarted
-        }
+        private suspend fun rerun(imageId: Long): ContentMessage =
+            contents.rerunOcr(setOf(imageId)).errorOrNull()?.let(ContentMessage::Refused) ?: ContentMessage.OcrStarted
     }
 
 private fun Outcome<Unit, CorrectionError>.toMessage(): ContentMessage =

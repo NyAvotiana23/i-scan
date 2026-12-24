@@ -8,6 +8,7 @@ import com.iscan.core.model.FieldSheet
 import com.iscan.core.model.FieldValues
 import com.iscan.core.ui.customFieldErrorMessage
 import com.iscan.core.ui.label
+import com.iscan.core.ui.storageErrorText
 import com.iscan.core.ui.R as UiR
 
 @Composable
@@ -46,6 +47,7 @@ internal fun correctionErrorMessage(error: CorrectionError): String =
             CorrectionError.EmptyValue -> R.string.document_correction_empty_value
             CorrectionError.EmptyName -> R.string.document_correction_empty_name
             CorrectionError.LabelFollowsCompany -> R.string.document_correction_label
+            is CorrectionError.Storage -> storageErrorText(error.cause)
         },
     )
 

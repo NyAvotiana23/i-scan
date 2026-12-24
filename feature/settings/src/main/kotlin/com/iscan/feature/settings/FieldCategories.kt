@@ -55,6 +55,8 @@ internal fun BuiltInFieldScreen(
 @Composable
 internal fun FieldCategories(viewModel: FieldCategoriesViewModel = hiltViewModel()) {
     val switches by viewModel.switches.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    StorageDialog(failure, viewModel::dismissFailure)
     Column {
         SectionTitle(stringResource(R.string.settings_field_categories))
         HelpText(stringResource(R.string.settings_field_categories_help))

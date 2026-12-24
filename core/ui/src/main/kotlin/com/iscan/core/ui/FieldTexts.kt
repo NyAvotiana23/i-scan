@@ -55,4 +55,8 @@ fun customFieldErrorMessage(error: CustomFieldError): String =
         is CustomFieldError.InvalidExpression -> {
             stringResource(R.string.ui_custom_field_invalid_expression, error.detail)
         }
+
+        is CustomFieldError.Storage -> {
+            stringResource(storageErrorText(error.cause))
+        }
     }

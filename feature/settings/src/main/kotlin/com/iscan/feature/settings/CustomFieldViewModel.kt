@@ -8,6 +8,7 @@ import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSummary
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.StorageError
 import com.iscan.core.model.errorOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -132,16 +133,23 @@ internal class CustomFieldViewModel
         /** Answers the question asked after saving. */
         fun finish(applyToDocuments: Boolean) {
             viewModelScope.launch {
-                if (applyToDocuments) fields.reapplyToDocuments()
-                mutableState.update { it.copy(step = CustomFieldState.Step.CLOSED) }
+                closeUnless(if (applyToDocuments) fields.reapplyToDocuments() else Outcome.Success(Unit))
             }
         }
 
         fun delete() {
             val id = fieldId ?: return
             viewModelScope.launch {
-                fields.delete(id)
-                mutableState.update { it.copy(step = CustomFieldState.Step.CLOSED) }
+                closeUnless(fields.delete(id))
+            }
+        }
+
+        fun dismissError() = mutableState.update { it.copy(error = null) }
+
+        private fun closeUnless(outcome: Outcome<Unit, StorageError>) {
+            val error = outcome.errorOrNull()?.let(CustomFieldError::Storage)
+            mutableState.update {
+                if (error == null) it.copy(step = CustomFieldState.Step.CLOSED) else it.copy(error = error)
             }
         }
 

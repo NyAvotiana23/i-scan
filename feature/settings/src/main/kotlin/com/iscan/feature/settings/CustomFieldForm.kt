@@ -41,6 +41,10 @@ internal data class CustomFieldForm(
 internal val CustomFieldError.isAboutName: Boolean
     get() = this == CustomFieldError.NameBlank || this == CustomFieldError.NameTaken
 
+/** Whether the refusal is about the rule. The others need a dialog: no text field explains them. */
+internal val CustomFieldError.isAboutRule: Boolean
+    get() = !isAboutName && this != CustomFieldError.NotFound && this !is CustomFieldError.Storage
+
 /** Nothing has been typed yet: this is not a mistake to report while typing. */
 internal val CustomFieldError.isUnfinished: Boolean
     get() = this == CustomFieldError.NoKeyword || this == CustomFieldError.EmptyExpression

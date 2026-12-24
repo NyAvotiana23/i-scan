@@ -66,8 +66,10 @@ internal fun CustomFieldScreen(
         if (state.isLoading) LoadingState(modifier) else CustomFieldContent(state, viewModel, modifier)
     }
     if (state.step == CustomFieldState.Step.SAVED) ApplyDialog(viewModel::finish)
-    if (state.error == CustomFieldError.NotFound) {
-        RefusalDialog(customFieldErrorMessage(CustomFieldError.NotFound), onBack)
+    when (val error = state.error) {
+        CustomFieldError.NotFound -> RefusalDialog(customFieldErrorMessage(error), onBack)
+        is CustomFieldError.Storage -> RefusalDialog(customFieldErrorMessage(error), viewModel::dismissError)
+        else -> Unit
     }
 }
 
@@ -127,7 +129,7 @@ private fun RuleField(
 ) {
     val form = state.form
     val error =
-        state.error?.takeIf { !it.isAboutName && it != CustomFieldError.NotFound }?.let { customFieldErrorMessage(it) }
+        state.error?.takeIf { it.isAboutRule }?.let { customFieldErrorMessage(it) }
     if (form.isAdvanced) {
         FormTextField(
             value = form.pattern,

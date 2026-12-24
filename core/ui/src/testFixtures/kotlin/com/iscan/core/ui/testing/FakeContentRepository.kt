@@ -59,14 +59,13 @@ class FakeContentRepository(
     override suspend fun undo(
         documentId: Long,
         element: CorrectedElement?,
-    ): Boolean {
+    ): Outcome<Boolean, CorrectionError> {
+        refusal?.let { return Outcome.Failure(it) }
         calls += "undo $element"
-        return content.value?.canUndo == true
+        return Outcome.Success(content.value?.canUndo == true)
     }
 
-    override suspend fun rerunOcr(imageIds: Set<Long>) {
-        calls += "rerunOcr $imageIds"
-    }
+    override suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError> = record("rerunOcr $imageIds")
 
     override suspend fun addValue(
         documentId: Long,

@@ -136,6 +136,7 @@ internal fun EditorNotice(editor: EditorState) {
     val error = editor.error
     when {
         error != null -> ErrorNotice(correctionErrorMessage(error))
+        editor.isDraftLost -> Warning(stringResource(R.string.document_draft_lost))
         editor.isDoubtful -> Warning(stringResource(R.string.document_doubtful_editing))
     }
 }

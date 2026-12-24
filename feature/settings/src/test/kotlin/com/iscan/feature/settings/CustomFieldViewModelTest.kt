@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.CustomField
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.CustomFieldError
+import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeDocumentRepository
 import com.iscan.core.ui.testing.FakeFieldRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
@@ -84,6 +85,18 @@ class CustomFieldViewModelTest {
             val state = viewModel.state.first { it.error != null }
             assertEquals(CustomFieldError.NameTaken, state.error)
             assertEquals(form, state.form)
+        }
+
+    @Test
+    fun staysOpenWhenTheFieldCannotBeDeleted() =
+        runTest {
+            fields.storageRefusal = StorageError.NOT_ENOUGH_SPACE
+            val viewModel = viewModel(fieldId = 1)
+
+            viewModel.delete()
+
+            assertEquals(CustomFieldError.Storage(StorageError.NOT_ENOUGH_SPACE), viewModel.state.value.error)
+            assertEquals(CustomFieldState.Step.EDITING, viewModel.state.value.step)
         }
 
     @Test

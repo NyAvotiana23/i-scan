@@ -61,6 +61,16 @@ internal data class PanelState(
 ) {
     val sheet: FieldSheet?
         get() = content.sheetOf(partId)
+
+    val textTarget: EditTarget.Text
+        get() {
+            val images =
+                content.parts
+                    .firstOrNull { it.partId == partId }
+                    ?.images
+                    .orEmpty()
+            return EditTarget.Text(partId, images.indexOfFirst { it.imageId == image.imageId })
+        }
 }
 
 /** Values, codes and text of the image on screen, to read or to correct. */

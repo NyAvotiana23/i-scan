@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldType
+import com.iscan.core.model.StorageError
+import com.iscan.core.model.ValueId
 import com.iscan.core.ui.testing.FakeContentRepository
 import com.iscan.core.ui.testing.FakeDraftRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
@@ -11,6 +13,7 @@ import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleContent
 import com.iscan.core.ui.testing.sampleDocument
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,6 +23,7 @@ import org.junit.Test
 
 private const val IMAGE = 101L
 private const val PART = 101L
+private const val NEW_IMAGE = 999L
 
 class EditorViewModelTest {
     @get:Rule
@@ -28,7 +32,7 @@ class EditorViewModelTest {
     private val document = sampleDocument(1, sampleCategory(1, "Carte"))
     private val contents = FakeContentRepository(sampleContent(document, "Menuiserie Dupond"))
     private val drafts = FakeDraftRepository()
-    private val text = EditTarget.Text(IMAGE)
+    private val text = EditTarget.Text(PART, position = 0)
     private val newPhone = EditTarget.NewValue(PART, FieldRef.BuiltIn(FieldType.PHONE))
 
     private fun viewModel() =
@@ -47,7 +51,7 @@ class EditorViewModelTest {
             )
 
             viewModel.type(EditInput("Menuiserie Dupont"))
-            assertEquals(mapOf("text:$IMAGE" to "Menuiserie Dupont"), drafts.drafts)
+            assertEquals(mapOf("text:$PART:0" to "Menuiserie Dupont"), drafts.drafts)
             viewModel.save()
 
             assertEquals(ContentMessage.Saved, viewModel.messages.first())
@@ -103,6 +107,74 @@ class EditorViewModelTest {
             viewModel.save()
 
             assertEquals(ContentMessage.Saved, viewModel.messages.first())
+        }
+
+    @Test
+    fun saysThatADraftCannotBeKept() =
+        runTest {
+            drafts.refusal = StorageError.NOT_ENOUGH_SPACE
+            val viewModel = viewModel()
+            viewModel.open(text)
+
+            viewModel.type(EditInput("Menuiserie Dupont"))
+
+            assertEquals(true, viewModel.state.value?.isDraftLost)
+            assertEquals(
+                "Menuiserie Dupont",
+                viewModel.state.value
+                    ?.input
+                    ?.value,
+            )
+        }
+
+    @Test
+    fun keepsTheDraftOfAFaceScannedAgain() =
+        runTest {
+            viewModel().apply {
+                open(text)
+                type(EditInput("Menuiserie Dupont"))
+            }
+            contents.content.update { content ->
+                val part = checkNotNull(content).parts.single()
+                content.copy(parts = listOf(part.copy(images = part.images.map { it.copy(imageId = NEW_IMAGE) })))
+            }
+
+            val restarted = viewModel()
+            restarted.open(checkNotNull(restarted.unfinished.first { it != null }))
+            restarted.save()
+
+            assertEquals(ContentMessage.Saved, restarted.messages.first())
+            assertEquals(listOf("correctText $NEW_IMAGE Menuiserie Dupont"), contents.calls)
+        }
+
+    @Test
+    fun keepsTheDraftOfAValueThatIsNoLongerFound() =
+        runTest {
+            val phone = FieldRef.BuiltIn(FieldType.PHONE)
+            val target = EditTarget.Value(ValueId.Automatic(null, phone, "p"), phone)
+            viewModel().apply {
+                open(target)
+                type(EditInput("01 23 45 67 80"))
+            }
+            contents.content.update { content ->
+                content?.copy(
+                    sheets =
+                        content.sheets.map { sheet ->
+                            sheet.copy(fields = sheet.fields.map { it.copy(values = emptyList()) })
+                        },
+                )
+            }
+
+            val restarted = viewModel()
+            assertEquals(target, restarted.unfinished.first { it != null })
+            restarted.open(target)
+
+            assertEquals(
+                "01 23 45 67 80",
+                restarted.state.value
+                    ?.input
+                    ?.value,
+            )
         }
 
     @Test

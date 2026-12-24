@@ -37,6 +37,8 @@ internal data class EditorState(
     /** The format looks wrong. Saving stays possible. */
     val isDoubtful: Boolean = false,
     val error: CorrectionError? = null,
+    /** What is typed is only on the screen: it would be lost if the application closed. */
+    val isDraftLost: Boolean = false,
 ) {
     val isChanged: Boolean
         get() = input != initial
@@ -67,7 +69,7 @@ internal class EditorViewModel
         /** An element whose typing was interrupted, or null. */
         val unfinished: StateFlow<EditTarget?> =
             combine(drafts, contents.observe(documentId), mutableState) { kept, content, editor ->
-                content?.editTargets()?.firstOrNull { it.draftKey in kept }.takeIf { editor == null }
+                content?.targetOfDraft(kept.keys).takeIf { editor == null }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
         init {
@@ -136,7 +138,7 @@ internal class EditorViewModel
             val value = editor.input.value
             return when (val target = editor.target) {
                 is EditTarget.Text -> {
-                    contents.correctText(target.imageId, value)
+                    storeText(target, value)
                 }
 
                 EditTarget.Label -> {
@@ -154,6 +156,18 @@ internal class EditorViewModel
                 is EditTarget.Value -> {
                     storeValue(target.id, editor)
                 }
+            }
+        }
+
+        private suspend fun storeText(
+            target: EditTarget.Text,
+            text: String,
+        ): Outcome<Unit, CorrectionError> {
+            val image = contents.observe(documentId).first()?.imageOf(target)
+            return if (image == null) {
+                Outcome.Failure(CorrectionError.NotFound)
+            } else {
+                contents.correctText(image.imageId, text)
             }
         }
 
@@ -189,7 +203,8 @@ internal class EditorViewModel
             writing =
                 viewModelScope.launch {
                     previous?.join()
-                    draftStore.save(documentId, key, draft)
+                    val isLost = draftStore.save(documentId, key, draft) is Outcome.Failure
+                    mutableState.update { it?.copy(isDraftLost = isLost) }
                 }
         }
     }

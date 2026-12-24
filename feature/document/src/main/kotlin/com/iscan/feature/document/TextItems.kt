@@ -40,7 +40,7 @@ internal fun LazyListScope.textItems(
     actions: ContentActions,
 ) {
     val image = state.image
-    item(key = "text") { TextHeader(image, state.isCorrecting, actions) }
+    item(key = "text") { TextHeader(state, actions) }
     if (image.correctedText != null) {
         item(key = "corrected") { CorrectedText(image, actions) }
     }
@@ -64,10 +64,10 @@ internal fun LazyListScope.textItems(
 
 @Composable
 private fun TextHeader(
-    image: ImageContent,
-    isCorrecting: Boolean,
+    state: PanelState,
     actions: ContentActions,
 ) {
+    val image = state.image
     val copy = rememberCopy()
     Column {
         Row(Modifier.padding(start = PANEL_PADDING, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,8 +86,8 @@ private fun TextHeader(
                 )
             }
         }
-        if (isCorrecting) {
-            PanelButton(R.string.document_correct_text) { actions.edit(EditTarget.Text(image.imageId)) }
+        if (state.isCorrecting) {
+            PanelButton(R.string.document_correct_text) { actions.edit(state.textTarget) }
         }
     }
 }

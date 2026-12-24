@@ -35,6 +35,7 @@
     <string name="document_undo">Annuler la modification</string>
     <string name="document_undo_last">Annuler la dernière modification</string>
     <string name="document_unfinished">Saisie non enregistrée</string>
+    <string name="document_draft_lost">Le brouillon ne peut pas être gardé. Enregistrez avant de quitter.</string>
     <string name="document_resume">Reprendre</string>
 
     <string name="document_no_field">Aucune information repérée. Touchez une ligne du texte pour l’utiliser, ou appuyez sur Modifier.</string>

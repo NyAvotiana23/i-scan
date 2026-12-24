@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ReapplyProgress
+import com.iscan.core.model.StorageError
+import com.iscan.core.model.errorOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +34,11 @@ internal class ReapplyViewModel
     constructor(
         private val fields: FieldRepository,
     ) : ViewModel() {
+        private val mutableFailure = MutableStateFlow<StorageError?>(null)
+
+        /** The last change could not be saved. Nothing has changed. */
+        val failure: StateFlow<StorageError?> = mutableFailure.asStateFlow()
+
         val state: StateFlow<ReapplyState> =
             fields
                 .observeReapply()
@@ -41,7 +50,11 @@ internal class ReapplyViewModel
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), ReapplyState.Idle)
 
+        fun dismissFailure() {
+            mutableFailure.value = null
+        }
+
         fun start() {
-            viewModelScope.launch { fields.reapplyToDocuments() }
+            viewModelScope.launch { mutableFailure.value = fields.reapplyToDocuments().errorOrNull() }
         }
     }

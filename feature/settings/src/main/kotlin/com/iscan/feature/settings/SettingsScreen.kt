@@ -44,6 +44,8 @@ internal fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val reading by viewModel.reading.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    StorageDialog(failure, viewModel::dismissFailure)
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) }) { padding ->
         val settings = reading
         if (settings == null) {

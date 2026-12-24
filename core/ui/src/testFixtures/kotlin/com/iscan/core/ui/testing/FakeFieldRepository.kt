@@ -7,6 +7,7 @@ import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ReapplyProgress
+import com.iscan.core.model.StorageError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -20,6 +21,7 @@ class FakeFieldRepository(
     val disabled = MutableStateFlow<Map<Long, Set<FieldRef>>>(emptyMap())
     val progress = MutableStateFlow<ReapplyProgress?>(null)
     var refusal: CustomFieldError? = null
+    var storageRefusal: StorageError? = null
     var reapplyCount = 0
 
     override fun observeCustomFields(): Flow<List<CustomField>> = all
@@ -31,10 +33,13 @@ class FakeFieldRepository(
         categoryId: Long,
         field: FieldRef,
         isEnabled: Boolean,
-    ) = disabled.update {
-        val current = it[categoryId].orEmpty()
-        it + (categoryId to if (isEnabled) current - field else current + field)
-    }
+    ): Outcome<Unit, StorageError> =
+        store {
+            disabled.update {
+                val current = it[categoryId].orEmpty()
+                it + (categoryId to if (isEnabled) current - field else current + field)
+            }
+        }
 
     override suspend fun create(
         name: String,
@@ -56,7 +61,8 @@ class FakeFieldRepository(
         return Outcome.Success(Unit)
     }
 
-    override suspend fun delete(id: Long) = all.update { list -> list.filterNot { it.id == id } }
+    override suspend fun delete(id: Long): Outcome<Unit, StorageError> =
+        store { all.update { list -> list.filterNot { it.id == id } } }
 
     /** Finds the keywords themselves, or the pattern. */
     override suspend fun preview(
@@ -72,9 +78,13 @@ class FakeFieldRepository(
         )
     }
 
-    override suspend fun reapplyToDocuments() {
-        reapplyCount++
-    }
+    override suspend fun reapplyToDocuments(): Outcome<Unit, StorageError> = store { reapplyCount++ }
 
     override fun observeReapply(): Flow<ReapplyProgress?> = progress
+
+    private fun store(change: () -> Unit): Outcome<Unit, StorageError> {
+        storageRefusal?.let { return Outcome.Failure(it) }
+        change()
+        return Outcome.Success(Unit)
+    }
 }

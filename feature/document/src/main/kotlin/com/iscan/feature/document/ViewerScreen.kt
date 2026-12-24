@@ -229,7 +229,7 @@ private fun ShowEditedImage(
         val current = slides.getOrNull(pagerState.currentPage)
         val index =
             if (target is EditTarget.Text) {
-                slides.indexOfFirst { it.image.id == target.imageId }
+                slides.indexOfFirst { it.image.id == state.content?.imageOf(target)?.imageId }
             } else {
                 val partId = target?.let { state.content?.partIdOf(it) }
                 if (partId == current?.part?.id) -1 else slides.indexOfFirst { it.part.id == partId }

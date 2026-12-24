@@ -24,6 +24,8 @@ import com.iscan.core.ui.SectionTitle
 @Composable
 internal fun ReapplySection(viewModel: ReapplyViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    StorageDialog(failure, viewModel::dismissFailure)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.settings_reapply))
         HelpText(stringResource(R.string.settings_reapply_help))
