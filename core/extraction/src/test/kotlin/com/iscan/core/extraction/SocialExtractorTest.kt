@@ -17,7 +17,7 @@ class SocialExtractorTest {
             ),
             extractor.raw(text),
         )
-        assertEquals("facebook.com/BoulangerieMartin", extractor.normalized(text).first())
+        assertEquals("facebook.com/boulangeriemartin", extractor.normalized(text).first())
     }
 
     @Test

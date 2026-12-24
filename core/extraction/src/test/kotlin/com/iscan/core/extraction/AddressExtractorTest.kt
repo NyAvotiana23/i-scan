@@ -21,6 +21,12 @@ class AddressExtractorTest {
                 "33000 Bordeaux 05 56 00 00 00" to "33000 Bordeaux",
                 "20000 Ajaccio ouvert le lundi" to "20000 Ajaccio",
                 "RCS 732 829 320 75002 Paris" to "75002 Paris",
+                "75002, Paris" to "75002, Paris",
+                "75002 - Paris" to "75002 - Paris",
+                "35000 RENNES Bretagne" to "35000 RENNES",
+                "13100 AIX en PROVENCE" to "13100 AIX en PROVENCE",
+                "76600 LE Havre" to "76600 LE Havre",
+                "59000 Lille Métropole Nord Expo" to "59000 Lille",
             )
         expected.forEach { (text, address) -> assertEquals(text, listOf(address), extractor.raw(text)) }
     }
@@ -28,8 +34,14 @@ class AddressExtractorTest {
     @Test
     fun `keeps Cedex in the original form only`() {
         assertEquals(listOf("75008 Paris Cedex 08"), extractor.raw("75008 Paris Cedex 08 www.exemple.fr"))
-        assertEquals(listOf("75008 Paris"), extractor.normalized("75008 Paris Cedex 08"))
+        assertEquals(listOf("75008 paris"), extractor.normalized("75008 Paris Cedex 08"))
         assertEquals(listOf("92000 NANTERRE CEDEX"), extractor.raw("92000 NANTERRE CEDEX France"))
+    }
+
+    @Test
+    fun `the same town in capitals is the same value`() {
+        assertEquals(listOf("42000 saint-etienne"), extractor.normalized("42000 Saint-Étienne\n42000 SAINT-ETIENNE"))
+        assertEquals(listOf("75002 paris"), extractor.normalized("75002, Paris"))
     }
 
     @Test
@@ -47,6 +59,13 @@ class AddressExtractorTest {
             "75002\nParis",
             "7500 Paris",
             "750O2 Paris",
+            "35000 HT",
+            "25000 TTC",
+            "12000 Emplois",
+            "10000 Lumens",
+            "Prix 15000 Porsche",
+            "Ref 45210 Rouge",
+            "Réf. : 45210 Rouge",
         )
 
     @Test

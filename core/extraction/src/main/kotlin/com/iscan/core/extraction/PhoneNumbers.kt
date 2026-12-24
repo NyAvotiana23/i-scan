@@ -22,7 +22,7 @@ class LibPhoneNumbers(
     private val util = PhoneNumberUtil.getInstance()
 
     override fun find(text: String): List<Pair<String, String>> =
-        matches(text).map { it.rawString() to util.format(it.number(), PhoneNumberFormat.E164) }
+        matches(text).map { text.substring(it.start(), it.end()) to util.format(it.number(), PhoneNumberFormat.E164) }
 
     override fun isValid(value: String): Boolean = wholeMatch(value) != null
 
@@ -34,12 +34,22 @@ class LibPhoneNumbers(
     }
 
     private fun wholeMatch(value: String): PhoneNumberMatch? =
-        value.trim().let { text -> matches(text).singleOrNull { it.rawString() == text } }
+        value.trim().let { text -> matches(text).singleOrNull { it.start() == 0 && it.end() == text.length } }
 
     private fun matches(text: String): List<PhoneNumberMatch> =
-        util.findNumbers(text, region, PhoneNumberUtil.Leniency.VALID, Long.MAX_VALUE).toList()
+        util.findNumbers(readable(text), region, PhoneNumberUtil.Leniency.VALID, Long.MAX_VALUE).toList()
+
+    /** Same length as [text], so that the positions stay right. */
+    private fun readable(text: String): String = text.replace(dot, ".").replace(slash, "|")
 
     private companion object {
         const val FRANCE = 33
+
+        /** Dots used as decoration, which the library does not know. */
+        val dot = Regex("[·•∙‧]")
+
+        /** « 01 23 45 67 89/06 12 34 56 78 »: the library would read a single number. */
+        val slash =
+            Regex("(?<=[0-9]{2}[ .·•-]{0,3}[0-9]{2}[ .·•-]{0,3}[0-9]{2}$SPACE{0,2})/(?=$SPACE{0,2}(?:0[1-9]|\\+))")
     }
 }

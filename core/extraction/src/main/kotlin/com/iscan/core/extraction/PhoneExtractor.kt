@@ -13,9 +13,14 @@ class PhoneExtractor(
     override fun extract(source: SourceText): List<ExtractedValue> =
         withoutCompanyNumbers(source.text)
             .lines()
+            .map(::withoutForeignVat)
             .flatMap(phoneNumbers::find)
             .map { (raw, normalized) -> Match(raw, normalized) }
             .toValues(field, source)
+
+    /** « TVA BE 0123.456.789 » also reads as a Belgian phone number. */
+    private fun withoutForeignVat(line: String): String =
+        foreignVats(line).fold(line) { rest, vat -> rest.replaceRange(vat.range, " ".repeat(vat.value.length)) }
 
     /** A misread SIRET or VAT number is not a phone number either, so only their shape counts here. */
     private fun withoutCompanyNumbers(text: String): String {

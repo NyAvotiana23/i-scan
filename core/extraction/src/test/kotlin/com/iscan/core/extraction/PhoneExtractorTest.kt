@@ -16,15 +16,21 @@ class PhoneExtractorTest {
                 "0123456789",
                 "+33 1 23 45 67 89",
                 "+33 (0)1 23 45 67 89",
+                "01·23·45·67·89",
+                "01 • 23 • 45 • 67 • 89",
             )
         spellings.forEach { assertEquals(it, listOf("+33123456789"), extractor.normalized("Tél. : $it")) }
         assertEquals(listOf("01.23.45.67.89"), extractor.raw("Tél. 01.23.45.67.89"))
+        assertEquals(listOf("01 • 23 • 45 • 67 • 89"), extractor.raw("Tél. 01 • 23 • 45 • 67 • 89"))
     }
 
     @Test
     fun `reads several numbers of a line and of consecutive lines`() {
         val expected = listOf("+33123456789", "+33612345678")
         assertEquals(expected, extractor.normalized("01 23 45 67 89 / 06 12 34 56 78"))
+        assertEquals(expected, extractor.normalized("01 23 45 67 89/06 12 34 56 78"))
+        assertEquals(expected, extractor.normalized("01.23.45.67.89/06.12.34.56.78"))
+        assertEquals(expected, extractor.normalized("0123456789/+33612345678"))
         assertEquals(expected, extractor.normalized("01 23 45 67 89 - 06 12 34 56 78"))
         assertEquals(expected, extractor.normalized("T 01 23 45 67 89\n06 12 34 56 78"))
     }
@@ -53,6 +59,7 @@ class PhoneExtractorTest {
                 "IBAN FR76 3000 6000 0112 3456 7890 189",
             )
         extractor.assertNothingIn(*texts)
+        PhoneExtractor(LibPhoneNumbers("BE")).assertNothingIn("TVA BE 0225.550.123")
         PhoneExtractor(LibPhoneNumbers("ES")).assertNothingIn("SIREN 732 829 320")
     }
 

@@ -17,6 +17,8 @@ private val genericTlds =
                 "global events academy education school email digital media blog news art bio eco wine vin beer " +
                 "coffee pizza food cafe bar hotel voyage travel house garden kitchen furniture construction " +
                 "builders energy solar auto taxi fashion jewelry beauty hair salon spa fit health dental care " +
+                "catering management tours engineering marketing insurance legal properties rentals clothing shoes " +
+                "flowers community foundation training support systems technology software network partners " +
                 "finance archi land love top cloud space link page team work museum gal eus swiss brussels " +
                 "vlaanderen berlin london tokyo nyc"
         ).split(' ')
@@ -29,4 +31,5 @@ internal fun hasKnownTld(host: String): Boolean =
 
 internal fun hasBareTld(host: String): Boolean = host.substringAfterLast('.').lowercase() in bareTlds
 
-internal const val HOST = "(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,24}"
+/** The number of parts is limited: without a limit, a very long text overflows the stack of the regex engine. */
+internal const val HOST = "(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.){1,10}[A-Za-z]{2,24}"
