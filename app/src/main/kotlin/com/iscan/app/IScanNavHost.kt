@@ -11,6 +11,8 @@ import com.iscan.feature.category.categoryListScreen
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
+import com.iscan.feature.export.ExportRoute
+import com.iscan.feature.export.exportScreens
 import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
@@ -29,6 +31,7 @@ fun IScanNavHost() {
         libraryScreen(
             onScan = { navController.navigate(CategoryPanelRoute) },
             onDocument = { navController.navigate(DocumentRoute(it)) },
+            onExport = { navController.navigate(ExportRoute(it.toLongArray())) },
             onCategories = { navController.navigate(CategoryListRoute) },
         )
         categoryPanelScreen(
@@ -39,9 +42,7 @@ fun IScanNavHost() {
         captureScreen(
             onClose = back,
             onFinish = { documentId -> navController.finishScan(documentId) },
-            onView = { documentId ->
-                navController.navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
-            },
+            onView = { documentId -> navController.viewScan(documentId) },
         )
         documentScreen(
             onBack = back,
@@ -58,8 +59,11 @@ fun IScanNavHost() {
             onNewCategory = { navController.navigate(CategoryEditRoute()) },
         )
         categoryEditScreen(onBack = back)
+        exportScreens(navController)
     }
 }
+
+private fun NavController.viewScan(documentId: Long) = navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
 
 /** Goes back to the document when the scan was started from its screen, and to the library otherwise. */
 private fun NavController.finishScan(documentId: Long) {

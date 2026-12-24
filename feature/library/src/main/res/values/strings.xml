@@ -6,6 +6,7 @@
     <string name="library_empty_filter_title">Rien dans cette catégorie</string>
     <string name="library_empty_filter_message">Choisissez une autre catégorie en haut de l’écran.</string>
     <string name="library_scan">Scanner</string>
+    <string name="library_export">Exporter</string>
     <string name="library_categories">Catégories</string>
     <string name="library_filter_all">Tous</string>
     <string name="library_open">Ouvrir</string>

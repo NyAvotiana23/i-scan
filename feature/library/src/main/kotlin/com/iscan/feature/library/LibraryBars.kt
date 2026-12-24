@@ -34,7 +34,10 @@ import com.iscan.core.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LibraryTopBar(onCategories: () -> Unit) {
+internal fun LibraryTopBar(
+    onExport: () -> Unit,
+    onCategories: () -> Unit,
+) {
     var isMenuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.library_title), Modifier.semantics { heading() }) },
@@ -46,6 +49,14 @@ internal fun LibraryTopBar(onCategories: () -> Unit) {
                     onClick = { isMenuOpen = true },
                 )
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.library_export)) },
+                        leadingIcon = { Icon(painterResource(UiR.drawable.ui_file_export), contentDescription = null) },
+                        onClick = {
+                            isMenuOpen = false
+                            onExport()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.library_categories)) },
                         leadingIcon = { Icon(painterResource(UiR.drawable.ui_category), contentDescription = null) },
@@ -65,6 +76,7 @@ internal fun LibraryTopBar(onCategories: () -> Unit) {
 internal fun SelectionTopBar(
     count: Int,
     onClose: () -> Unit,
+    onExport: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -79,6 +91,7 @@ internal fun SelectionTopBar(
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.library_clear_selection), onClose)
         },
         actions = {
+            ActionIcon(UiR.drawable.ui_file_export, stringResource(R.string.library_export), onExport)
             ActionIcon(UiR.drawable.ui_drive_file_move, stringResource(UiR.string.ui_change_category), onMove)
             ActionIcon(UiR.drawable.ui_delete, stringResource(UiR.string.ui_delete), onDelete)
         },

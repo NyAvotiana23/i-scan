@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.export.provisional.FakeExportService
 import com.iscan.core.model.ScanResult
 import com.iscan.core.scanner.FakeDocumentScanner
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -41,6 +42,9 @@ class ScreenshotTest {
 
     @Inject
     lateinit var scanner: FakeDocumentScanner
+
+    @Inject
+    lateinit var exports: FakeExportService
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -78,6 +82,7 @@ class ScreenshotTest {
             scanSamples()
             library()
             details()
+            ExportTour(context, compose, exports, ::capture).run()
             categories()
             problem()
         }

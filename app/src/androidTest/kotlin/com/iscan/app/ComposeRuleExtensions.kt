@@ -22,8 +22,9 @@ fun ComposeTestRule.awaitText(
     substring: Boolean = false,
 ): SemanticsNodeInteraction = await(hasText(text, substring = substring))
 
+/** Never a text field: the one of a form being closed can hold the same text as the next screen. */
 fun ComposeTestRule.tap(text: String) {
-    awaitText(text).performClick()
+    await(hasText(text) and !hasSetTextAction()).performClick()
 }
 
 fun ComposeTestRule.tapIcon(description: String) {

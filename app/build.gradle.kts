@@ -19,11 +19,13 @@ android {
 dependencies {
     // Their Hilt modules are only found if the application sees them.
     implementation(project(":core:database"))
+    implementation(project(":core:export"))
     implementation(project(":core:model"))
     implementation(project(":core:scanner"))
     implementation(project(":core:storage"))
     implementation(project(":feature:category"))
     implementation(project(":feature:document"))
+    implementation(project(":feature:export"))
     implementation(project(":feature:library"))
     implementation(project(":feature:scan"))
     implementation(libs.androidx.activity.compose)

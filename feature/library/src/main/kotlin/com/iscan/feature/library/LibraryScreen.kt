@@ -35,6 +35,7 @@ private enum class LibraryDialog { DELETE, MOVE }
 internal fun LibraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
+    onExport: (Set<Long>) -> Unit,
     onCategories: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -49,11 +50,12 @@ internal fun LibraryScreen(
                 SelectionTopBar(
                     count = state?.selection.orEmpty().size,
                     onClose = viewModel::clearSelection,
+                    onExport = { onExport(state?.selection.orEmpty()) },
                     onMove = { dialog = LibraryDialog.MOVE },
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
             } else {
-                LibraryTopBar(onCategories)
+                LibraryTopBar(onExport = { onExport(emptySet()) }, onCategories = onCategories)
             }
         },
         bottomBar = {
