@@ -1,5 +1,6 @@
 package com.iscan.core.ocr
 
+import android.database.SQLException
 import com.iscan.core.model.DetectedCode
 import com.iscan.core.model.ImageQuality
 import com.iscan.core.model.OcrTask
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OcrProcessorTest {
@@ -82,6 +84,20 @@ class OcrProcessorTest {
             )
         }
 
+    @Test
+    fun aFullPhoneIsNotAFailureOfTheImage() =
+        runTest {
+            queue += OcrTask.Read(1, "a")
+            saveError = SQLException()
+
+            val error = runCatching { processor.run() }.exceptionOrNull()
+
+            assertTrue(error is SQLException)
+            assertEquals(listOf("recover", "release 1"), events)
+        }
+
+    private var saveError: SQLException? = null
+
     private inner class Tasks : OcrTaskStore {
         override suspend fun recover() {
             events += "recover"
@@ -94,6 +110,7 @@ class OcrProcessorTest {
             text: RecognizedText,
             codes: List<DetectedCode>,
         ) {
+            saveError?.let { throw it }
             events += "save $imageId ${text.text}"
         }
 

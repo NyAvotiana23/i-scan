@@ -1,5 +1,6 @@
 package com.iscan.core.ocr
 
+import android.database.SQLException
 import android.util.Log
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.OcrTask
@@ -28,26 +29,34 @@ internal class OcrProcessor
         suspend fun run() {
             tasks.recover()
             while (true) {
-                when (val task = tasks.next() ?: break) {
-                    is OcrTask.Read -> read(task)
-                    is OcrTask.Reduce -> reduce(task)
-                    is OcrTask.Extract -> tasks.extract(task.imageId)
+                val task = tasks.next() ?: break
+                try {
+                    perform(task)
+                } catch (e: CancellationException) {
+                    // The system stopped the work: this is not a failure of the image.
+                    withContext(NonCancellable) { tasks.release(task.imageId) }
+                    throw e
+                } catch (e: SQLException) {
+                    // Such as a full phone: the image has nothing to do with it either.
+                    tasks.release(task.imageId)
+                    throw e
                 }
             }
         }
 
+        private suspend fun perform(task: OcrTask) =
+            when (task) {
+                is OcrTask.Read -> read(task)
+                is OcrTask.Reduce -> reduce(task)
+                is OcrTask.Extract -> tasks.extract(task.imageId)
+            }
+
         private suspend fun read(task: OcrTask.Read) {
-            try {
-                val reading = recognize(task)
-                if (reading == null) {
-                    tasks.fail(task.imageId)
-                } else {
-                    tasks.saveReading(task.imageId, reading.text, reading.codes)
-                }
-            } catch (e: CancellationException) {
-                // The system stopped the work: this is not a failure of the image.
-                withContext(NonCancellable) { tasks.release(task.imageId) }
-                throw e
+            val reading = recognize(task)
+            if (reading == null) {
+                tasks.fail(task.imageId)
+            } else {
+                tasks.saveReading(task.imageId, reading.text, reading.codes)
             }
         }
 

@@ -42,7 +42,7 @@ class MlKitRecognitionEngineTest {
             assertEquals("Boulangerie Martin\n01 23 45 67 89", text.text)
             text.lines.forEach { line ->
                 assertTrue("${line.box}", line.box.x in 0f..0.2f && line.box.width > 0f && line.box.height > 0f)
-                assertTrue("${line.confidence}", line.confidence?.let { it in 0f..1f } ?: true)
+                assertTrue("${line.confidence}", checkNotNull(line.confidence) in 0f..1f)
             }
             assertTrue(text.lines[0].box.y < text.lines[1].box.y)
         }

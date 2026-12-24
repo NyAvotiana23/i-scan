@@ -83,7 +83,8 @@ private fun Text.toLines(
                 block = blockIndex,
                 line = lineIndex,
                 text = line.text,
-                confidence = line.confidence,
+                // Zero means that the engine gives none.
+                confidence = line.confidence.takeIf { it > 0f },
                 box = line.boundingBox.relativeTo(width, height),
             )
         }
