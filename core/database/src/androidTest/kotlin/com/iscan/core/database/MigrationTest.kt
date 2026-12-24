@@ -96,8 +96,7 @@ class MigrationTest {
                 close()
             }
 
-            helper.runMigrationsAndValidate(IScanDatabase.VERSION, IScanDatabase.MIGRATIONS).close()
-
+            // Migrated by the application itself: the helper does not create the triggers of the search index.
             val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
             val summaries = database.documents().observeSummaries(null).first()
             val files = database.images().allFileNames()
