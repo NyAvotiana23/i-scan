@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only in the build that checks the code optimized by R8. -->
+    <instrumentation
+        android:name="com.iscan.app.SelfCheck"
+        android:targetPackage="com.iscan.app.minified" />
+
+</manifest>

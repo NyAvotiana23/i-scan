@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,6 +43,7 @@ internal fun PageListScreen(
     onPage: (partId: Long) -> Unit,
     onContinue: () -> Unit,
     menu: @Composable () -> Unit,
+    gridState: LazyGridState = rememberLazyGridState(),
 ) {
     Scaffold(
         topBar = { BackTopBar(document.title(), onBack, subtitle = document.subtitle(), actions = { menu() }) },
@@ -57,6 +60,7 @@ internal fun PageListScreen(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(PAGE_MIN_WIDTH),
             modifier = Modifier.padding(padding).fillMaxSize(),
+            state = gridState,
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

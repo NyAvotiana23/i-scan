@@ -37,6 +37,10 @@
     <string name="ui_label_no_text">Sans texte</string>
     <string name="ui_label_error">Lecture impossible</string>
 
+    <string name="ui_discard">Abandonner</string>
+    <string name="ui_discard_title">Abandonner ce scan ?</string>
+    <string name="ui_discard_message">Ses images seront effacées du téléphone.</string>
+
     <string name="ui_error_title">Action impossible</string>
     <string name="ui_error_category_missing">Cette catégorie n’existe plus. Choisissez-en une autre.</string>
     <string name="ui_error_document_missing">Ce document n’existe plus. Revenez à la liste.</string>

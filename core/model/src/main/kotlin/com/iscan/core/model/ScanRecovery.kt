@@ -20,8 +20,8 @@ interface ScanRecovery {
     /** Finishes interrupted saves, then removes useless files; called when the application starts. */
     suspend fun resumeAtStartup()
 
-    /** Tries again to save every pending scan. */
-    suspend fun retry()
+    /** Tries again to save a pending scan, and the older ones that it waits for. */
+    suspend fun retry(batchId: BatchId)
 
     /** Gives up a pending scan and deletes its images. */
     suspend fun discard(batchId: BatchId)

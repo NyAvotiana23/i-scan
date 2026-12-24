@@ -2,7 +2,6 @@ package com.iscan.app
 
 import android.content.Context
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -122,8 +121,6 @@ class ExportTour(
 
     /** Scrolls to a choice of the form, then taps it. */
     private fun reach(text: String) {
-        compose.awaitText("12 documents", substring = true)
-        compose.await(hasScrollAction())
         compose.await(hasText(text) and !hasSetTextAction()).performScrollTo().performClick()
     }
 

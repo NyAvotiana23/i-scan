@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -15,10 +17,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.iscan.core.export.provisional.FakeExportService
+import com.iscan.core.model.ImageStore
+import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.ScanResult
 import com.iscan.core.scanner.FakeDocumentScanner
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +50,12 @@ class ScreenshotTest {
 
     @Inject
     lateinit var exports: FakeExportService
+
+    @Inject
+    lateinit var store: ImageStore
+
+    @Inject
+    lateinit var recovery: ScanRecovery
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -81,6 +92,7 @@ class ScreenshotTest {
             capture("accueil-vide")
             scanSamples()
             library()
+            pendingScans()
             details()
             ExportTour(context, compose, exports, ::capture).run()
             categories()
@@ -121,6 +133,17 @@ class ScreenshotTest {
         capture("suppression")
         compose.tap("Annuler")
         compose.tapIcon("Quitter la sélection")
+    }
+
+    private fun pendingScans() {
+        runBlocking { recovery.leaveTwoPending(store, context.scanOf(CARD_FRONT)) }
+        compose.awaitText("Scan en attente 1/2.", substring = true)
+        capture("scans-en-attente")
+        compose.onAllNodesWithText("Abandonner").onFirst().performClick()
+        compose.awaitText("Abandonner ce scan ?")
+        capture("abandon")
+        compose.tap("Annuler")
+        runBlocking { recovery.pending.value.forEach { recovery.discard(it.batchId) } }
     }
 
     private fun details() {

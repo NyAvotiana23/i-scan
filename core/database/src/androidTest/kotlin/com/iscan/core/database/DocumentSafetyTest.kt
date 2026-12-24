@@ -131,7 +131,7 @@ class DocumentSafetyTest {
 
             sql("DROP TRIGGER failure")
             db.deleteSources()
-            db.recovery.retry()
+            db.recovery.retry(batch)
 
             assertTrue(
                 db.recovery.pending.value

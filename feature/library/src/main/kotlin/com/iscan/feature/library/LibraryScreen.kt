@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,12 +26,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.CategoryPickerDialog
 import com.iscan.core.ui.DeleteDialog
+import com.iscan.core.ui.DiscardScanDialog
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.documentErrorMessage
 import com.iscan.core.ui.R as UiR
+
+private const val HEIGHT_BELOW_NOTICES = 0.6f
 
 private enum class LibraryDialog { DELETE, MOVE }
 
@@ -81,38 +88,79 @@ private fun LibraryContent(
     onDocument: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
+    var discarding by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
+
     Column(modifier.fillMaxSize()) {
-        InterruptedNotices(viewModel)
         if (state.filters.isNotEmpty()) {
             CategoryFilters(state.filters, state.filter, viewModel::filterBy)
         }
-        if (state.documents.isEmpty()) {
-            EmptyLibrary(isFiltered = state.filter != null)
-        } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
-                items(state.documents, key = { it.id }) { document ->
-                    DocumentRow(
-                        document = document,
-                        isSelected = document.id in state.selection,
-                        isSelecting = state.isSelecting,
-                        onOpen = onDocument,
-                        onToggle = viewModel::toggle,
-                        modifier = Modifier.animateItem(),
-                    )
+        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+            interruptedNotices(
+                interrupted = interrupted,
+                onDismissRecovered = viewModel::dismissRecovered,
+                onRetry = viewModel::retryInterrupted,
+                onDiscard = { discarding = it.value },
+            )
+            if (state.documents.isEmpty()) {
+                item {
+                    EmptyLibrary(state.filter != null, Modifier.fillParentMaxHeight(interrupted.shareLeft))
                 }
             }
+            items(state.documents, key = { it.id }) { document ->
+                DocumentRow(
+                    document = document,
+                    isSelected = document.id in state.selection,
+                    isSelecting = state.isSelecting,
+                    onOpen = onDocument,
+                    onToggle = viewModel::toggle,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+    // Closes by itself if the scan was saved in the meantime.
+    interrupted.pending.firstOrNull { it.batchId.value == discarding }?.let { scan ->
+        DiscardScanDialog(
+            onConfirm = { viewModel.discardInterrupted(scan.batchId) },
+            onDismiss = { discarding = null },
+        )
+    }
+}
+
+/** Share of the screen for the empty message: it stays visible under one or two notices. */
+private val InterruptedScans.shareLeft: Float
+    get() = if (firstKey == null) 1f else HEIGHT_BELOW_NOTICES
+
+/** Without this, a list at the top would follow its first item down and hide what was just added above. */
+@Composable
+private fun StayAtTop(
+    listState: LazyListState,
+    firstKey: Any?,
+) {
+    val previousKey = remember { mutableStateOf(firstKey) }
+    SideEffect {
+        if (previousKey.value != firstKey) {
+            previousKey.value = firstKey
+            if (listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0)
         }
     }
 }
 
 @Composable
-private fun EmptyLibrary(isFiltered: Boolean) {
+private fun EmptyLibrary(
+    isFiltered: Boolean,
+    modifier: Modifier = Modifier,
+) {
     MessageState(
         icon = if (isFiltered) UiR.drawable.ui_category else R.drawable.library_empty,
         title =
             stringResource(if (isFiltered) R.string.library_empty_filter_title else R.string.library_empty_title),
         message =
             stringResource(if (isFiltered) R.string.library_empty_filter_message else R.string.library_empty_message),
+        modifier = modifier,
     )
 }
 

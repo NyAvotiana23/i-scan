@@ -30,15 +30,18 @@ internal data class PromptEditRoute(
 )
 
 /** Every screen of this module. The lists of prompts and presets, and the columns, can be opened from anywhere. */
-fun NavGraphBuilder.exportScreens(navController: NavController) {
-    val back: () -> Unit = { navController.popBackStack() }
+fun NavGraphBuilder.exportScreens(
+    navController: NavController,
+    open: (Any) -> Unit,
+    back: () -> Unit,
+) {
     composable<ExportRoute> {
         ExportScreen(
             ExportLinks(
                 back = back,
-                columns = { navController.navigate(ExportColumnsRoute) },
-                prompts = { navController.navigate(PromptListRoute) },
-                presets = { navController.navigate(PresetListRoute) },
+                columns = { open(ExportColumnsRoute) },
+                prompts = { open(PromptListRoute) },
+                presets = { open(PresetListRoute) },
             ),
         )
     }
@@ -48,14 +51,17 @@ fun NavGraphBuilder.exportScreens(navController: NavController) {
         val copyName = stringResource(R.string.export_prompt_copy_name)
         PromptListScreen(
             onBack = back,
-            onNew = { navController.navigate(PromptEditRoute()) },
-            onEdit = { navController.navigate(PromptEditRoute(promptId = it.id)) },
+            onNew = { open(PromptEditRoute()) },
+            onEdit = { open(PromptEditRoute(promptId = it.id)) },
             onDuplicate = {
-                navController.navigate(PromptEditRoute(copyOf = it.id, name = copyName.format(it.name)))
+                open(PromptEditRoute(copyOf = it.id, name = copyName.format(it.name)))
             },
         )
     }
-    composable<PromptEditRoute> { PromptEditScreen(back) }
+    composable<PromptEditRoute> {
+        // Also closes by itself once saved: it names its route, so that nothing else can be closed in its place.
+        PromptEditScreen(onBack = { navController.popBackStack<PromptEditRoute>(inclusive = true) })
+    }
 }
 
 /** Where the export screen leads. */

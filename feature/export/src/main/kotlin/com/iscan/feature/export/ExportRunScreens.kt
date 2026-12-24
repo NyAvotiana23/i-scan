@@ -54,7 +54,13 @@ internal fun RunningScreen(
 ) {
     ProgressScreen(
         title = stringResource(R.string.export_running_title),
-        message = stringResource(R.string.export_running_images, state.imagesDone, state.imageCount),
+        message =
+            pluralStringResource(
+                R.plurals.export_running_images,
+                state.imageCount,
+                state.imagesDone,
+                state.imageCount,
+            ),
         progress = if (state.imageCount > 0) state.imagesDone.toFloat() / state.imageCount else null,
         onCancel = onCancel,
         onBack = onBack,

@@ -48,5 +48,13 @@ android {
             ndk.abiFilters += setOf("arm64-v8a", "armeabi-v7a")
             signingConfig = signingConfigs.findByName("release")
         }
+        // The release code as R8 leaves it, on the emulator of the CI. Never published.
+        create("minified") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".minified"
+            matchingFallbacks += "release"
+            ndk.abiFilters += "x86_64"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 }

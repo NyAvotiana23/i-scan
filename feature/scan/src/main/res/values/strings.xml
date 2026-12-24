@@ -29,6 +29,7 @@
 
     <string name="scan_not_saved_title">Scan non enregistré</string>
     <string name="scan_again">Refaire le scan</string>
+    <string name="scan_later">Plus tard</string>
     <string name="scan_discard">Abandonner ce scan</string>
     <string name="scan_target_missing">Cet élément est complet ou n’existe plus. Revenez en arrière et choisissez-en un autre.</string>
 

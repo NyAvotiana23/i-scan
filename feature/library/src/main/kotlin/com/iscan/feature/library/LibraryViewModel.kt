@@ -3,6 +3,7 @@ package com.iscan.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.Category
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.DocumentError
@@ -89,12 +90,12 @@ internal class LibraryViewModel
                 InterruptedScans(pending, recovered.size)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), InterruptedScans())
 
-        fun retryInterrupted() {
-            viewModelScope.launch { recovery.retry() }
+        fun retryInterrupted(batchId: BatchId) {
+            viewModelScope.launch { recovery.retry(batchId) }
         }
 
-        fun discardInterrupted() {
-            viewModelScope.launch { recovery.pending.value.forEach { recovery.discard(it.batchId) } }
+        fun discardInterrupted(batchId: BatchId) {
+            viewModelScope.launch { recovery.discard(batchId) }
         }
 
         fun dismissRecovered() {
