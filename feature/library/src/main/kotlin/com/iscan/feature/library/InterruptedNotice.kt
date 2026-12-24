@@ -43,13 +43,14 @@ internal fun InterruptedNotices(viewModel: LibraryViewModel) {
     if (pending.isEmpty()) return
     val title = pluralStringResource(R.plurals.library_pending, pending.size, pending.size)
     Notice("$title ${stringResource(storageErrorText(pending.first().cause))}") {
-        TextButton({ isDiscarding = true }) { Text(stringResource(UiR.string.ui_delete)) }
+        TextButton({ isDiscarding = true }) { Text(stringResource(R.string.library_discard)) }
         TextButton(viewModel::retryInterrupted) { Text(stringResource(UiR.string.ui_retry)) }
     }
     if (isDiscarding) {
         DeleteDialog(
             title = pluralStringResource(R.plurals.library_discard_title, pending.size, pending.size),
             message = stringResource(R.string.library_discard_message),
+            confirmLabel = stringResource(R.string.library_discard),
             onConfirm = {
                 isDiscarding = false
                 viewModel.discardInterrupted()

@@ -31,6 +31,7 @@ fun DeleteDialog(
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    confirmLabel: String = stringResource(R.string.ui_delete),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -40,7 +41,7 @@ fun DeleteDialog(
             TextButton(
                 onClick = onConfirm,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.ui_delete)) }
+            ) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )

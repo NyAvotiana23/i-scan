@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -37,7 +36,6 @@ import com.iscan.core.ui.drawable
 import com.iscan.core.ui.R as UiR
 
 private val CARD_MIN_WIDTH = 152.dp
-private val CARD_MIN_HEIGHT = 132.dp
 
 @Composable
 internal fun CategoryPanelScreen(
@@ -124,11 +122,9 @@ private fun CardContent(
     icon: Int,
     text: String,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth().heightIn(min = CARD_MIN_HEIGHT).padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(40.dp))
-        Text(text, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+        // Two lines everywhere keep the cards of a row the same height.
+        Text(text, Modifier.padding(top = 12.dp), minLines = 2, style = MaterialTheme.typography.titleMedium)
     }
 }
