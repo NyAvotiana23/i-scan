@@ -54,7 +54,7 @@ internal fun FilesStep(
         bottomBar = {
             BottomActions {
                 OutlinedButton(onFiles, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.import_choose_files))
+                    Text(stringResource(R.string.import_choose_files), textAlign = TextAlign.Center)
                 }
                 PrimaryAction(
                     text = stringResource(R.string.import_choose_photos),

@@ -82,8 +82,9 @@ private fun DraftTexts(
         Text(
             text =
                 document.pages
-                    .first()
-                    .file.name,
+                    .map { it.file.name }
+                    .distinct()
+                    .joinToString(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

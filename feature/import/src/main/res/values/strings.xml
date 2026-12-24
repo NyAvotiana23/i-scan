@@ -14,7 +14,7 @@
         <item quantity="other">%1$d fichiers sur %2$d</item>
     </plurals>
     <string name="import_nothing_title">Aucun fichier lisible</string>
-    <string name="import_category_title">Dans quelle catégorie ?</string>
+    <string name="import_category_title">Quelle catégorie ?</string>
 
     <string name="import_preview_title">Aperçu de l’import</string>
     <string name="import_change_grouping">Changer le regroupement</string>

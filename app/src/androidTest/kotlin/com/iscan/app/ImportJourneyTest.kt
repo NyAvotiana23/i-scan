@@ -47,6 +47,7 @@ class ImportJourneyTest {
             compose.tap("Changer le regroupement")
             compose.tap("Plusieurs images = un document")
             compose.tap("Appliquer")
+            compose.awaitText("scan 1.jpg, scan 2.jpg").assertIsDisplayed()
             compose.tap("Importer 2 documents")
 
             compose.awaitText("2 documents importés", substring = true).assertIsDisplayed()

@@ -25,7 +25,7 @@ class ImportTour(
         compose.awaitText("Choisir des photos")
         capture("import-fichiers")
         compose.tap("Choisir des fichiers ou des PDF")
-        compose.awaitText("Dans quelle catégorie ?")
+        compose.awaitText("Quelle catégorie ?")
         capture("import-categorie")
         compose.tap("Carte de visite")
         compose.awaitText("Combien de pages par document ?")

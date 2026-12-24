@@ -43,7 +43,7 @@ internal class ContentImportFileReader
         private suspend fun read(uri: ImageUri): Outcome<ImportFile, FailedFile> {
             // Some applications give a content but no details: the file is still usable.
             val details = (importing { queryDetails(uri) } as? Outcome.Success)?.value
-            val name = details?.name ?: uri.value.substringAfterLast('/')
+            val name = details?.name ?: uri.value.toUri().lastPathSegment?.substringAfterLast('/') ?: uri.value
             return when (val result = importing { inspect(uri, name, details?.date) }) {
                 is Outcome.Success -> result
                 is Outcome.Failure -> Outcome.Failure(FailedFile(uri, name, result.error))
