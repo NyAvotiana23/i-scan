@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Noms de départ des catégories fournies. L'utilisateur peut ensuite les changer. -->
+    <string name="category_seed_card">Carte de visite</string>
+    <string name="category_seed_flyer">Flyer</string>
+    <string name="category_seed_book">Livre de salon</string>
+</resources>

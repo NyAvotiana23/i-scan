@@ -26,18 +26,21 @@ interface DocumentRepository {
     suspend fun addParts(
         documentId: Long,
         images: List<ImageUri>,
+        source: DocumentSource = DocumentSource.SCAN,
     ): Outcome<Unit, DocumentError>
 
     /** Adds an image to a face or page that did not fit in a single photo. */
     suspend fun addImage(
         partId: Long,
         image: ImageUri,
+        source: DocumentSource = DocumentSource.SCAN,
     ): Outcome<Unit, DocumentError>
 
     /** Replaces all the images of a face or page with a new scan. */
     suspend fun replacePart(
         partId: Long,
         image: ImageUri,
+        source: DocumentSource = DocumentSource.SCAN,
     ): Outcome<Unit, DocumentError>
 
     /** Deletes a face or page and closes the gap in the numbering of the others. */

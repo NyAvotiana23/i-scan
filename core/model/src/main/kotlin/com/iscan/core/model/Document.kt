@@ -52,6 +52,7 @@ data class Document(
     val code: String,
     val label: String?,
     val addedAt: ZonedDateTime,
+    /** How the document was created; each image has its own source. */
     val source: DocumentSource,
     /** Faces or pages, in order. */
     val parts: List<Part>,
@@ -87,6 +88,8 @@ data class ScanImage(
     val thumbnail: File,
     val widthPx: Int,
     val heightPx: Int,
+    /** A face of an imported document can be scanned again: its image is then a scan. */
+    val source: DocumentSource,
     val ocrStatus: OcrStatus,
 )
 
