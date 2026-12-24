@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":core:model"))
     implementation(libs.libphonenumber)
     implementation(libs.re2j)
 

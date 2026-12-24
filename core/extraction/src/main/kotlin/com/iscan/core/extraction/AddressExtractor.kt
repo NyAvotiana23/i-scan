@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 // Mainland, Corsica and overseas. 980 is Monaco; 96 and 99 are not used for towns.
 private const val POSTAL_CODE = "(?:0[1-9]|[1-8][0-9]|9[0-5])[0-9]{3}|97[1-8][0-9]{2}|98[678][0-9]{2}"
 private const val PARTICLE = "(?:de|du|des|d|la|le|les|l|sur|sous|en|et|lès|lez|aux|au|à|près)"

@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private val iban = Regex("(?<![\\p{L}0-9])[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?(?![\\p{L}0-9])")
 
 class PhoneExtractor(

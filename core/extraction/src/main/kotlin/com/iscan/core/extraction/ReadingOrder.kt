@@ -1,5 +1,6 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.RelativeBox
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -24,3 +25,5 @@ private fun isSameLine(
     first: RelativeBox,
     second: RelativeBox,
 ): Boolean = abs(first.centerY - second.centerY) < LINE_TOLERANCE * min(first.height, second.height)
+
+private val RelativeBox.centerY: Float get() = y + height / 2

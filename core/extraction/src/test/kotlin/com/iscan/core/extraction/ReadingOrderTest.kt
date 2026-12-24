@@ -1,5 +1,6 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.RelativeBox
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

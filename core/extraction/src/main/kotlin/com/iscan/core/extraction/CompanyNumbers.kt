@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private const val SEPARATOR = "[ .\\u00A0\\u202F-]{0,2}"
 private const val SIREN_DIGITS = "[0-9]{3}$SEPARATOR[0-9]{3}$SEPARATOR[0-9]{3}"
 private const val NIC_DIGITS = "(?:[0-9]{5}|[0-9]{3}$SEPARATOR[0-9]{2}|[0-9]{2}$SEPARATOR[0-9]{3})"

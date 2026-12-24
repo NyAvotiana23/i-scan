@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.CustomFieldError
+
 private val separators = Regex("(?:$SPACE|[=:–-]|n?$SPACE?[°º])*")
 private val anySpaces = Regex("$SPACE+")
 private const val KEYWORD_PUNCTUATION = " :-\u00A0\u202F\t"

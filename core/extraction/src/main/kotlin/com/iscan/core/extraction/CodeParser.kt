@@ -1,5 +1,6 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
 import java.net.URLDecoder
 
 /** Reads the QR codes that carry contact details. Any other content gives no value. */

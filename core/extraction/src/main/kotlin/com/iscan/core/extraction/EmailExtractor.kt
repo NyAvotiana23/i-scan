@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private const val LOCAL_PART = "[A-Za-z0-9_](?:[A-Za-z0-9._%+-]{0,62}[A-Za-z0-9_+-])?"
 
 // An accented letter next to the match means that the address was cut: « éric@… » is not « ric@… ».

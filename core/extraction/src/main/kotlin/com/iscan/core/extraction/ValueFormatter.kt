@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private const val GROUP = 3
 private const val SIREN_LENGTH = 9
 private const val SIRET_LENGTH = 14

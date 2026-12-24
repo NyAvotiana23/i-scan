@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 /** Checks a value typed by the user. The result is a warning: it never prevents saving. */
 class FormatChecker(
     private val phoneNumbers: PhoneNumbers,

@@ -1,12 +1,13 @@
 package com.iscan.core.extraction
 
-import com.iscan.core.extraction.FieldType.ADDRESS
-import com.iscan.core.extraction.FieldType.EMAIL
-import com.iscan.core.extraction.FieldType.PHONE
-import com.iscan.core.extraction.FieldType.SIRET
-import com.iscan.core.extraction.FieldType.SOCIAL
-import com.iscan.core.extraction.FieldType.VAT
-import com.iscan.core.extraction.FieldType.WEBSITE
+import com.iscan.core.model.FieldType
+import com.iscan.core.model.FieldType.ADDRESS
+import com.iscan.core.model.FieldType.EMAIL
+import com.iscan.core.model.FieldType.PHONE
+import com.iscan.core.model.FieldType.SIRET
+import com.iscan.core.model.FieldType.SOCIAL
+import com.iscan.core.model.FieldType.VAT
+import com.iscan.core.model.FieldType.WEBSITE
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

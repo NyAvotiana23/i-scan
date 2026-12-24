@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 /**
  * @property labels names printed before an identifier.
  * @property profile address of a profile, up to its identifier.

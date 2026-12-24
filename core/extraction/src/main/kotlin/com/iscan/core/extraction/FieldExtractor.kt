@@ -1,7 +1,6 @@
 package com.iscan.core.extraction
 
-/** Built-in fields. The caller stores and exports them; this module only fills them. */
-enum class FieldType { EMAIL, PHONE, WEBSITE, SIRET, SIREN, VAT, ADDRESS, SOCIAL }
+import com.iscan.core.model.FieldType
 
 /** Text (or code content) to read. [id] is chosen by the caller and copied into every result. */
 data class SourceText(

@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private const val DIGIT = "(?:[ .\\u00A0\\u202F-]?[0-9])"
 private const val VAT_START = "(?<![\\p{L}0-9])"
 private const val VAT_END = "(?![\\p{L}0-9]|[ .\\u00A0\\u202F-][0-9])"

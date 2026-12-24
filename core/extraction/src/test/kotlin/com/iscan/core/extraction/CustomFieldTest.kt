@@ -1,7 +1,9 @@
 package com.iscan.core.extraction
 
-import com.iscan.core.extraction.CustomFieldDefinition.Expression
-import com.iscan.core.extraction.CustomFieldDefinition.Keywords
+import com.iscan.core.model.CustomFieldDefinition
+import com.iscan.core.model.CustomFieldDefinition.Expression
+import com.iscan.core.model.CustomFieldDefinition.Keywords
+import com.iscan.core.model.CustomFieldError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

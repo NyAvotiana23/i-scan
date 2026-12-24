@@ -1,5 +1,7 @@
 package com.iscan.core.extraction
 
+import com.iscan.core.model.FieldType
+
 private const val MIN_LABEL_LENGTH = 2
 
 // « wwww. », « vvww. »: the address was misread, the rest of it cannot be trusted.
