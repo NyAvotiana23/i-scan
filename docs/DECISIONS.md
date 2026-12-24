@@ -34,6 +34,16 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Téléphones du CSV :** seuls les numéros français sont mis en forme, sans libphonenumber. Les autres restent tels quels.
 - **TXT, mode pages :** les champs suivent leur page, sous `[CHAMPS PAGE 1]`. Sans aucune valeur, le bloc des champs est absent.
 
+### Écrans d'export
+
+- **Un seul écran** pour les choix, la progression et le résultat : il n'y a qu'un export à la fois, et rouvrir l'écran montre où il en est. Quitter la progression ne l'arrête pas.
+- **Prompt présélectionné** d'après les catégories réellement présentes dans l'export, et non d'après le filtre : une sélection de flyers prend le prompt des flyers.
+- **Modèles :** ils gardent des catégories, pas une période ni une sélection. Un modèle dont toutes les catégories ont été supprimées n'exporte rien, au lieu de tout exporter. Le lancer demande un appui, plus un second s'il reste des textes à lire.
+- **Colonnes et taille des lots :** le dernier choix est gardé pour l'export suivant. Tant que les colonnes sont celles par défaut, un nouveau champ personnalisé s'y ajoute.
+- **Rétablir l'original** remplit le champ sans enregistrer : on peut encore revenir en arrière.
+- **Plusieurs lots** s'enregistrent dans un dossier choisi, un fichier seul sous un nom choisi.
+- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Les fichiers sont supprimés au début de l'export suivant, car l'application qui les reçoit peut encore être en train de les lire.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :

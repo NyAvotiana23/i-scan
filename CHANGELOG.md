@@ -9,6 +9,8 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 ### Ajouté
 
 - Moteur d'export ZIP, CSV, TXT et JSON, pas encore relié à l'interface.
+- Écrans d'export : documents, contenu, lots, colonnes et prompt, modèles relancés en un appui, puis copie du prompt, enregistrement et partage.
+- Gestion des prompts, avec un prompt par catégorie et le retour au texte d'origine.
 - Base locale des documents, avec les catégories Carte de visite, Flyer et Livre de salon, et les catégories personnelles.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
 - Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Un enregistrement interrompu est repris au démarrage suivant, et une image illisible ne fait pas perdre les autres.
