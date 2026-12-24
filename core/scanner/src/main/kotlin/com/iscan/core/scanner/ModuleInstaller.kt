@@ -13,7 +13,10 @@ import kotlinx.coroutines.tasks.await
 
 private const val PERCENT = 100
 
-internal class ModuleDownloadException : Exception("Google Play services could not download the scanner")
+/** [errorCode] is one of `ModuleInstallStatusCodes`. */
+internal class ModuleDownloadException(
+    val errorCode: Int,
+) : Exception("Google Play services could not download the scanner")
 
 /** Downloads [module], emits the progress in percent (null while unknown), then completes or fails. */
 internal fun ModuleInstallClient.download(module: OptionalModuleApi): Flow<Int?> =
@@ -21,9 +24,19 @@ internal fun ModuleInstallClient.download(module: OptionalModuleApi): Flow<Int?>
         val listener =
             InstallStatusListener { update ->
                 when (update.installState) {
-                    InstallState.STATE_COMPLETED -> close()
-                    InstallState.STATE_CANCELED, InstallState.STATE_FAILED -> close(ModuleDownloadException())
-                    else -> trySend(update.percent())
+                    InstallState.STATE_COMPLETED -> {
+                        close()
+                    }
+
+                    InstallState.STATE_CANCELED, InstallState.STATE_FAILED -> {
+                        close(
+                            ModuleDownloadException(update.errorCode),
+                        )
+                    }
+
+                    else -> {
+                        trySend(update.percent())
+                    }
                 }
             }
         trySend(null)

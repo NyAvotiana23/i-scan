@@ -10,7 +10,7 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 - Base locale des documents, avec les catégories Carte de visite, Flyer et Livre de salon, et les catégories personnelles.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
-- Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Une interruption ne laisse jamais de document incomplet.
+- Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Un enregistrement interrompu est repris au démarrage suivant, et une image illisible ne fait pas perdre les autres.
 - Accès au scanner de documents de Google, avec un message clair quand il n'est pas disponible.
 - Règles d'extraction des champs, champs personnalisés et noms de documents, pas encore reliées aux écrans.
 
