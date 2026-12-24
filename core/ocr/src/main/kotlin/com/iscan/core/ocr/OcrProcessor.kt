@@ -38,17 +38,34 @@ internal class OcrProcessor
 
         private suspend fun read(task: OcrTask.Read) {
             try {
-                val reading = engine.read(images.imageFile(task.fileName))
-                tasks.saveReading(task.imageId, reading.text, reading.codes)
+                val reading = recognize(task)
+                if (reading == null) {
+                    tasks.fail(task.imageId)
+                } else {
+                    tasks.saveReading(task.imageId, reading.text, reading.codes)
+                }
             } catch (e: CancellationException) {
                 // The system stopped the work: this is not a failure of the image.
                 withContext(NonCancellable) { tasks.release(task.imageId) }
                 throw e
-            } catch (e: RecognitionException) {
-                Log.w(TAG, "Image ${task.imageId} not read: ${e.message}")
-                tasks.fail(task.imageId)
             }
         }
+
+        /** Returns null when the image cannot be read: the queue then goes on with the others. */
+        private suspend fun recognize(task: OcrTask.Read): ImageReading? =
+            try {
+                engine.read(images.imageFile(task.fileName))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RecognitionException) {
+                Log.w(TAG, "Image ${task.imageId} not read: ${e.message}")
+                null
+            } catch (expected: RuntimeException) {
+                // The engine is not ours: whatever it throws must not stop the queue. Only the kind of failure is
+                // logged, because the message could contain what is written on the image.
+                Log.w(TAG, "Image ${task.imageId} not read: ${expected.javaClass.name}")
+                null
+            }
 
         private suspend fun reduce(task: OcrTask.Reduce) {
             val reduced =
