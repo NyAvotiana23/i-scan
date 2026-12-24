@@ -13,13 +13,24 @@ internal class CsvReport(
     private val request: ExportRequest,
     private val maxFaces: Int,
 ) {
-    private val columns = (listOf(StandardColumn.DOCUMENT_ID).minus(request.columns.toSet()) + request.columns).distinct()
+    private val columns =
+        (
+            listOf(
+                StandardColumn.DOCUMENT_ID,
+            ).minus(request.columns.toSet()) + request.columns
+        ).distinct()
 
     fun header(): String =
         BYTE_ORDER_MARK +
             line(
                 columns.flatMap { column ->
-                    if (column == FaceTextColumns) faceNumbers().map { "${column.header}_$it" } else listOf(column.header)
+                    if (column ==
+                        FaceTextColumns
+                    ) {
+                        faceNumbers().map { "${column.header}_$it" }
+                    } else {
+                        listOf(column.header)
+                    }
                 },
             )
 

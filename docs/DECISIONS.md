@@ -22,6 +22,16 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
 - **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
 
+## Export
+
+- **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
+- **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots.
+- **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
+- **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image.
+- **CSV :** `date_ajout` au format `2026-12-05`. Les cellules commençant par une tabulation, un retour à la ligne ou une variante pleine chasse de `=`, `+`, `-`, `@` sont aussi neutralisées ([OWASP](https://owasp.org/www-community/attacks/CSV_Injection)). Un champ personnalisé qui porte le nom d'une colonne fournie devient `champ_<nom>`.
+- **Téléphones du CSV :** seuls les numéros français sont mis en forme, sans libphonenumber. Les autres restent tels quels.
+- **TXT, mode pages :** les champs suivent leur page, sous `[CHAMPS PAGE 1]`. Sans aucune valeur, le bloc des champs est absent.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :

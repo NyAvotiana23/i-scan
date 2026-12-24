@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -47,7 +48,7 @@ class ExporterTest {
         assertEquals(reports + images + metadata, entries.keys)
         assertEquals("jpeg-1", entries["$flyerImage/${BAKERY_IMAGE.fileName}"])
         assertEquals("Le prompt", entries["prompt-recherche.txt"])
-        metadata.forEach { Json.parseToJsonElement(entries.getValue(it)) }
+        metadata.forEach { assertTrue(Json.parseToJsonElement(entries.getValue(it)) is JsonObject) }
         assertEquals(4, entries.getValue("resultats.csv").split("\r\n").count { it.isNotEmpty() })
         assertTrue(entries.getValue("resultats.txt").contains("=== livre-001 | 20261205 | salon ==="))
         assertEquals((1..3).map { ExportProgress(it, 3) }, progress)
@@ -61,7 +62,14 @@ class ExporterTest {
             index["categories"].toString(),
         )
         val paths = index.getValue("documents").jsonArray.flatMap { it.jsonObject.getValue("images") as JsonArray }
-        assertEquals(images, paths.map { it.jsonObject.getValue("fichier").jsonPrimitive.content })
+        assertEquals(
+            images,
+            paths.map {
+                it.jsonObject
+                    .getValue("fichier")
+                    .jsonPrimitive.content
+            },
+        )
     }
 
     @Test
@@ -88,7 +96,11 @@ class ExporterTest {
         val documents =
             files.map { file ->
                 val index = Json.parseToJsonElement(unzip(file).getValue("index.json")).jsonObject
-                index.getValue("documents").jsonArray.map { it.jsonObject.getValue("numero").jsonPrimitive.content }
+                index.getValue("documents").jsonArray.map {
+                    it.jsonObject
+                        .getValue("numero")
+                        .jsonPrimitive.content
+                }
             }
         assertEquals(listOf(listOf("1", "2"), listOf("3", "4"), listOf("5")), documents)
         assertEquals(3, lotCount(5, 2))
@@ -100,7 +112,13 @@ class ExporterTest {
         val broken = image("broken", "x").copy(open = { throw IOException("unreadable") })
         val documents = flowOf(flyer(1), flyer(2).copy(parts = listOf(ExportPart(1, listOf(broken)))))
         assertThrows(IOException::class.java) { export(request(documentsPerLot = 1), summary(2), documents) }
-        assertEquals(emptyList<File>(), folder.root.listFiles().orEmpty().toList())
+        assertEquals(
+            emptyList<File>(),
+            folder.root
+                .listFiles()
+                .orEmpty()
+                .toList(),
+        )
     }
 
     @Test
@@ -116,7 +134,13 @@ class ExporterTest {
             val job = launch { Exporter(folder.root).export(request(), summary(2), documents) }
             started.await()
             job.cancelAndJoin()
-            assertEquals(emptyList<File>(), folder.root.listFiles().orEmpty().toList())
+            assertEquals(
+                emptyList<File>(),
+                folder.root
+                    .listFiles()
+                    .orEmpty()
+                    .toList(),
+            )
         }
 
     @Test
@@ -134,31 +158,36 @@ class ExporterTest {
                         length: Int,
                     ): Int = 1.also { started.complete(Unit) }
                 }
-            val document = flyer(1).copy(parts = listOf(ExportPart(1, listOf(image("a", "a").copy(open = { endless })))))
+            val document =
+                flyer(
+                    1,
+                ).copy(parts = listOf(ExportPart(1, listOf(image("a", "a").copy(open = { endless })))))
             val job = launch { Exporter(folder.root).export(request(), summary(1), flowOf(document)) }
             started.await()
             job.cancelAndJoin()
-            assertEquals(emptyList<File>(), folder.root.listFiles().orEmpty().toList())
+            assertEquals(
+                emptyList<File>(),
+                folder.root
+                    .listFiles()
+                    .orEmpty()
+                    .toList(),
+            )
         }
 
     @Test
-    fun `memory does not grow with the number of documents`() {
-        val text = "0123456789abcdef".repeat(TEXT_REPEATS)
-        var early = 0L
-        var late = 0L
+    fun `does not keep the documents in memory`() {
+        // Together the documents weigh twice the heap: keeping them would end in an OutOfMemoryError.
+        val ballastBytes = (Runtime.getRuntime().maxMemory() / MANY_DOCUMENTS * 2).toInt()
         val documents =
             flow {
-                for (number in 1..MANY_DOCUMENTS) {
-                    // A new string each time: a shared one would hide documents kept in memory.
-                    emit(flyer(number, "$number $text"))
-                    if (number == WARM_UP_DOCUMENTS) early = usedMemory()
+                repeat(MANY_DOCUMENTS) { index ->
+                    val ballast = ByteArray(ballastBytes)
+                    val image = image("flyer-$index", "Texte $index").copy(open = { ballast.inputStream() })
+                    emit(flyer(index).copy(parts = listOf(ExportPart(1, listOf(image)))))
                 }
-                late = usedMemory()
             }
-        export(request(ExportContent.ZIP_WITHOUT_IMAGES), summary(MANY_DOCUMENTS), documents)
-        val textWritten = (MANY_DOCUMENTS - WARM_UP_DOCUMENTS) * text.length.toLong()
-        val growth = late - early
-        assertTrue("Memory grew by $growth bytes for $textWritten bytes of text", growth < textWritten / 4)
+        val files = export(request(ExportContent.ZIP_WITHOUT_IMAGES), summary(MANY_DOCUMENTS), documents)
+        assertEquals(reports.size + MANY_DOCUMENTS, unzip(files.single()).size)
     }
 
     @Test
@@ -188,14 +217,7 @@ class ExporterTest {
             generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes().decodeToString() }
         }
 
-    private fun usedMemory(): Long {
-        System.gc()
-        return with(Runtime.getRuntime()) { totalMemory() - freeMemory() }
-    }
-
     private companion object {
-        const val WARM_UP_DOCUMENTS = 100
-        const val MANY_DOCUMENTS = 2_000
-        const val TEXT_REPEATS = 1_250
+        const val MANY_DOCUMENTS = 500
     }
 }

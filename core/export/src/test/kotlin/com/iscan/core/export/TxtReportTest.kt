@@ -11,7 +11,10 @@ class TxtReportTest {
             BAKERY.copy(
                 parts =
                     listOf(
-                        ExportPart(1, listOf(front.copy(fields = mapOf(ExportField.PHONES to listOf("01 23 45 67 89"))))),
+                        ExportPart(
+                            1,
+                            listOf(front.copy(fields = mapOf(ExportField.PHONES to listOf("01 23 45 67 89")))),
+                        ),
                         ExportPart(2, listOf(image("verso", null, ExportOcrStatus.SANS_TEXTE))),
                     ),
             )

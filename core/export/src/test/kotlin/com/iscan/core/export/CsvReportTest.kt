@@ -19,7 +19,8 @@ class CsvReportTest {
         val expected =
             "flyer-001;Flyer;1;2026-12-05;SCAN;boulangerie-martin;Boulangerie Martin (à vérifier);face-1 | face-2;;" +
                 "01 23 45 67 89;https://exemple.fr;;;;;;https://exemple.fr;B12;;" +
-                "\"Boulangerie Martin\n01 23 45 67 89\";Dos;;non;TERMINE;flyers/20261205_flyer-001_boulangerie-martin\r\n"
+                "\"Boulangerie Martin\n01 23 45 67 89\";Dos;;non;TERMINE;" +
+                "flyers/20261205_flyer-001_boulangerie-martin\r\n"
         val document = BAKERY.copy(parts = BAKERY.parts + ExportPart(2, listOf(image("dos", "Dos"))))
         assertEquals(expected, CsvReport(request(customFields = listOf(STAND)), maxFaces = 2).rows(document))
     }

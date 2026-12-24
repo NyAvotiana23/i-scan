@@ -18,7 +18,13 @@ class JsonReportTest {
         val expected = checkNotNull(javaClass.getResource("/meta-data-ocr.json")).readText()
         val actual = metadata(BAKERY)
         assertEquals(normalise(Json.parseToJsonElement(expected)), normalise(actual))
-        assertEquals(Json.parseToJsonElement(expected).jsonObject.keys.toList(), actual.keys.toList())
+        assertEquals(
+            Json
+                .parseToJsonElement(expected)
+                .jsonObject.keys
+                .toList(),
+            actual.keys.toList(),
+        )
     }
 
     @Test
@@ -33,7 +39,14 @@ class JsonReportTest {
             val block = ExportBlock("x", confidence, 0f, 0f, 1f, 1f)
             val ocr = pending.copy(blocks = listOf(block))
             val blocks = metadata(documentWith(image("a", null).copy(ocr = ocr))).getValue("ocr").jsonObject["blocs"]
-            assertEquals(JsonNull, blocks?.jsonArray?.single()?.jsonObject?.get("confiance"))
+            assertEquals(
+                JsonNull,
+                blocks
+                    ?.jsonArray
+                    ?.single()
+                    ?.jsonObject
+                    ?.get("confiance"),
+            )
         }
     }
 

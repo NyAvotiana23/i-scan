@@ -13,7 +13,8 @@ internal fun formatPhone(
 ): String {
     val digits = value.replace(PHONE_NOISE, "")
     // In another region, ten digits starting with 0 are not a French number.
-    val match = FRENCH_INTERNATIONAL.matchEntire(digits) ?: FRENCH_NATIONAL.matchEntire(digits).takeIf { region == "FR" }
+    val match =
+        FRENCH_INTERNATIONAL.matchEntire(digits) ?: FRENCH_NATIONAL.matchEntire(digits).takeIf { region == "FR" }
     return match?.let { "0${it.groupValues[1]}".chunked(PAIR).joinToString(" ") } ?: value
 }
 

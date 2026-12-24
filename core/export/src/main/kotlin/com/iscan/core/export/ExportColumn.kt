@@ -27,13 +27,21 @@ enum class StandardColumn(
     DOCUMENT_ID("document_id", { it.document.id }),
     CATEGORY("categorie", { it.document.category.name }),
     NUMBER("numero", { it.document.number.toString() }),
-    ADDED_ON("date_ajout", { it.document.addedAt.toLocalDate().toString() }),
+    ADDED_ON("date_ajout", {
+        it.document.addedAt
+            .toLocalDate()
+            .toString()
+    }),
     SOURCE("source", { it.document.source.name }),
     LABEL("libelle", { it.document.label }),
     COMPANY("entreprise", { scope -> scope.companies().joinValues() }),
     PART("partie", { scope -> scope.parts.map { scope.document.partKey(it) }.joinValues() }),
     CODES("codes_qr", { scope -> scope.codes().joinValues() }),
-    FREE_FIELDS("champs_libres", { scope -> scope.edits.freeFields.map { "${it.name}=${it.value}" }.joinValues() }),
+    FREE_FIELDS("champs_libres", { scope ->
+        scope.edits.freeFields
+            .map { "${it.name}=${it.value}" }
+            .joinValues()
+    }),
     PAGE_TEXT("texte_page", { it.pageText() }),
     CORRECTED("corrige_manuellement", { if (it.isCorrected()) "oui" else "non" }),
     OCR_STATUS("statut_ocr", { it.ocrStatus().name }),

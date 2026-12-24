@@ -55,24 +55,24 @@ class Exporter(
         documents: Flow<ExportDocument>,
         steps: ExportSteps,
     ): List<File> =
-            when (request.content) {
-                ExportContent.CSV -> {
-                    val report = CsvReport(request, steps.summary.maxFaces)
-                    writeText(File(work, request.fileName(null)), report.header(), documents, steps, report::rows)
-                }
+        when (request.content) {
+            ExportContent.CSV -> {
+                val report = CsvReport(request, steps.summary.maxFaces)
+                writeText(File(work, request.fileName(null)), report.header(), documents, steps, report::rows)
+            }
 
-                ExportContent.TXT -> {
-                    val report = TxtReport(request.customFields)
-                    writeText(File(work, request.fileName(null)), "", documents, steps, report::section)
-                }
+            ExportContent.TXT -> {
+                val report = TxtReport(request.customFields)
+                writeText(File(work, request.fileName(null)), "", documents, steps, report::section)
+            }
 
-                ExportContent.FULL_ZIP, ExportContent.ZIP_WITHOUT_IMAGES -> {
-                    ZipLots(work, request, steps.summary, steps::imageDone).use { lots ->
-                        documents.collect { lots.add(it) }
-                        lots.finish()
-                    }
+            ExportContent.FULL_ZIP, ExportContent.ZIP_WITHOUT_IMAGES -> {
+                ZipLots(work, request, steps.summary, steps::imageDone).use { lots ->
+                    documents.collect { lots.add(it) }
+                    lots.finish()
                 }
             }
+        }
 
     private suspend fun writeText(
         file: File,

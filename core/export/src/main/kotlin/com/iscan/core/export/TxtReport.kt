@@ -34,7 +34,10 @@ internal class TxtReport(
                 ExportField.entries.map { it.label to scope.values(it) } +
                 customFields.map { it.name to scope.values(it) } +
                 scope.edits.freeFields.map { it.name to listOf(it.value) }
-        return values.filter { (_, found) -> found.isNotEmpty() }.map { (label, found) -> "$label : ${found.joinValues()}" }
+        return values
+            .filter { (_, found) ->
+                found.isNotEmpty()
+            }.map { (label, found) -> "$label : ${found.joinValues()}" }
     }
 
     private companion object {
