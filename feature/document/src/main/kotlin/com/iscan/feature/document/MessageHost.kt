@@ -1,5 +1,6 @@
 package com.iscan.feature.document
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -27,7 +28,10 @@ internal fun MessageHost(models: ContentModels) {
     val text = last?.value?.text()
     val action = stringResource(UiR.string.ui_cancel).takeIf { last?.value == ContentMessage.Saved }
     LaunchedEffect(last) {
-        if (text != null && host.showSnackbar(text, action) == SnackbarResult.ActionPerformed) {
+        if (text == null) return@LaunchedEffect
+        // With an action, the default is to stay until it is closed, over the end of the list.
+        val duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long
+        if (host.showSnackbar(text, action, duration = duration) == SnackbarResult.ActionPerformed) {
             models.content.correct(Correction.Undo())
         }
     }

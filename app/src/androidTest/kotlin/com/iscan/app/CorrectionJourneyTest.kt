@@ -93,6 +93,10 @@ class CorrectionJourneyTest {
 
     private fun readAgain() {
         val rerun = hasText("Relancer l’OCR")
+        // The message covers the end of the list for a while.
+        compose.waitUntil(OCR_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Modification enregistrée")).fetchSemanticsNodes().isEmpty()
+        }
         compose.scrollTo(rerun)
         compose.await(rerun).performClick()
         compose.awaitText("Nouvelle lecture lancée", substring = true)

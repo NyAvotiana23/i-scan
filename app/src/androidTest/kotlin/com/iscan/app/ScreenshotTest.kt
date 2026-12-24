@@ -174,6 +174,7 @@ class ScreenshotTest {
         capture("detail-texte")
         compose.scrollTo(hasContentDescription("Copier Menuiserie Dupont"))
         compose.tapImage(Offset(0.3f, 0.3f), aspectRatio = 1_700f / 1_100)
+        compose.awaitText("Utiliser comme…")
         capture("selection-ligne")
         compose.tap("Utiliser comme…")
         capture("choix-champ")

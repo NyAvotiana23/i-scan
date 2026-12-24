@@ -53,7 +53,8 @@ internal fun ViewerScreen(
         bottomBar = {
             if (typing == null) ViewerBottomBar(state, current, isCorrecting, models, actions)
         },
-        snackbarHost = { MessageHost(models) },
+        // Its « Annuler » would be confused with the one of the typing.
+        snackbarHost = { if (typing == null) MessageHost(models) },
     ) { padding ->
         val modifier =
             Modifier
@@ -146,6 +147,8 @@ private fun ViewerTopBar(
     actions: ViewerActions,
 ) {
     val state by models.content.state.collectAsStateWithLifecycle()
+    val editor by models.editor.state.collectAsStateWithLifecycle()
+    val isTyping = editor != null
     BackTopBar(
         title = if (document.isBook) document.partName(slide.part) else document.title(),
         subtitle = if (document.isBook) document.code else document.subtitle(),
@@ -156,7 +159,7 @@ private fun ViewerTopBar(
                     icon = UiR.drawable.ui_undo,
                     description = stringResource(R.string.document_undo_last),
                     onClick = { models.content.correct(Correction.Undo()) },
-                    enabled = state.content?.canUndo == true,
+                    enabled = !isTyping && state.content?.canUndo == true,
                 )
             } else {
                 actions.menu(slide.part.id)

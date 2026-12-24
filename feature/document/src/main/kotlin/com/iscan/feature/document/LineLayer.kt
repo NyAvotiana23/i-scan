@@ -1,13 +1,12 @@
 package com.iscan.feature.document
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.ScanImage
@@ -16,7 +15,8 @@ import com.iscan.core.model.TextLine
 private val OUTLINE_WIDTH = 1.dp
 private val SELECTED_WIDTH = 2.5.dp
 private val CORNER = 3.dp
-private const val OUTLINE_ALPHA = 0.45f
+private const val OUTLINE_ALPHA = 0.7f
+private val LINE_COLOR = Color(0xFF2B7BA6)
 private const val SELECTED_ALPHA = 0.25f
 
 /** Lines read on an image, drawn over it and chosen with a tap. */
@@ -68,27 +68,23 @@ internal fun nearestLine(
 
 private fun Offset.coerceIn(box: Rect) = Offset(x.coerceIn(box.left, box.right), y.coerceIn(box.top, box.bottom))
 
-/** Outlines every line, so that they look touchable, and fills the chosen ones. */
-@Composable
+/**
+ * Outlines every line, so that they look touchable, and fills the chosen ones.
+ *
+ * The colors do not follow the theme: they must stand out on the paper, light or dark, not on the screen.
+ */
 internal fun Modifier.drawLines(
     layer: LineLayer?,
     zoom: ZoomState,
-): Modifier {
-    val color = MaterialTheme.colorScheme.primary
-    return drawWithContent {
+): Modifier =
+    drawWithContent {
         drawContent()
         layer?.boxes(size)?.forEach { (line, box) ->
             val isSelected = layer.isSelected(line)
             val corner = CornerRadius(CORNER.toPx())
-            if (isSelected) drawRoundRect(color, box.topLeft, box.size, corner, alpha = SELECTED_ALPHA)
-            drawRoundRect(
-                color = color,
-                topLeft = box.topLeft,
-                size = box.size,
-                cornerRadius = corner,
-                style = Stroke((if (isSelected) SELECTED_WIDTH else OUTLINE_WIDTH).toPx() / zoom.scale),
-                alpha = if (isSelected) 1f else OUTLINE_ALPHA,
-            )
+            val width = (if (isSelected) SELECTED_WIDTH else OUTLINE_WIDTH).toPx() / zoom.scale
+            if (isSelected) drawRoundRect(LINE_COLOR, box.topLeft, box.size, corner, alpha = SELECTED_ALPHA)
+            drawRoundRect(Color.White, box.topLeft, box.size, corner, Stroke(width * 3), alpha = OUTLINE_ALPHA)
+            drawRoundRect(LINE_COLOR, box.topLeft, box.size, corner, Stroke(width))
         }
     }
-}
