@@ -16,6 +16,10 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:database"))
+    implementation(project(":core:model"))
+    implementation(project(":core:scanner"))
+    implementation(project(":core:storage"))
     implementation(project(":feature:library"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)

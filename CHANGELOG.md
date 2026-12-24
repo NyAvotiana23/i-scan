@@ -4,6 +4,15 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [Non publié]
+
+### Ajouté
+
+- Base locale des documents, avec les catégories Carte de visite, Flyer et Livre de salon, et les catégories personnelles.
+- Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
+- Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Une interruption ne laisse jamais de document incomplet.
+- Accès au scanner de documents de Google, avec un message clair quand il n'est pas disponible.
+
 ## [0.1.0]
 
 Première version installable. Elle sert à vérifier l'installation et les mises à jour avec Obtainium ; le scan arrive dans la version 0.2.0.
