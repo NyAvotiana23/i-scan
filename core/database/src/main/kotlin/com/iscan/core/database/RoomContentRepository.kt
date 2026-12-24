@@ -1,0 +1,177 @@
+package com.iscan.core.database
+
+import androidx.room3.withReadTransaction
+import androidx.room3.withWriteTransaction
+import com.iscan.core.model.ContentRepository
+import com.iscan.core.model.CorrectedElement
+import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.DocumentContent
+import com.iscan.core.model.OcrQueue
+import com.iscan.core.model.Organization
+import com.iscan.core.model.Outcome
+import com.iscan.core.model.TextLine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+internal class RoomContentRepository
+    @Inject
+    constructor(
+        private val database: IScanDatabase,
+        private val rules: RulesProvider,
+        private val queue: OcrQueue,
+    ) : ContentRepository {
+        private val corrections = database.corrections()
+        private val log = CorrectionLog(database)
+
+        override fun observe(documentId: Long): Flow<DocumentContent?> =
+            database.invalidationTracker
+                .createFlow(
+                    "Document",
+                    "Part",
+                    "ScanImage",
+                    "OcrResult",
+                    "DetectedCode",
+                    "ExtractedField",
+                    "Correction",
+                    "CorrectionHistory",
+                    "CustomField",
+                    "DisabledField",
+                    "Category",
+                )
+                // A book being read changes at each page: only the latest state matters.
+                .conflate()
+                .map {
+                    val current = rules.current()
+                    database.withReadTransaction { database.loadContent(documentId) }?.toModel(current)
+                }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
+
+        override fun observeLines(imageId: Long): Flow<List<TextLine>> =
+            database
+                .reading()
+                .observeLines(imageId)
+                .map { lines -> lines.map { it.toModel() } }
+                .distinctUntilChanged()
+
+        override suspend fun correctText(
+            imageId: Long,
+            text: String,
+        ): Outcome<Unit, CorrectionError> =
+            changeText(imageId) { documentId, current ->
+                val original = database.reading().result(imageId)?.text
+                val state =
+                    CorrectionState(
+                        documentId = documentId,
+                        imageId = imageId,
+                        field = TEXT_FIELD,
+                        value = text,
+                        modifiedAt = System.currentTimeMillis(),
+                    )
+                when {
+                    // Typing the original text again is the same as going back to it.
+                    text == original -> current?.let { log.delete(it) }
+
+                    current == null -> log.insert(state)
+
+                    else -> log.update(current, state)
+                }
+            }
+
+        override suspend fun restoreText(imageId: Long): Outcome<Unit, CorrectionError> =
+            changeText(imageId) { _, current -> current?.let { log.delete(it) } }
+
+        override suspend fun confirmText(imageId: Long): Outcome<Unit, CorrectionError> =
+            changeText(imageId) { _, current ->
+                current?.let { log.update(it, it.state.copy(needsReview = false)) }
+            }
+
+        override suspend fun setLabel(
+            documentId: Long,
+            label: String?,
+        ): Outcome<Unit, CorrectionError> {
+            if (label != null && label.isBlank()) return Outcome.Failure(CorrectionError.EmptyValue)
+            val current = rules.current()
+            return database.withWriteTransaction {
+                val document = database.loadDocument(documentId)
+                when {
+                    document == null -> {
+                        Outcome.Failure(CorrectionError.NotFound)
+                    }
+
+                    document.organization == Organization.FACES -> {
+                        Outcome.Failure(CorrectionError.LabelFollowsCompany)
+                    }
+
+                    else -> {
+                        log.saveLabel(corrections.labelOf(documentId), documentId, label?.trim())
+                        // Only the title changes: no need to index the pages again.
+                        val firstPage = database.parts().partsOf(documentId).firstOrNull()
+                        database.refresh(documentId, current, firstPage?.id)
+                        Outcome.Success(Unit)
+                    }
+                }
+            }
+        }
+
+        override suspend fun undo(
+            documentId: Long,
+            element: CorrectedElement?,
+        ): Boolean {
+            val current = rules.current()
+            return database.withWriteTransaction {
+                val correctionId =
+                    when (element) {
+                        null -> null
+                        is CorrectedElement.Value -> element.id.correctionId
+                        is CorrectedElement.Text -> corrections.textOf(element.imageId)?.id
+                        CorrectedElement.Label -> corrections.labelOf(documentId)?.id
+                    }
+                val isGone = element != null && correctionId == null
+                val undone = if (isGone) null else log.undo(documentId, correctionId)
+                if (undone != null) {
+                    undone.imageId?.let { database.extractValues(it, current) }
+                    val textPart = undone.imageId?.let { database.images().find(it)?.partId }
+                    database.refresh(documentId, current, undone.partId ?: textPart)
+                }
+                undone != null
+            }
+        }
+
+        override suspend fun rerunOcr(imageIds: Set<Long>) {
+            database.ocrTasks().readAgain(imageIds)
+            queue.start()
+        }
+
+        private suspend fun changeText(
+            imageId: Long,
+            change: suspend (documentId: Long, current: CorrectionEntity?) -> Unit,
+        ): Outcome<Unit, CorrectionError> {
+            val currentRules = rules.current()
+            return database.withWriteTransaction {
+                val part = database.images().find(imageId)?.let { database.parts().find(it.partId) }
+                if (part == null) {
+                    Outcome.Failure(CorrectionError.NotFound)
+                } else {
+                    change(part.documentId, corrections.textOf(imageId))
+                    database.extractValues(imageId, currentRules)
+                    database.refresh(part.documentId, currentRules, part.id)
+                    Outcome.Success(Unit)
+                }
+            }
+        }
+    }
+
+internal data class DocumentKind(
+    val document: DocumentEntity,
+    val organization: Organization,
+)
+
+internal suspend fun IScanDatabase.loadDocument(id: Long): DocumentKind? {
+    val document = documents().find(listOf(id)).firstOrNull() ?: return null
+    return categories().find(document.categoryId)?.let { DocumentKind(document, it.category.organization) }
+}

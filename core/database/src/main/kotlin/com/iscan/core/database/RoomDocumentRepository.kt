@@ -1,5 +1,6 @@
 package com.iscan.core.database
 
+import android.content.Context
 import com.iscan.core.model.BatchChange
 import com.iscan.core.model.BatchId
 import com.iscan.core.model.BatchImage
@@ -13,6 +14,7 @@ import com.iscan.core.model.ImageStore
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SavedScan
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +35,8 @@ internal class RoomDocumentRepository
         private val database: IScanDatabase,
         private val store: ImageStore,
         private val transaction: ImageTransaction,
+        private val rules: RulesProvider,
+        @param:ApplicationContext private val context: Context,
     ) : DocumentRepository {
         private val categories = database.categories()
         private val counters = database.counters()
@@ -108,8 +112,12 @@ internal class RoomDocumentRepository
                 val others = parts.partsOf(part.documentId).filter { it.id != partId }
                 if (others.isEmpty()) return@change Outcome.Failure(DocumentError.LastPart)
                 val files = images.imagesOf(partId).map { it.fileName }
+                // In faces, what was corrected from this face stays on the document.
+                database.corrections().markForReview(part.documentId, partId)
+                database.history().clear(part.documentId)
                 parts.delete(partId)
                 others.forEachIndexed { index, other -> parts.setPosition(other.id, index + 1) }
+                database.refresh(part.documentId, rules.current(), others.first().id)
                 Outcome.Success(files)
             }
 
@@ -122,6 +130,7 @@ internal class RoomDocumentRepository
                 if (current.isEmpty()) return@change Outcome.Failure(DocumentError.NotFound)
                 if (current.sorted() != partIds.sorted()) return@change Outcome.Failure(DocumentError.OrderOutdated)
                 partIds.forEachIndexed { index, id -> parts.setPosition(id, index + 1) }
+                database.refresh(documentId, rules.current(), partIds.first())
                 Outcome.Success(emptyList())
             }
 
@@ -140,7 +149,18 @@ internal class RoomDocumentRepository
                 database.faceLimitExceeded(settings, moved.map { it.id })?.let {
                     return@change Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, it))
                 }
-                moved.forEach { documents.move(it.id, categoryId, counters.next(categoryId)) }
+                val currentRules = rules.current()
+                moved.forEach { document ->
+                    val before = database.loadContent(document.id)
+                    documents.move(document.id, categoryId, counters.next(categoryId))
+                    if (before != null) {
+                        database.moveCorrections(before, settings.organization) { rank ->
+                            context.getString(R.string.extra_company_name, rank)
+                        }
+                    }
+                    database.search().deleteAll(document.id)
+                    database.refresh(document.id, currentRules)
+                }
                 Outcome.Success(emptyList())
             }
 

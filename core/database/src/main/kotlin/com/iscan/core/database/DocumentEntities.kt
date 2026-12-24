@@ -1,5 +1,6 @@
 package com.iscan.core.database
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -25,12 +26,15 @@ internal data class DocumentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val categoryId: Long,
     val number: Int,
+    /** Label in use: the one chosen by the user, or [autoLabel]. */
     val label: String?,
     /** Milliseconds since 1970, in UTC. */
     val addedAt: Long,
     /** Time zone of the phone at that moment: the date in the name must not change when travelling. */
     val zoneId: String,
     val source: DocumentSource,
+    /** First readable line, kept when the user chose another label. */
+    val autoLabel: String? = null,
 )
 
 @Entity(
@@ -72,6 +76,12 @@ internal data class ScanImageEntity(
     val heightPx: Int,
     val source: DocumentSource,
     val ocrStatus: OcrStatus = OcrStatus.PENDING,
+    /** Readings started since the last success or request. */
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
+    /** The quality of the category was applied. Before that, the file is still the one received. */
+    @ColumnInfo(defaultValue = "0") val isReduced: Boolean = false,
+    /** The rules changed since the values were found. */
+    @ColumnInfo(defaultValue = "0") val isOutdated: Boolean = false,
 )
 
 internal data class DocumentWithParts(
