@@ -46,7 +46,6 @@ internal class DatabaseRule : ExternalResource() {
 
     override fun before() {
         deleteFiles()
-        sources.mkdirs()
         open()
     }
 
@@ -98,6 +97,8 @@ internal class DatabaseRule : ExternalResource() {
     fun uris(vararg images: String): List<ImageUri> =
         images.map { name ->
             if (name !in names) names += name
+            // A test may have deleted the folder, as Android does with temporary images.
+            sources.mkdirs()
             val file = File(sources, "$name.jpg")
             if (!file.exists()) {
                 val bitmap = createBitmap(FIRST_WIDTH + names.indexOf(name), FIRST_WIDTH)
