@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_choose_title">Que scannez-vous ?</string>
+    <string name="scan_no_category_title">Aucune catégorie visible</string>
+    <string name="scan_no_category_message">Créez une catégorie, ou réaffichez-en une depuis le menu Catégories de l’accueil.</string>
+
+    <string name="scan_title">Scan</string>
+    <string name="scan_opening">Ouverture du scanner…</string>
+    <string name="scan_downloading_title">Installation du scanner</string>
+    <string name="scan_downloading_message">Google Play services installe le scanner. Cela n’arrive qu’une fois. Gardez une connexion internet.</string>
+    <string name="scan_downloading_percent">%1$d %%</string>
+    <plurals name="scan_saving">
+        <item quantity="one">Enregistrement de l’image…</item>
+        <item quantity="other">Enregistrement de %1$d images…</item>
+    </plurals>
+
+    <string name="scan_low_space_title">Espace presque plein</string>
+    <string name="scan_low_space_message">Le scan pourrait ne pas être enregistré. Libérez de la place sur le téléphone, puis réessayez.</string>
+    <string name="scan_low_space_ignore">Scanner quand même</string>
+
+    <string name="scan_unavailable_title">Scanner indisponible</string>
+    <string name="scan_play_services_missing">Le scanner a besoin de Google Play services. Installez-les depuis le Play Store, puis réessayez.</string>
+    <string name="scan_play_services_disabled">Google Play services est désactivé. Réactivez-le dans Paramètres, Applications, puis réessayez.</string>
+    <string name="scan_play_services_outdated">Google Play services n’est pas à jour. Mettez-le à jour depuis le Play Store, puis réessayez.</string>
+    <string name="scan_download_no_space">Il manque de la place pour installer le scanner. Libérez-en sur le téléphone, puis réessayez.</string>
+    <string name="scan_device_unsupported">Ce téléphone n’est pas compatible avec le scanner de Google. Il faut au moins 1,7 Go de mémoire vive.</string>
+    <string name="scan_download_failed">Le scanner n’a pas pu s’installer. Vérifiez la connexion internet, puis réessayez.</string>
+    <string name="scan_unknown_problem">Le scanner ne s’est pas ouvert. Réessayez. Si cela continue, redémarrez le téléphone.</string>
+
+    <string name="scan_not_saved_title">Scan non enregistré</string>
+    <string name="scan_again">Refaire le scan</string>
+    <string name="scan_later">Plus tard</string>
+    <string name="scan_discard">Abandonner ce scan</string>
+    <string name="scan_target_missing">Cet élément est complet ou n’existe plus. Revenez en arrière et choisissez-en un autre.</string>
+
+    <string name="scan_saved_title">Document enregistré</string>
+    <plurals name="scan_saved_faces">
+        <item quantity="one">%1$d face</item>
+        <item quantity="other">%1$d faces</item>
+    </plurals>
+    <plurals name="scan_saved_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="scan_missing_images">
+        <item quantity="one">L’image %1$s était illisible et n’a pas été enregistrée. Le reste est enregistré. Appuyez sur Voir pour l’ajouter.</item>
+        <item quantity="other">Les images %1$s étaient illisibles et n’ont pas été enregistrées. Le reste est enregistré. Appuyez sur Voir pour les ajouter.</item>
+    </plurals>
+    <string name="scan_face">Face %1$d</string>
+    <string name="scan_page">Page %1$d</string>
+    <string name="scan_next">Scanner le suivant</string>
+    <string name="scan_continue_book">Continuer le livre</string>
+    <string name="scan_view">Voir</string>
+    <string name="scan_finish">Terminer</string>
+</resources>

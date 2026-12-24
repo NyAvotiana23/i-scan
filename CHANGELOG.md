@@ -4,7 +4,9 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
-## [Non publié]
+## [0.2.0]
+
+Première version qui scanne. Les documents affichent « Lecture en attente » : l'OCR arrive dans la version 0.3.0, qui lira aussi ceux scannés d'ici là.
 
 ### Ajouté
 
@@ -12,6 +14,10 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
 - Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Un enregistrement interrompu est repris au démarrage suivant, et une image illisible ne fait pas perdre les autres.
 - Accès au scanner de documents de Google, avec un message clair quand il n'est pas disponible.
+- Accueil avec la liste des documents, les filtres par catégorie et la sélection multiple pour déplacer ou supprimer.
+- Scan en série : le scanner se rouvre en un seul appui après chaque document. Un livre se continue par sessions.
+- Détail d'un document : images zoomables, faces ou pages à refaire, réordonner, compléter ou supprimer.
+- Gestion des catégories : création en un écran, modification, ordre, masquage et suppression.
 
 ## [0.1.0]
 
