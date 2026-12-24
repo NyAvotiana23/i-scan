@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "com.iscan.core.ocr"
+    defaultConfig.consumerProguardFiles("consumer-rules.pro")
 
     // FakeRecognitionEngine, for the tests of the other modules.
     testFixtures.enable = true
