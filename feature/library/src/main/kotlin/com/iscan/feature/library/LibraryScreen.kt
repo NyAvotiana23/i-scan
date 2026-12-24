@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.model.BatchId
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.CategoryPickerDialog
 import com.iscan.core.ui.DeleteDialog
@@ -88,41 +89,12 @@ private fun LibraryContent(
 ) {
     val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
     var discarding by rememberSaveable { mutableStateOf<String?>(null) }
-    // Another search starts at its first result.
-    val listState = rememberSaveable(state.query, saver = LazyListState.Saver) { LazyListState() }
-    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
-
     Column(modifier.fillMaxSize()) {
-        if (state.canSearch) {
-            val query by viewModel.query.collectAsStateWithLifecycle()
-            SearchField(query, viewModel::search)
-        }
+        if (state.canSearch) SearchField(viewModel)
         if (state.filters.isNotEmpty()) {
             CategoryFilters(state.filters, state.filter, viewModel::filterBy)
         }
-        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
-            interruptedNotices(
-                interrupted = interrupted,
-                onDismissRecovered = viewModel::dismissRecovered,
-                onRetry = viewModel::retryInterrupted,
-                onDiscard = { discarding = it.value },
-            )
-            if (state.documents.isEmpty()) {
-                item {
-                    EmptyLibrary(state, Modifier.fillParentMaxHeight(interrupted.shareLeft))
-                }
-            }
-            items(state.documents, key = { it.id }) { document ->
-                DocumentRow(
-                    document = document,
-                    isSelected = document.id in state.selection,
-                    isSelecting = state.isSelecting,
-                    onOpen = onDocument,
-                    onToggle = viewModel::toggle,
-                    modifier = Modifier.animateItem(),
-                )
-            }
-        }
+        LibraryList(state, interrupted, viewModel, onDocument, onDiscard = { discarding = it.value })
     }
     // Closes by itself if the scan was saved in the meantime.
     interrupted.pending.firstOrNull { it.batchId.value == discarding }?.let { scan ->
@@ -130,6 +102,43 @@ private fun LibraryContent(
             onConfirm = { viewModel.discardInterrupted(scan.batchId) },
             onDismiss = { discarding = null },
         )
+    }
+}
+
+@Composable
+private fun LibraryList(
+    state: LibraryState,
+    interrupted: InterruptedScans,
+    viewModel: LibraryViewModel,
+    onDocument: (Long) -> Unit,
+    onDiscard: (BatchId) -> Unit,
+) {
+    // Another search starts at its first result.
+    val listState = rememberSaveable(state.query, saver = LazyListState.Saver) { LazyListState() }
+    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
+
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+        interruptedNotices(
+            interrupted = interrupted,
+            onDismissRecovered = viewModel::dismissRecovered,
+            onRetry = viewModel::retryInterrupted,
+            onDiscard = onDiscard,
+        )
+        if (state.documents.isEmpty()) {
+            item {
+                EmptyLibrary(state, Modifier.fillParentMaxHeight(interrupted.shareLeft))
+            }
+        }
+        items(state.documents, key = { it.id }) { document ->
+            DocumentRow(
+                document = document,
+                isSelected = document.id in state.selection,
+                isSelecting = state.isSelecting,
+                onOpen = onDocument,
+                onToggle = viewModel::toggle,
+                modifier = Modifier.animateItem(),
+            )
+        }
     }
 }
 

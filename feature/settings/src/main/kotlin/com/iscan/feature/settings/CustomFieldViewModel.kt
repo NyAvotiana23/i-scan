@@ -57,7 +57,7 @@ internal class CustomFieldViewModel
     constructor(
         private val savedState: SavedStateHandle,
         private val fields: FieldRepository,
-        documentRepository: DocumentRepository,
+        private val documentRepository: DocumentRepository,
     ) : ViewModel() {
         private val fieldId: Long? = savedState[FIELD_ID]
         val isNew: Boolean = fieldId == null
@@ -118,7 +118,7 @@ internal class CustomFieldViewModel
                             fields.update(fieldId, form.name, form.definition)
                         }
                     val error = outcome.errorOrNull()
-                    val hasDocuments = documents.first().isNotEmpty()
+                    val hasDocuments = documentRepository.observeSummaries().first().isNotEmpty()
                     mutableState.update {
                         when {
                             error != null -> it.copy(error = error)

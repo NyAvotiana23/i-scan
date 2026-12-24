@@ -22,7 +22,7 @@ class ContentViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
-    private val document = sampleDocument(1, sampleCategory(1, "Carte"), number = 1)
+    private val document = sampleDocument(1, sampleCategory(1, "Carte"))
     private val contents =
         FakeContentRepository(
             sampleContent(document, "Menuiserie\nDupont"),

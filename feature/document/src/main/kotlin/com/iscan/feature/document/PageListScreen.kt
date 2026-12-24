@@ -51,7 +51,6 @@ internal fun PageListScreen(
     models: ContentModels,
     actions: PageListActions,
     menu: @Composable () -> Unit,
-    messages: @Composable () -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     val state by models.content.state.collectAsStateWithLifecycle()
@@ -67,7 +66,7 @@ internal fun PageListScreen(
                 )
             }
         },
-        snackbarHost = messages,
+        snackbarHost = { MessageHost(models) },
     ) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(PAGE_MIN_WIDTH),

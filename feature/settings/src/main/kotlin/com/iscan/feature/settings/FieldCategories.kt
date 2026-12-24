@@ -38,7 +38,12 @@ internal fun BuiltInFieldScreen(
     val type = viewModel.type ?: return
     Scaffold(topBar = { BackTopBar(stringResource(type.label), onBack) }) { padding ->
         Column(
-            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier =
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             HelpText(stringResource(type.help))

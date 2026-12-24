@@ -25,7 +25,7 @@ class EditorViewModelTest {
     @get:Rule
     val mainDispatcher = MainDispatcherRule()
 
-    private val document = sampleDocument(1, sampleCategory(1, "Carte"), number = 1)
+    private val document = sampleDocument(1, sampleCategory(1, "Carte"))
     private val contents = FakeContentRepository(sampleContent(document, "Menuiserie Dupond"))
     private val drafts = FakeDraftRepository()
     private val text = EditTarget.Text(IMAGE)
@@ -39,7 +39,12 @@ class EditorViewModelTest {
         runTest {
             val viewModel = viewModel()
             viewModel.open(text)
-            assertEquals("Menuiserie Dupond", viewModel.state.value?.input?.value)
+            assertEquals(
+                "Menuiserie Dupond",
+                viewModel.state.value
+                    ?.input
+                    ?.value,
+            )
 
             viewModel.type(EditInput("Menuiserie Dupont"))
             assertEquals(mapOf("text:$IMAGE" to "Menuiserie Dupont"), drafts.drafts)
@@ -78,7 +83,12 @@ class EditorViewModelTest {
             viewModel.save()
 
             assertEquals(CorrectionError.NotFound, viewModel.state.value?.error)
-            assertEquals("01 23", viewModel.state.value?.input?.value)
+            assertEquals(
+                "01 23",
+                viewModel.state.value
+                    ?.input
+                    ?.value,
+            )
             assertEquals(1, drafts.drafts.size)
         }
 

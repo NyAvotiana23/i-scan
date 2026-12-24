@@ -21,7 +21,7 @@ class CustomFieldViewModelTest {
 
     private val stand = CustomField(1, "Stand", "stand", CustomFieldDefinition.Keywords(listOf("Stand", "Box")))
     private val fields = FakeFieldRepository(stand)
-    private val document = sampleDocument(1, sampleCategory(1, "Carte"), number = 1)
+    private val document = sampleDocument(1, sampleCategory(1, "Carte"))
 
     private fun viewModel(
         fieldId: Long? = null,
@@ -52,7 +52,12 @@ class CustomFieldViewModelTest {
 
             viewModel.state.first { it.step == CustomFieldState.Step.CLOSED }
             assertEquals(1, fields.reapplyCount)
-            assertEquals(CustomFieldDefinition.Expression("Hall ([0-9]+)"), fields.all.value.last().definition)
+            assertEquals(
+                CustomFieldDefinition.Expression("Hall ([0-9]+)"),
+                fields.all.value
+                    .last()
+                    .definition,
+            )
         }
 
     @Test

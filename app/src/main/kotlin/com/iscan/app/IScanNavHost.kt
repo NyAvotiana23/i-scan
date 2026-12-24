@@ -3,6 +3,7 @@ package com.iscan.app
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.iscan.feature.category.CategoryEditRoute
@@ -61,19 +62,27 @@ fun IScanNavHost() {
                     replacePart = { scan(ScanTarget.REPLACE_PART, it) },
                 ),
         )
-        categoryListScreen(
-            onBack = back,
-            onCategory = { open(CategoryEditRoute(it)) },
-            onNewCategory = { open(CategoryEditRoute()) },
-        )
-        categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
-        settingsScreens(
-            onBack = back,
-            onOpen = open,
-            onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
-            onCategories = { open(CategoryListRoute) },
-        )
+        managementScreens(navController, back, open)
     }
+}
+
+private fun NavGraphBuilder.managementScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+    onOpen: (route: Any) -> Unit,
+) {
+    categoryListScreen(
+        onBack = onBack,
+        onCategory = { onOpen(CategoryEditRoute(it)) },
+        onNewCategory = { onOpen(CategoryEditRoute()) },
+    )
+    categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
+    settingsScreens(
+        onBack = onBack,
+        onOpen = onOpen,
+        onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
+        onCategories = { onOpen(CategoryListRoute) },
+    )
 }
 
 /** Ignores the taps received while a screen comes or goes: a double tap would navigate twice. */

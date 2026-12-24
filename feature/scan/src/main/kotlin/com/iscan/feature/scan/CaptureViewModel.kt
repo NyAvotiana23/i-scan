@@ -164,17 +164,12 @@ internal class CaptureViewModel
                 return
             }
             mutableState.value = CaptureState.Saved(document, missing)
-            follow(updates.filterNotNull(), missing)
-        }
-
-        /** The text is read while the confirmation is shown: its label can then be corrected. */
-        private fun follow(
-            updates: Flow<Document>,
-            missing: List<Int>,
-        ) {
+            // The text is read while the confirmation is shown: its label can then be corrected.
             following?.cancel()
             following =
-                viewModelScope.launch { updates.collect { mutableState.value = CaptureState.Saved(it, missing) } }
+                viewModelScope.launch {
+                    updates.filterNotNull().collect { mutableState.value = CaptureState.Saved(it, missing) }
+                }
         }
     }
 

@@ -27,14 +27,6 @@ import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.R as UiR
 
-/** What the viewer asks for, and what surrounds it. */
-internal class ViewerActions(
-    val onBack: () -> Unit,
-    val onCorrect: () -> Unit,
-    val menu: @Composable (currentPartId: Long) -> Unit,
-    val messages: @Composable () -> Unit,
-)
-
 /** Faces of a document, or one page of a book: the image, and under it what was read, to consult or to correct. */
 @Composable
 internal fun ViewerScreen(
@@ -61,7 +53,7 @@ internal fun ViewerScreen(
         bottomBar = {
             if (typing == null) ViewerBottomBar(state, current, isCorrecting, models, actions)
         },
-        snackbarHost = actions.messages,
+        snackbarHost = { MessageHost(models) },
     ) { padding ->
         val modifier =
             Modifier

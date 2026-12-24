@@ -7,7 +7,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,14 +20,7 @@ import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.documentLabel
 import com.iscan.core.ui.formatDate
-import kotlinx.coroutines.flow.merge
 import com.iscan.core.ui.R as UiR
-
-/** Both follow the same document as [DocumentViewModel]. */
-internal class ContentModels(
-    val content: ContentViewModel,
-    val editor: EditorViewModel,
-)
 
 /** @param startsCorrecting opened only to correct: leaving the correction leaves the screen. */
 @Composable
@@ -70,13 +62,6 @@ internal fun DocumentScreen(
 }
 
 @Composable
-private fun rememberContentModels(): ContentModels {
-    val content: ContentViewModel = hiltViewModel()
-    val editor: EditorViewModel = hiltViewModel()
-    return remember(content, editor) { ContentModels(content, editor) }
-}
-
-@Composable
 private fun DocumentViews(
     state: DocumentState.Content,
     navigation: DocumentViewState,
@@ -97,9 +82,6 @@ private fun DocumentViews(
             }
         }
     }
-    val messages =
-        remember(models) { merge(models.content.messages, models.editor.messages) }
-    val messageHost = @Composable { MessageHost(messages) { models.content.correct(Correction.Undo()) } }
 
     BackHandler(enabled = navigation.canGoBack, onBack = navigation::back)
     when (navigation.view) {
@@ -108,35 +90,13 @@ private fun DocumentViews(
         }
 
         DocumentView.PAGES -> {
-            PageListScreen(
-                document = document,
-                models = models,
-                actions =
-                    PageListActions(
-                        onBack = navigation::back,
-                        onPage = navigation::openPage,
-                        onContinue = { scans.addParts(document.id) },
-                    ),
-                menu = { menu(null) },
-                messages = messageHost,
-                gridState = pageListState,
-            )
+            val actions = PageListActions(navigation::back, navigation::openPage) { scans.addParts(document.id) }
+            PageListScreen(document, models, actions, menu = { menu(null) }, gridState = pageListState)
         }
 
         DocumentView.IMAGES -> {
-            ViewerScreen(
-                document = document,
-                firstPartId = navigation.openedPage,
-                isCorrecting = navigation.isCorrecting,
-                models = models,
-                actions =
-                    ViewerActions(
-                        onBack = navigation::back,
-                        onCorrect = { navigation.isCorrecting = true },
-                        menu = { menu(it) },
-                        messages = messageHost,
-                    ),
-            )
+            val actions = ViewerActions(navigation::back, onCorrect = navigation::correct, menu = { menu(it) })
+            ViewerScreen(document, navigation.openedPage, navigation.isCorrecting, models, actions)
         }
     }
     LabelEditor(models)

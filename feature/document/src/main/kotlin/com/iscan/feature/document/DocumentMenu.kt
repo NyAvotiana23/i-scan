@@ -18,20 +18,6 @@ import com.iscan.core.model.Document
 import com.iscan.core.ui.ActionIcon
 import com.iscan.core.ui.R as UiR
 
-internal sealed interface MenuAction {
-    class Scan(
-        val start: (DocumentScans) -> Unit,
-    ) : MenuAction
-
-    class Ask(
-        val dialog: DocumentDialog,
-    ) : MenuAction
-
-    data object Reorder : MenuAction
-
-    data object ChangeLabel : MenuAction
-}
-
 /** Actions used less often than correcting. [currentPartId] is the face or page on screen, if any. */
 @Composable
 internal fun DocumentMenu(

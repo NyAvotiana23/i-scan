@@ -26,6 +26,7 @@ internal class DocumentViewState(
 
     private var chosenView by states.view
     var isCorrecting by states.isCorrecting
+        private set
     var dialog by states.dialog
     var openedPage by states.openedPage
         private set
@@ -46,6 +47,10 @@ internal class DocumentViewState(
     fun openPage(partId: Long) {
         openedPage = partId
         view = DocumentView.IMAGES
+    }
+
+    fun correct() {
+        isCorrecting = true
     }
 
     fun back() {

@@ -25,7 +25,11 @@ import com.iscan.core.ui.R as UiR
 
 // The interface is in French only, whatever the language of the phone.
 internal fun regionName(code: String): String =
-    Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.FRENCH)
+    Locale
+        .Builder()
+        .setRegion(code)
+        .build()
+        .getDisplayCountry(Locale.FRENCH)
 
 /** Countries whose name contains [query], by name; the default one comes first. Case and accents are ignored. */
 internal fun regions(query: String): List<String> {
@@ -34,7 +38,9 @@ internal fun regions(query: String): List<String> {
     return Locale
         .getISOCountries()
         .filter { words in regionName(it).withoutAccents() }
-        .sortedWith(compareBy<String> { it != ReadingSettings.DEFAULT_PHONE_REGION }.thenBy(collator) { regionName(it) })
+        .sortedWith(
+            compareBy<String> { it != ReadingSettings.DEFAULT_PHONE_REGION }.thenBy(collator) { regionName(it) },
+        )
 }
 
 private val accents = Regex("\\p{Mn}+")
