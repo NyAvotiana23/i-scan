@@ -5,7 +5,11 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.model.ImportResult
+import com.iscan.core.model.ImportState
+import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.StoredImport
 import com.iscan.core.model.documentCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -114,6 +118,57 @@ class MigrationTest {
             assertEquals(List(6) { "image-${it + 1}.jpg" }.toSet(), queued.toSet())
             assertNull(afterLast)
         }
+
+    /** Read and corrected in version 2: everything is still there, and an import can start. */
+    @Test
+    fun aLibraryOfTheSecondVersionKeepsItsTextsAndAcceptsAnImport() =
+        runTest {
+            createLibraryOfTheSecondVersion()
+
+            val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
+            val image = checkNotNull(database.images().find(5))
+            val found = database.search().observeMatches("\"salon*\"").first()
+            database.imports().insert(ImportBatchEntity("import", ImportState.RUNNING, "plan"))
+            database.imports().insert(ImportedDocumentEntity("import-0", "import"))
+            val import =
+                database
+                    .imports()
+                    .observe()
+                    .first()
+                    ?.toModel()
+            val fingerprints = database.images().fingerprints()
+            database.readSearchAndDelete(imageId = 5)
+            database.close()
+            assertEquals("a.jpg", image.fileName)
+            assertEquals(OcrStatus.DONE, image.ocrStatus)
+            assertNull(image.originName)
+            assertEquals(listOf(4L), found)
+            assertEquals(
+                StoredImport("import", ImportState.RUNNING, "plan", listOf(ImportResult("import-0", null))),
+                import,
+            )
+            assertEquals(emptyList<String>(), fingerprints)
+        }
+
+    private suspend fun createLibraryOfTheSecondVersion() {
+        helper.createDatabase(2).apply {
+            execSQL(
+                "INSERT INTO Category VALUES " +
+                    "(1, 'Livre', 'livre', 'BOOK', 'PAGES', 2, '', 50, 'MAXIMUM', 1, 0, 2)",
+            )
+            execSQL("INSERT INTO Counter VALUES (1, 'livre', 'livres', 1)")
+            execSQL(
+                "INSERT INTO Document VALUES (4, 1, 1, 'Salon', 1796477550000, 'Europe/Paris', 'SCAN', 'Salon')",
+            )
+            execSQL("INSERT INTO Part VALUES (6, 4, 1)")
+            execSQL("INSERT INTO ScanImage VALUES (5, 6, 1, 'a.jpg', 2100, 2970, 'SCAN', 'DONE', 0, 1, 0, 0)")
+            execSQL("INSERT INTO OcrResult VALUES (5, 'Salon', 'test', 1796477550000)")
+            execSQL("INSERT INTO SearchEntry VALUES (1, 4, 6, 'livre-001 salon')")
+            // The helper does not create the triggers that feed the index.
+            execSQL("INSERT INTO SearchIndex(SearchIndex) VALUES('rebuild')")
+            close()
+        }
+    }
 
     /** The migrated tables and index work together: a new text is found, and forgotten with its document. */
     private suspend fun IScanDatabase.readSearchAndDelete(imageId: Long) {

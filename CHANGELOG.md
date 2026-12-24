@@ -20,6 +20,7 @@ i-Scan lit les documents, et tout ce qu'il lit se corrige. Les documents scanné
 - Champ libre dans un document, qui peut devenir un champ personnalisé.
 - Accueil : recherche dans la catégorie choisie ou dans tous les documents.
 - Réglages : champs personnalisés avec essai en direct, champs par catégorie, pays des téléphones et longueur du libellé.
+- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
 
 ### Modifié
 

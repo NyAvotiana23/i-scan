@@ -77,6 +77,13 @@ internal class BatchPreparer(
         } catch (e: SecurityException) {
             // The temporary permission has expired.
             unreadable(e)
+        } catch (e: IllegalArgumentException) {
+            // The application that owns the image can send back any of these three through Android.
+            unreadable(e)
+        } catch (e: IllegalStateException) {
+            unreadable(e)
+        } catch (e: UnsupportedOperationException) {
+            unreadable(e)
         }
 
     /**

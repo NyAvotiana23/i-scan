@@ -13,6 +13,11 @@ import android.os.Bundle
 import android.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
+import com.iscan.core.importer.Grouping
+import com.iscan.core.importer.ImportFileReader
+import com.iscan.core.importer.ImportService
+import com.iscan.core.importer.groupFiles
+import com.iscan.core.importer.toPlan
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CustomFieldDefinition
@@ -22,6 +27,7 @@ import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.FieldType
 import com.iscan.core.model.ImageUri
+import com.iscan.core.model.ImportState
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ScanPreparation
@@ -68,6 +74,10 @@ class SelfCheck : Instrumentation() {
         fun search(): SearchRepository
 
         fun scanner(): DocumentScanner
+
+        fun importReader(): ImportFileReader
+
+        fun importService(): ImportService
     }
 
     override fun onCreate(arguments: Bundle?) {
@@ -91,7 +101,9 @@ class SelfCheck : Instrumentation() {
         val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
         return runBlocking {
             withTimeout(5.minutes) {
-                dependencies.checkReading(drawCard(targetContext))
+                val card = drawCard(targetContext)
+                dependencies.checkReading(card)
+                dependencies.checkImport(card)
                 dependencies.checkScanner(activity)
             }
         }
@@ -127,6 +139,19 @@ class SelfCheck : Instrumentation() {
         }
         val found = search().search("0123456789").first()
         check(found.any { it.id == content.documentId }) { "Not found by its number" }
+    }
+
+    /** The plan is saved as text, then run by a class that WorkManager finds by its name. */
+    private suspend fun Dependencies.checkImport(card: File) {
+        val category = categories().observeAll().first().first()
+        val read = importReader().read(listOf(ImageUri(card.toUri().toString()))).first()
+        check(read is Outcome.Success) { "Import file refused: $read" }
+        val preview = groupFiles(listOf(read.value), category.settings, Grouping.OneFilePerDocument)
+        check(preview is Outcome.Success) { "Import refused: $preview" }
+        importService().start(preview.value.toPlan("self-check", category.id))
+        val run = importService().current.first { it != null && it.state != ImportState.RUNNING }
+        check(run?.report?.importedDocuments == 1) { "Import: $run" }
+        check(importService().knownFingerprints() == setOf(read.value.sha256)) { "Unknown fingerprint" }
     }
 
     private suspend fun Dependencies.checkScanner(activity: Activity): String {

@@ -50,6 +50,9 @@ class ScreenshotTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 2)
+    val picker = FakePicker()
+
+    @get:Rule(order = 3)
     val compose = createEmptyComposeRule()
 
     @Inject
@@ -105,6 +108,7 @@ class ScreenshotTest {
             correction()
             search()
             settings()
+            ImportTour(context, compose, picker, ::capture).run()
             categories()
             problem()
         }

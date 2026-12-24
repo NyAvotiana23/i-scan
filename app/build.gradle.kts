@@ -23,6 +23,7 @@ dependencies {
     // Their Hilt modules are only found if the application sees them.
     implementation(project(":core:database"))
     implementation(project(":core:export"))
+    implementation(project(":core:importer"))
     implementation(project(":core:model"))
     implementation(project(":core:ocr"))
     implementation(project(":core:scanner"))
@@ -30,6 +31,7 @@ dependencies {
     implementation(project(":feature:category"))
     implementation(project(":feature:document"))
     implementation(project(":feature:export"))
+    implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:scan"))
     implementation(project(":feature:settings"))

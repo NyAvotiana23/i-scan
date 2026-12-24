@@ -39,6 +39,9 @@ internal class DatabaseRule : ExternalResource() {
     lateinit var documents: RoomDocumentRepository
         private set
 
+    lateinit var imports: RoomImportStore
+        private set
+
     lateinit var reading: ReadingFixture
         private set
     val settings = FakeSettings()
@@ -77,6 +80,7 @@ internal class DatabaseRule : ExternalResource() {
         recovery = RoomScanRecovery(database, store, transaction)
         categories = RoomCategoryRepository(database, store)
         documents = RoomDocumentRepository(database, store, transaction, rules, context)
+        imports = RoomImportStore(database, transaction)
         reading = ReadingFixture(database, rules, queue, documents)
     }
 

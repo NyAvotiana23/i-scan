@@ -5,6 +5,7 @@ import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.DocumentReference
 import com.iscan.core.model.DocumentSource
+import com.iscan.core.model.ImageOrigin
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.StoredImage
@@ -24,6 +25,8 @@ internal data class NewImages(
     val images: List<StoredImage>,
     val source: DocumentSource,
     val createdAtMillis: Long,
+    /** By name of image; null for a scan. */
+    val origins: Map<String, ImageOrigin?> = emptyMap(),
 )
 
 internal suspend fun IScanDatabase.apply(
@@ -153,6 +156,7 @@ private suspend fun IScanDatabase.insertImages(
 ): Long =
     new.images
         .mapIndexed { index, image ->
+            val origin = new.origins[image.name]
             images().insert(
                 ScanImageEntity(
                     partId = partId,
@@ -161,6 +165,9 @@ private suspend fun IScanDatabase.insertImages(
                     widthPx = image.widthPx,
                     heightPx = image.heightPx,
                     source = new.source,
+                    originName = origin?.fileName,
+                    originDate = origin?.date?.toString(),
+                    originSha256 = origin?.sha256,
                 ),
             )
         }.last()

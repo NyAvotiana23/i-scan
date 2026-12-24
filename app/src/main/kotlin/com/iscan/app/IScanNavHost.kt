@@ -16,6 +16,9 @@ import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
 import com.iscan.feature.export.ExportRoute
 import com.iscan.feature.export.exportScreens
+import com.iscan.feature.importer.ImportRoute
+import com.iscan.feature.importer.importScreen
+import com.iscan.feature.library.LibraryLinks
 import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
@@ -32,37 +35,32 @@ fun IScanNavHost() {
     val navController = rememberNavController()
     val back = { navController.onTap { popBackStack() } }
     val open = { route: Any -> navController.onTap { navigate(route) } }
-    val scan = { target: ScanTarget, id: Long -> open(CaptureRoute(target, id)) }
 
     NavHost(navController = navController, startDestination = LibraryRoute) {
         libraryScreen(
             onScan = { open(CategoryPanelRoute) },
             onDocument = { open(DocumentRoute(it)) },
-            onExport = { open(ExportRoute(it.toLongArray())) },
-            onCategories = { open(CategoryListRoute) },
-            onSettings = { open(SettingsRoute) },
+            links =
+                LibraryLinks(
+                    onImport = { open(ImportRoute) },
+                    onExport = { open(ExportRoute(it.toLongArray())) },
+                    onCategories = { open(CategoryListRoute) },
+                    onSettings = { open(SettingsRoute) },
+                ),
         )
-        categoryPanelScreen(
-            onBack = back,
-            onCategory = { scan(ScanTarget.NEW_DOCUMENT, it) },
+        scanScreens(navController, back)
+        importScreen(
+            onClose = { navController.popBackStack<ImportRoute>(inclusive = true) },
             onNewCategory = { open(CategoryEditRoute()) },
-        )
-        // A screen that closes by itself names its route: nothing else can be closed in its place.
-        captureScreen(
-            onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
-            onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
-            onView = { documentId -> navController.onTap { viewDocument(documentId) } },
-            // The confirmation stays behind: the next scan is one step away.
-            onCorrect = { documentId -> open(CorrectionRoute(documentId)) },
         )
         documentScreen(
             onBack = back,
             onDeleted = { navController.closeDocument() },
             scans =
                 DocumentScans(
-                    addParts = { scan(ScanTarget.MORE_PARTS, it) },
-                    addImage = { scan(ScanTarget.MORE_IMAGES, it) },
-                    replacePart = { scan(ScanTarget.REPLACE_PART, it) },
+                    addParts = { navController.scan(ScanTarget.MORE_PARTS, it) },
+                    addImage = { navController.scan(ScanTarget.MORE_IMAGES, it) },
+                    replacePart = { navController.scan(ScanTarget.REPLACE_PART, it) },
                 ),
         )
         managementScreens(navController, back, open)
@@ -88,6 +86,32 @@ private fun NavGraphBuilder.managementScreens(
     )
     exportScreens(navController, onOpen, onBack)
 }
+
+private fun NavGraphBuilder.scanScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+) {
+    categoryPanelScreen(
+        onBack = onBack,
+        onCategory = { navController.scan(ScanTarget.NEW_DOCUMENT, it) },
+        onNewCategory = { navController.onTap { navigate(CategoryEditRoute()) } },
+        // The import has its own choice of category: going back from it must lead to the library.
+        onImport = { navController.onTap { navigate(ImportRoute) { popUpTo<LibraryRoute>() } } },
+    )
+    // A screen that closes by itself names its route: nothing else can be closed in its place.
+    captureScreen(
+        onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
+        onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
+        onView = { documentId -> navController.onTap { viewDocument(documentId) } },
+        // The confirmation stays behind: the next scan is one step away.
+        onCorrect = { documentId -> navController.onTap { navigate(CorrectionRoute(documentId)) } },
+    )
+}
+
+private fun NavController.scan(
+    target: ScanTarget,
+    id: Long,
+) = onTap { navigate(CaptureRoute(target, id)) }
 
 /** Ignores the taps received while a screen comes or goes: a double tap would navigate twice. */
 private fun NavController.onTap(navigate: NavController.() -> Unit) {

@@ -63,7 +63,7 @@ internal class ImageTransaction
             if (batch.images.isEmpty()) return Outcome.Failure(DocumentError.NoImage)
             return claims.claim(batch.id) {
                 val isForced = batch.id in failedSaves
-                val result = findSaved(batch.id) ?: prepareAndCommit(batch, isForced)
+                val result = database.findSaved(batch.id) ?: prepareAndCommit(batch, isForced)
                 val failure = (result as? Outcome.Failure)?.error
                 if ((failure as? DocumentError.Storage)?.pendingBatch != null) {
                     failedSaves += batch.id
@@ -81,6 +81,21 @@ internal class ImageTransaction
             }
         }
 
+        /**
+         * Saves a document of an import: all of its images, or nothing.
+         *
+         * A failure leaves nothing on the phone: the import itself knows what is left to do.
+         */
+        suspend fun saveImported(batch: ImageBatch): Outcome<SavedScan, DocumentError> =
+            claims.claim(batch.id) {
+                val first = database.findSaved(batch.id) ?: prepareAndCommit(batch, isForced = false)
+                // The store needs two tries to tell a damaged image from a lack of memory.
+                val isUnclear = (first.errorOrNull() as? DocumentError.Storage)?.cause == StorageError.OUT_OF_MEMORY
+                val result = if (isUnclear) prepareAndCommit(batch, isForced = false) else first
+                store.forget(batch.id, keepImages = false)
+                result
+            }
+
         /** Finishes a batch left on the phone, or keeps it in [pending] with the reason. */
         suspend fun finish(
             id: BatchId,
@@ -96,16 +111,17 @@ internal class ImageTransaction
                     }
 
                     batch == null -> {
-                        findSaved(id) ?: Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE, id))
+                        database.findSaved(id)
+                            ?: Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE, id))
                     }
 
                     !isForced && staged.attempts >= MAX_AUTOMATIC_ATTEMPTS -> {
-                        findSaved(id) ?: Outcome.Failure(DocumentError.Storage(StorageError.INTERRUPTED, id))
+                        database.findSaved(id) ?: Outcome.Failure(DocumentError.Storage(StorageError.INTERRUPTED, id))
                     }
 
                     else -> {
                         store.setAttempts(id, staged.attempts + 1)
-                        val saved = findSaved(id) ?: prepareAndCommit(batch, isForced)
+                        val saved = database.findSaved(id) ?: prepareAndCommit(batch, isForced)
                         // Only the attempts that stopped the application count.
                         store.setAttempts(id, 0)
                         saved
@@ -145,12 +161,6 @@ internal class ImageTransaction
             }
         }
 
-        private suspend fun findSaved(id: BatchId): Outcome<SavedScan, DocumentError>? {
-            val found = write { Outcome.Success(database.savedBatches().find(id.value)) }
-            // After a failure, copying the images matters more: the transaction that follows checks again.
-            return (found as? Outcome.Success)?.value?.let { Outcome.Success(it.toModel()) }
-        }
-
         private suspend fun prepareAndCommit(
             batch: ImageBatch,
             isForced: Boolean,
@@ -162,8 +172,9 @@ internal class ImageTransaction
                 }
 
                 is Outcome.Success -> {
-                    if (prepared.value.images.isEmpty()) {
-                        Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE))
+                    val missing = prepared.value.missingImages
+                    if (prepared.value.images.isEmpty() || (batch.importId != null && missing.isNotEmpty())) {
+                        Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE, missingImages = missing))
                     } else {
                         commitInOrder(prepared.value, isForced)
                     }
@@ -197,38 +208,25 @@ internal class ImageTransaction
             replacedBatches: List<BatchId>,
         ): Outcome<SavedScan, DocumentError> {
             val batch = prepared.batch
-            val savedBatches = database.savedBatches()
-            var unusedFiles = emptyList<String>()
             val result =
                 publishing.withLock {
                     if (!store.publish(prepared)) {
                         return Outcome.Failure(DocumentError.Storage(StorageError.WRITE_FAILED, batch.id))
                     }
-                    write(batch.id) {
-                        savedBatches.find(batch.id.value)?.let { return@write Outcome.Success(it.toModel()) }
-                        val new = NewImages(prepared.images, batch.source, batch.createdAtMillis)
-                        when (val applied = database.apply(batch.change, new)) {
-                            is Outcome.Failure -> {
-                                applied
-                            }
-
-                            is Outcome.Success -> {
-                                unusedFiles = applied.value.replacedFiles
-                                database.refreshAfter(batch.change, applied.value, rules.current())
-                                val saved = SavedScan(applied.value.documentId, prepared.missingImages)
-                                savedBatches.insert(saved.toEntity(batch.id.value, isToReport = true))
-                                savedBatches.replace(replacedBatches, saved.documentId)
-                                Outcome.Success(saved)
-                            }
-                        }
-                    }
+                    write(batch.id) { database.record(prepared, replacedBatches, rules) }
                 }
             // After a refusal, the new images stay where they are: the next cleaning sets them aside.
-            if (result is Outcome.Success) {
-                queue.start()
-                store.delete(unusedFiles)
+            return when (result) {
+                is Outcome.Failure -> {
+                    result
+                }
+
+                is Outcome.Success -> {
+                    queue.start()
+                    store.delete(result.value.unusedFiles)
+                    Outcome.Success(result.value.saved)
+                }
             }
-            return result
         }
 
         private suspend fun <T> write(
@@ -253,4 +251,12 @@ private suspend fun ImageStore.earlierThan(batch: ImageBatch): List<BatchId> {
         .takeWhile { it.id != batch.id }
         .filter { it.batch?.change?.sharedTarget() == target }
         .map { it.id }
+}
+
+private fun <E> Outcome<*, E>.errorOrNull(): E? = (this as? Outcome.Failure)?.error
+
+private suspend fun IScanDatabase.findSaved(id: BatchId): Outcome<SavedScan, DocumentError>? {
+    val found = writeSafely({ it }) { Outcome.Success(savedBatches().find(id.value)) }
+    // After a failure, copying the images matters more: the transaction that follows checks again.
+    return (found as? Outcome.Success)?.value?.let { Outcome.Success(it.toModel()) }
 }

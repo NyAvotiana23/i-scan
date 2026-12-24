@@ -22,6 +22,22 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
 - **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
 
+## Import
+
+- **PDF dans un lot :** avec « un fichier » ou « N images », un PDF n'est jamais mélangé à d'autres fichiers. Il termine le groupe d'images en cours, signalé s'il est incomplet. Avec « tout », images et pages se suivent dans un seul document.
+- **Regroupement par défaut d'une catégorie à pages :** « tout = un document », sauf si le lot ne contient que des PDF : chacun donne alors son document (règle PDF de la section 3.2).
+- **Une seule conversion :** `ImageStore` copie et convertit toutes les images. Le module d'import n'écrit que les pages de PDF.
+- **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.
+- **Écran d'import :** un seul écran à étapes. Le brouillon complet, aperçu compris, est dans l'état sauvegardé, compressé : rien n'est perdu si Android ferme i-Scan pendant le choix des fichiers.
+- **Un import à la fois :** le menu Importer montre l'import en cours, puis son bilan tant qu'il n'a pas été vu.
+- **Fichiers non repris :** doublons, retraits et erreurs sont dans une même liste. Un fichier remis avant toute modification reprend sa place ; après, il arrive à la fin.
+- **Bilan :** si une image échoue, son document n'est pas créé et toutes ses images sont citées.
+- **Reprise d'un import :** le plan est écrit une seule fois et ne contient pas d'avancement. Chaque document a une clé unique, enregistrée dans la même transaction que lui, dans une table liée à `ImportBatch` et sans lien vers le document : un document supprimé pendant l'import ne revient pas.
+- **Reprise d'un long PDF :** ses pages déjà écrites sont gardées jusqu'à la création du document. Un arrêt par Android ne fait donc pas tout recommencer.
+- **Fichier qui arrête l'application :** après trois départs sans progrès, il est abandonné et cité dans le bilan.
+- **Lots d'images d'un import :** ils passent par `ImageTransaction`, mais seul l'import les termine. Ils n'apparaissent jamais dans les scans en attente ou récupérés.
+- **Pas de service de premier plan :** l'import n'affiche pas de notification et ne demande pas de permission. Application fermée, Android peut le ralentir ou le mettre en pause ; il reprend ensuite.
+
 ## Export
 
 - **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
