@@ -15,9 +15,11 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.ContentRepository
+import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.FieldRef
+import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.FieldType
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.OcrStatus
@@ -42,6 +44,7 @@ import kotlin.time.Duration.Companion.minutes
 private const val TAG = "SelfCheck"
 private val PROVIDED_CATEGORIES = setOf("carte", "flyer", "livre")
 private const val PHONE = "01 23 45 67 89"
+private const val REDUCED_WIDTH = 3_000
 private const val QR_CONTENT = "https://exemple.fr/salon"
 
 /**
@@ -59,6 +62,8 @@ class SelfCheck : Instrumentation() {
         fun documents(): DocumentRepository
 
         fun contents(): ContentRepository
+
+        fun fields(): FieldRepository
 
         fun search(): SearchRepository
 
@@ -99,6 +104,9 @@ class SelfCheck : Instrumentation() {
                 .first()
                 .map { it.settings.prefix }
         check(prefixes.toSet() == PROVIDED_CATEGORIES) { "Categories $prefixes" }
+        // Before the scan, so that its rule is applied by the queue, with the engine of the personal expressions.
+        val custom = fields().create("Gérant", CustomFieldDefinition.Expression("Boulangerie (\\p{Lu}\\p{L}+)"))
+        check(custom is Outcome.Success) { "Field refused: $custom" }
         val content = readCard(card)
         val image =
             content.parts
@@ -107,10 +115,16 @@ class SelfCheck : Instrumentation() {
                 .single()
         check(image.status == OcrStatus.DONE) { "Status ${image.status}" }
         check(image.codes.map { it.content } == listOf(QR_CONTENT)) { "Codes ${image.codes}" }
-        val phones = content.valuesOf(FieldType.PHONE)
+        val phones = content.valuesOf(FieldRef.BuiltIn(FieldType.PHONE))
         check(phones == listOf(PHONE)) { "Phones $phones in ${image.text}" }
-        val sites = content.valuesOf(FieldType.WEBSITE)
+        val sites = content.valuesOf(FieldRef.BuiltIn(FieldType.WEBSITE))
         check(sites == listOf(QR_CONTENT)) { "Sites $sites" }
+        val names = content.valuesOf(FieldRef.Custom(custom.value))
+        check(names == listOf("Martin")) { "Personal field $names" }
+        // Fails by the time limit if the image is not reduced to the quality of the category.
+        documents().observe(content.documentId).first { document ->
+            document?.parts?.all { part -> part.images.all { it.widthPx == REDUCED_WIDTH } } == true
+        }
         val found = search().search("0123456789").first()
         check(found.any { it.id == content.documentId }) { "Not found by its number" }
     }
@@ -142,11 +156,11 @@ class SelfCheck : Instrumentation() {
             .first { content -> content.parts.all { part -> part.images.all { it.status in ended } } }
     }
 
-    private fun DocumentContent.valuesOf(type: FieldType): List<String> =
+    private fun DocumentContent.valuesOf(field: FieldRef): List<String> =
         sheets
             .single()
             .fields
-            .first { it.field == FieldRef.BuiltIn(type) }
+            .first { it.field == field }
             .values
             .map { it.value }
 
