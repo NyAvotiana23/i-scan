@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -77,6 +79,7 @@ class ScreenshotTest {
             library()
             details()
             categories()
+            problem()
         }
     }
 
@@ -144,6 +147,19 @@ class ScreenshotTest {
         compose.tap("Nouvelle catégorie")
         compose.awaitText("Options avancées")
         capture("categorie-creation")
+        compose.tap("Options avancées")
+        compose.onRoot().performTouchInput { swipeUp() }
+        capture("categorie-options")
+        Espresso.pressBack()
+        Espresso.pressBack()
+    }
+
+    private fun problem() {
+        scanner.result = ScanResult.Failed
+        compose.tap("Scanner")
+        compose.tap("Flyer")
+        compose.awaitText("Scanner indisponible")
+        capture("scanner-indisponible")
     }
 
     /** Pictures of the whole screen, system bars and dialogs included. */

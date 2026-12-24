@@ -1,14 +1,19 @@
 package com.iscan.core.database
 
+import com.iscan.core.model.BatchChange
+import com.iscan.core.model.BatchId
+import com.iscan.core.model.BatchImage
 import com.iscan.core.model.Document
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSource
 import com.iscan.core.model.DocumentSummary
+import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.ImageUri
-import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.SavedScan
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -16,8 +21,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import java.time.ZonedDateTime
+import java.time.ZoneId
+import java.util.UUID
 import javax.inject.Inject
 
 internal class RoomDocumentRepository
@@ -38,6 +45,7 @@ internal class RoomDocumentRepository
                 .observeSummaries(categoryId)
                 .distinctUntilChanged()
                 .map { rows -> rows.map { it.toModel(store) } }
+                .flowOn(Dispatchers.Default)
 
         @OptIn(ExperimentalCoroutinesApi::class)
         override fun observe(id: Long): Flow<Document?> {
@@ -56,87 +64,42 @@ internal class RoomDocumentRepository
                         }
                     }
                 }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
         }
 
         override suspend fun create(
             categoryId: Long,
             images: List<ImageUri>,
             source: DocumentSource,
-        ): Outcome<Long, DocumentError> {
-            if (images.isEmpty()) return Outcome.Failure(DocumentError.NoImage)
-            return transaction.save(images) { stored ->
-                val settings =
-                    categories.find(categoryId)?.toModel()?.settings
-                        ?: return@save Outcome.Failure(DocumentError.CategoryNotFound)
-                if (settings.organization == Organization.FACES && stored.size > settings.maxFaces) {
-                    return@save Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, emptyList()))
-                }
-                val now = ZonedDateTime.now()
-                val id =
-                    documents.insert(
-                        DocumentEntity(
-                            categoryId = categoryId,
-                            number = counters.next(categoryId),
-                            label = null,
-                            addedAt = now.toInstant().toEpochMilli(),
-                            zoneId = now.zone.id,
-                            source = source,
-                        ),
-                    )
-                database.addParts(id, lastPosition = 0, stored, source)
-                Outcome.Success(id)
-            }
+            batchId: BatchId,
+        ): Outcome<SavedScan, DocumentError> {
+            val change = BatchChange.NewDocument(categoryId, ZoneId.systemDefault().id)
+            return transaction.save(batchOf(batchId, change, images, source))
         }
 
         override suspend fun addParts(
             documentId: Long,
             images: List<ImageUri>,
             source: DocumentSource,
-        ): Outcome<Unit, DocumentError> {
-            if (images.isEmpty()) return Outcome.Failure(DocumentError.NoImage)
-            return transaction.save(images) { stored ->
-                val document = documents.find(listOf(documentId)).firstOrNull()
-                val settings =
-                    document?.let { categories.find(it.categoryId) }?.toModel()?.settings
-                        ?: return@save Outcome.Failure(DocumentError.NotFound)
-                val count = parts.partsOf(documentId).size
-                if (settings.organization == Organization.FACES && count + stored.size > settings.maxFaces) {
-                    val reference = listOfNotNull(documents.reference(documentId)?.toModel())
-                    return@save Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, reference))
-                }
-                database.addParts(documentId, lastPosition = count, stored, source)
-                Outcome.Success(Unit)
-            }
-        }
+            batchId: BatchId,
+        ): Outcome<SavedScan, DocumentError> =
+            transaction.save(batchOf(batchId, BatchChange.AddParts(documentId), images, source))
 
         override suspend fun addImage(
             partId: Long,
             image: ImageUri,
             source: DocumentSource,
+            batchId: BatchId,
         ): Outcome<Unit, DocumentError> =
-            transaction.save(listOf(image)) { stored ->
-                parts.find(partId) ?: return@save Outcome.Failure(DocumentError.NotFound)
-                database.addImage(partId, position = images.imagesOf(partId).size + 1, stored.single(), source)
-                Outcome.Success(Unit)
-            }
+            transaction.save(batchOf(batchId, BatchChange.AddImage(partId), listOf(image), source)).withoutValue()
 
         override suspend fun replacePart(
             partId: Long,
             image: ImageUri,
             source: DocumentSource,
-        ): Outcome<Unit, DocumentError> {
-            var replaced = emptyList<String>()
-            val result =
-                transaction.save(listOf(image)) { stored ->
-                    parts.find(partId) ?: return@save Outcome.Failure(DocumentError.NotFound)
-                    replaced = images.imagesOf(partId).map { it.fileName }
-                    images.deleteOf(partId)
-                    database.addImage(partId, position = 1, stored.single(), source)
-                    Outcome.Success(Unit)
-                }
-            if (result is Outcome.Success) store.delete(replaced)
-            return result
-        }
+            batchId: BatchId,
+        ): Outcome<Unit, DocumentError> =
+            transaction.save(batchOf(batchId, BatchChange.ReplacePart(partId), listOf(image), source)).withoutValue()
 
         override suspend fun deletePart(partId: Long): Outcome<Unit, DocumentError> =
             transaction.change {
@@ -180,11 +143,29 @@ internal class RoomDocumentRepository
                 Outcome.Success(emptyList())
             }
 
-        override suspend fun delete(documentIds: Set<Long>) {
+        override suspend fun delete(documentIds: Set<Long>): Outcome<Unit, DocumentError> =
             transaction.change {
                 val files = images.fileNamesOf(documentIds)
                 documents.delete(documentIds)
                 Outcome.Success(files)
             }
-        }
+    }
+
+private fun batchOf(
+    id: BatchId,
+    change: BatchChange,
+    images: List<ImageUri>,
+    source: DocumentSource,
+) = ImageBatch(
+    id = id,
+    createdAtMillis = System.currentTimeMillis(),
+    change = change,
+    source = source,
+    images = images.map { BatchImage(uri = it.value, name = "${UUID.randomUUID()}.jpg") },
+)
+
+private fun Outcome<SavedScan, DocumentError>.withoutValue(): Outcome<Unit, DocumentError> =
+    when (this) {
+        is Outcome.Success -> Outcome.Success(Unit)
+        is Outcome.Failure -> this
     }

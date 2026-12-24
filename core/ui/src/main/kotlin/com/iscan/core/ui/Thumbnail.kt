@@ -22,6 +22,7 @@ fun Thumbnail(
     file: File?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val shape = MaterialTheme.shapes.small
     Box(
@@ -35,7 +36,9 @@ fun Thumbnail(
         AsyncImage(
             model = file,
             contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
+            contentScale = contentScale,
+            // The name is most often at the top left: that is what a crop must keep.
+            alignment = if (contentScale == ContentScale.Crop) Alignment.TopStart else Alignment.Center,
             modifier = Modifier.fillMaxSize(),
         )
     }

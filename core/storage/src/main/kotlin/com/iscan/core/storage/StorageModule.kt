@@ -1,18 +1,26 @@
 package com.iscan.core.storage
 
+import android.content.Context
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.StorageMonitor
-import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-internal interface StorageModule {
-    @Binds
-    fun imageStore(store: FileImageStore): ImageStore
+internal object StorageModule {
+    @Provides
+    @Singleton
+    fun imageStore(
+        @ApplicationContext context: Context,
+    ): ImageStore = openImageStore(context)
 
-    @Binds
-    fun storageMonitor(monitor: FileStorageMonitor): StorageMonitor
+    @Provides
+    fun storageMonitor(
+        @ApplicationContext context: Context,
+    ): StorageMonitor = FileStorageMonitor(context)
 }

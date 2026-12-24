@@ -6,24 +6,25 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 
+internal const val SELECT_SUMMARIES =
+    """
+    SELECT Document.id, Document.categoryId, Counter.prefix, Document.number, Document.label,
+        Document.addedAt, Document.zoneId,
+        (SELECT COUNT(*) FROM Part WHERE Part.documentId = Document.id) AS partCount,
+        (SELECT ScanImage.fileName FROM Part JOIN ScanImage ON ScanImage.partId = Part.id
+            WHERE Part.documentId = Document.id
+            ORDER BY Part.position, ScanImage.position LIMIT 1) AS firstFile,
+        (SELECT GROUP_CONCAT(DISTINCT ScanImage.ocrStatus) FROM Part
+            JOIN ScanImage ON ScanImage.partId = Part.id
+            WHERE Part.documentId = Document.id) AS statuses
+    FROM Document JOIN Counter ON Counter.categoryId = Document.categoryId
+    WHERE :categoryId IS NULL OR Document.categoryId = :categoryId
+    ORDER BY Document.addedAt DESC, Document.id DESC
+    """
+
 @Dao
 internal interface DocumentDao {
-    @Query(
-        """
-        SELECT Document.id, Document.categoryId, Counter.prefix, Document.number, Document.label,
-            Document.addedAt, Document.zoneId,
-            (SELECT COUNT(*) FROM Part WHERE Part.documentId = Document.id) AS partCount,
-            (SELECT ScanImage.fileName FROM Part JOIN ScanImage ON ScanImage.partId = Part.id
-                WHERE Part.documentId = Document.id
-                ORDER BY Part.position, ScanImage.position LIMIT 1) AS firstFile,
-            (SELECT GROUP_CONCAT(DISTINCT ScanImage.ocrStatus) FROM Part
-                JOIN ScanImage ON ScanImage.partId = Part.id
-                WHERE Part.documentId = Document.id) AS statuses
-        FROM Document JOIN Counter ON Counter.categoryId = Document.categoryId
-        WHERE :categoryId IS NULL OR Document.categoryId = :categoryId
-        ORDER BY Document.addedAt DESC, Document.id DESC
-        """,
-    )
+    @Query(SELECT_SUMMARIES)
     fun observeSummaries(categoryId: Long?): Flow<List<DocumentSummaryRow>>
 
     @Transaction

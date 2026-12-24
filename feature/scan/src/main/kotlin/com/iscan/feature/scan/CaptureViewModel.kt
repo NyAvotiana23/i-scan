@@ -10,7 +10,9 @@ import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.SavedScan
 import com.iscan.core.model.ScanPreparation
+import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.ScanResult
 import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.StorageMonitor
@@ -33,6 +35,7 @@ internal class CaptureViewModel
         private val categories: CategoryRepository,
         private val documents: DocumentRepository,
         private val storage: StorageMonitor,
+        private val recovery: ScanRecovery,
     ) : ViewModel() {
         private val session = CaptureSession(savedState)
         private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Preparing)
@@ -69,6 +72,7 @@ internal class CaptureViewModel
         }
 
         fun onScannerOpened() {
+            session.startBatch()
             session.step = CaptureSession.Step.SCANNING
             mutableState.value = CaptureState.Scanning
         }
@@ -99,7 +103,7 @@ internal class CaptureViewModel
                 when (val outcome = saveImages(images)) {
                     is Outcome.Success -> {
                         session.images = emptyList()
-                        session.savedDocumentId = outcome.value
+                        session.saved = outcome.value
                         session.step = CaptureSession.Step.SAVED
                         showSaved()
                     }
@@ -113,8 +117,10 @@ internal class CaptureViewModel
 
         /** Gives up images that could not be saved, or a scan that was cancelled. */
         fun leaveScan() {
+            val error = (state.value as? CaptureState.NotSaved)?.error as? DocumentError.Storage
+            error?.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
             session.images = emptyList()
-            if (session.savedDocumentId == null) {
+            if (session.saved == null) {
                 mutableState.value = CaptureState.Closed
             } else {
                 session.step = CaptureSession.Step.SAVED
@@ -150,32 +156,35 @@ internal class CaptureViewModel
                 }
             }
 
-        /** Returns the document to show afterwards, or null when the screen that asked for the scan shows it. */
-        private suspend fun saveImages(images: List<ImageUri>): Outcome<Long?, DocumentError> {
+        /** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
+        private suspend fun saveImages(images: List<ImageUri>): Outcome<SavedScan?, DocumentError> {
             val id = session.targetId
+            val batch = session.batchId
             val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
             return when (session.target) {
-                ScanTarget.NEW_DOCUMENT -> documents.create(id, images)
-                ScanTarget.MORE_PARTS -> documents.addParts(id, images).withValue(id)
-                ScanTarget.MORE_IMAGES -> documents.addImage(id, image).withValue(null)
-                ScanTarget.REPLACE_PART -> documents.replacePart(id, image).withValue(null)
+                ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
+                ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
+                ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
+                ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
             }
         }
 
         private suspend fun showSaved() {
-            val document = session.savedDocumentId?.let { documents.observe(it).first() }
+            val missing = session.saved?.missingImages.orEmpty()
+            val document = session.saved?.let { documents.observe(it.documentId).first() }
             // Faces added from the detail screen: go straight back to it.
             val isSingleAddition =
                 session.target == ScanTarget.MORE_PARTS &&
-                    document?.category?.settings?.organization == Organization.FACES
+                    document?.category?.settings?.organization == Organization.FACES &&
+                    missing.isEmpty()
             mutableState.value =
-                if (document == null || isSingleAddition) CaptureState.Closed else CaptureState.Saved(document)
+                if (document == null || isSingleAddition) CaptureState.Closed else CaptureState.Saved(document, missing)
         }
     }
 
-private fun Outcome<Unit, DocumentError>.withValue(value: Long?): Outcome<Long?, DocumentError> =
+private fun Outcome<Unit, DocumentError>.withoutDocument(): Outcome<SavedScan?, DocumentError> =
     when (this) {
-        is Outcome.Success -> Outcome.Success(value)
+        is Outcome.Success -> Outcome.Success(null)
         is Outcome.Failure -> this
     }
 

@@ -49,13 +49,13 @@ class DocumentRepositoryTest {
             val category = db.category("carte").id
             val card = db.scan(category, "a", "b")
 
-            val created = db.documents.create(category, uris("a", "b", "c"))
-            val added = db.documents.addParts(card.id, uris("c"))
+            val created = db.documents.create(category, db.uris("a", "b", "c"))
+            val added = db.documents.addParts(card.id, db.uris("c"))
 
             assertEquals(Outcome.Failure(DocumentError.FaceLimitExceeded(2, emptyList())), created)
             val error = (added as Outcome.Failure).error as DocumentError.FaceLimitExceeded
             assertEquals(listOf("carte-001"), error.documents.map { it.code })
-            assertEquals(2, db.store.publishedFiles.size)
+            assertEquals(listOf(listOf("a"), listOf("b")), db.contentOf(db.document(card.id)))
             assertEquals("carte-002", db.scan(category, "a").code)
         }
 
@@ -65,7 +65,7 @@ class DocumentRepositoryTest {
             val book = db.scan(db.category("livre").id, *Array(20) { "p${it + 1}" })
             db.restart()
 
-            db.documents.addParts(book.id, uris("p21", "p22")).value()
+            db.documents.addParts(book.id, db.uris("p21", "p22")).value()
 
             val saved = db.document(book.id)
             assertEquals((1..22).toList(), saved.parts.map { it.position })
@@ -78,10 +78,10 @@ class DocumentRepositoryTest {
             val face = db.scan(db.category("flyer").id, "a", "b")
             val first = face.parts.first().id
 
-            db.documents.addImage(first, uris("a2").single()).value()
+            db.documents.addImage(first, db.uris("a2").single()).value()
             assertEquals(listOf(listOf("a", "a2"), listOf("b")), db.contentOf(db.document(face.id)))
 
-            db.documents.replacePart(first, uris("new").single()).value()
+            db.documents.replacePart(first, db.uris("new").single()).value()
             assertEquals(listOf(listOf("new"), listOf("b")), db.contentOf(db.document(face.id)))
             assertEquals(
                 first,
@@ -91,14 +91,18 @@ class DocumentRepositoryTest {
                     .first()
                     .id,
             )
-            assertEquals(2, db.store.publishedFiles.size)
+            assertEquals(2, db.imageFiles().size)
         }
 
     @Test
     fun aFaceScannedAgainInAnImportedDocumentIsAScan() =
         runTest {
             val flyer = db.category("flyer").id
-            val id = db.documents.create(flyer, uris("a", "b"), DocumentSource.IMPORT).value()
+            val id =
+                db.documents
+                    .create(flyer, db.uris("a", "b"), DocumentSource.IMPORT)
+                    .value()
+                    .documentId
 
             db.documents
                 .replacePart(
@@ -107,7 +111,7 @@ class DocumentRepositoryTest {
                         .parts
                         .first()
                         .id,
-                    uris("new").single(),
+                    db.uris("new").single(),
                 ).value()
 
             val saved = db.document(id)
@@ -176,7 +180,7 @@ class DocumentRepositoryTest {
             db.documents.delete(setOf(flyer.id))
 
             assertNull(db.documents.observe(flyer.id).first())
-            assertTrue(db.store.publishedFiles.isEmpty())
+            assertTrue(db.imageFiles().isEmpty())
             assertEquals("flyer-002", db.scan(category, "c").code)
         }
 
@@ -192,7 +196,16 @@ class DocumentRepositoryTest {
             assertEquals(listOf(brochure.id, card.id), all.map { it.id })
             assertEquals(listOf("brochure-001", "carte-001"), all.map { it.code })
             assertEquals(2, all.last().partCount)
-            assertEquals("recto", all.last().thumbnail?.readText())
+            assertEquals(
+                db
+                    .document(card.id)
+                    .parts
+                    .first()
+                    .images
+                    .single()
+                    .thumbnail,
+                all.last().thumbnail,
+            )
             assertEquals(OcrStatus.PENDING, all.last().ocrStatus)
             assertEquals(
                 listOf(brochure.id),

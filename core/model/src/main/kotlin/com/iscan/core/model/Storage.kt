@@ -16,6 +16,15 @@ enum class StorageError {
     UNREADABLE_IMAGE,
 
     WRITE_FAILED,
+
+    /** The image is too large for the memory left. */
+    OUT_OF_MEMORY,
+
+    /** Saving stopped the application several times: it is only tried again on request. */
+    INTERRUPTED,
+
+    /** An older scan of the same document, face or page must be saved or given up first. */
+    WAITING_FOR_EARLIER,
 }
 
 /** An image in private storage, known by a technical name that never changes. */
@@ -39,17 +48,43 @@ interface StorageMonitor {
 
 /** Image files, used by the repositories. The interface reads files through [ScanImage]. */
 interface ImageStore {
-    /** Copies images, upright and without location, to a temporary folder; keeps none if one fails. */
-    suspend fun stage(images: List<ImageUri>): Outcome<List<StoredImage>, StorageError>
+    /**
+     * Copies every image, then makes them upright and without location.
+     *
+     * The batch is described on disk first: a second call finishes what an interruption left.
+     */
+    suspend fun prepare(batch: ImageBatch): Outcome<PreparedBatch, StagingFailure>
 
-    /** Moves staged images to their final place and tells whether all of them were moved. */
-    suspend fun publish(images: List<StoredImage>): Boolean
+    /** Moves prepared images to their final place and tells whether all of them are there. */
+    suspend fun publish(prepared: PreparedBatch): Boolean
 
-    /** Deletes images and thumbnails, staged or published. */
+    /**
+     * Deletes the working files of a batch, but not its published images.
+     *
+     * With [keepImages], the images that were not published are set aside for a few days instead.
+     */
+    suspend fun forget(
+        id: BatchId,
+        keepImages: Boolean,
+    )
+
+    /** Returns the batches that are not forgotten, oldest first. */
+    suspend fun stagedBatches(): List<StagedBatch>
+
+    /** Changes [StagedBatch.attempts]. */
+    suspend fun setAttempts(
+        id: BatchId,
+        count: Int,
+    )
+
+    /** Deletes published images and their thumbnails. */
     suspend fun delete(names: Collection<String>)
 
-    /** Deletes every file that is not in [referencedNames], temporary files included. */
-    suspend fun deleteAllExcept(referencedNames: Set<String>)
+    /** Sets aside the images that neither [referencedNames] nor a batch mentions, and deletes other leftovers. */
+    suspend fun clean(
+        referencedNames: Set<String>,
+        isActive: (BatchId) -> Boolean,
+    )
 
     /** Reduces a published image; must only be called once its text has been read. */
     suspend fun reduce(

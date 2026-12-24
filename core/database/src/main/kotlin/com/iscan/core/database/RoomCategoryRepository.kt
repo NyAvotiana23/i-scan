@@ -1,15 +1,18 @@
 package com.iscan.core.database
 
-import androidx.room3.withWriteTransaction
+import com.iscan.core.model.BatchChange
 import com.iscan.core.model.Category
 import com.iscan.core.model.CategoryError
 import com.iscan.core.model.CategoryIdentifiers
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.CategorySettings
+import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -23,12 +26,18 @@ internal class RoomCategoryRepository
     @Inject
     constructor(
         private val database: IScanDatabase,
+        private val store: ImageStore,
     ) : CategoryRepository {
         private val categories = database.categories()
         private val counters = database.counters()
 
         override fun observeAll(): Flow<List<Category>> =
-            categories.observeAll().map { rows -> rows.map { it.toModel() } }.distinctUntilChanged()
+            categories
+                .observeAll()
+                .map { rows ->
+                    rows.map { it.toModel() }
+                }.distinctUntilChanged()
+                .flowOn(Dispatchers.Default)
 
         override fun observeForScan(): Flow<List<Category>> =
             observeAll().map { all ->
@@ -48,9 +57,9 @@ internal class RoomCategoryRepository
         }
 
         override suspend fun create(settings: CategorySettings): Outcome<Long, CategoryError> =
-            database.withWriteTransaction {
+            database.writeSafely(CategoryError::Storage) {
                 val error = CategoryRules.validate(settings) ?: database.findConflict(settings, NEW_CATEGORY)
-                if (error != null) return@withWriteTransaction Outcome.Failure(error)
+                if (error != null) return@writeSafely Outcome.Failure(error)
                 val id = categories.insert(settings.toEntity(position = categories.orderedIds().size + 1))
                 counters.insert(CounterEntity(id, settings.prefix, settings.folder))
                 Outcome.Success(id)
@@ -60,13 +69,13 @@ internal class RoomCategoryRepository
             id: Long,
             settings: CategorySettings,
         ): Outcome<Unit, CategoryError> =
-            database.withWriteTransaction {
-                val current = categories.find(id) ?: return@withWriteTransaction Outcome.Failure(CategoryError.NotFound)
+            database.writeSafely(CategoryError::Storage) {
+                val current = categories.find(id) ?: return@writeSafely Outcome.Failure(CategoryError.NotFound)
                 val error =
                     CategoryRules.validate(settings)
                         ?: database.findConflict(settings, id)
                         ?: database.findBlockingDocuments(current.toModel(), settings)
-                if (error != null) return@withWriteTransaction Outcome.Failure(error)
+                if (error != null) return@writeSafely Outcome.Failure(error)
                 val saved = current.category
                 categories.update(
                     settings
@@ -81,37 +90,43 @@ internal class RoomCategoryRepository
             id: Long,
             isHidden: Boolean,
         ): Outcome<Unit, CategoryError> =
-            if (categories.setHidden(id, isHidden) > 0) {
-                Outcome.Success(Unit)
-            } else {
-                Outcome.Failure(CategoryError.NotFound)
+            database.writeSafely(CategoryError::Storage) {
+                if (categories.setHidden(id, isHidden) > 0) {
+                    Outcome.Success(Unit)
+                } else {
+                    Outcome.Failure(CategoryError.NotFound)
+                }
             }
 
-        override suspend fun reorder(ids: List<Long>) {
-            database.withWriteTransaction {
+        override suspend fun reorder(ids: List<Long>): Outcome<Unit, CategoryError> =
+            database.writeSafely(CategoryError::Storage) {
                 val current = categories.orderedIds()
                 val requested = ids.distinct().filter { it in current }
                 (requested + (current - requested.toSet())).forEachIndexed { index, id ->
                     categories.setPosition(id, index + 1)
                 }
+                Outcome.Success(Unit)
             }
-        }
 
         override suspend fun delete(id: Long): Outcome<Unit, CategoryError> =
-            database.withWriteTransaction {
+            database.writeSafely(CategoryError::Storage) {
                 val current = categories.find(id)
                 val error =
                     when {
                         current == null -> CategoryError.NotFound
                         current.category.isBuiltIn -> CategoryError.BuiltIn
                         current.documentCount > 0 -> CategoryError.NotEmpty(current.documentCount)
+                        store.hasScanFor(id) -> CategoryError.PendingScans
                         else -> null
                     }
-                if (error != null) return@withWriteTransaction Outcome.Failure(error)
+                if (error != null) return@writeSafely Outcome.Failure(error)
                 categories.delete(id)
                 Outcome.Success(Unit)
             }
     }
+
+private suspend fun ImageStore.hasScanFor(categoryId: Long): Boolean =
+    stagedBatches().any { (it.batch?.change as? BatchChange.NewDocument)?.categoryId == categoryId }
 
 private suspend fun firstFree(
     base: String,
@@ -119,7 +134,7 @@ private suspend fun firstFree(
 ): String {
     var candidate = base
     var suffix = 2
-    while (isTaken(candidate)) candidate = "$base-${suffix++}"
+    while (isTaken(candidate)) candidate = CategoryRules.limited(base, "-${suffix++}")
     return candidate
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.iscan.core.model.CategoryError
 import com.iscan.core.ui.documentCodes
+import com.iscan.core.ui.storageErrorText
 
 /** Field to correct, or null when the refusal is not about a text field. */
 internal val CategoryError.field: CategoryField?
@@ -30,6 +31,7 @@ internal fun categoryErrorMessage(
         is CategoryError.MaxFacesOutOfRange -> rangeMessage(error.allowed)
         is CategoryError.PagesPerSessionOutOfRange -> rangeMessage(error.allowed)
         is CategoryError.FaceLimitExceeded -> faceLimitMessage(error)
+        is CategoryError.Storage -> stringResource(storageErrorText(error.cause))
         is CategoryError.NotEmpty -> stringResource(R.string.category_error_not_empty, documentCodes(blockingDocuments))
         else -> stringResource(simpleErrorText(error))
     }
@@ -42,6 +44,7 @@ private fun simpleErrorText(error: CategoryError): Int =
         CategoryError.PrefixTaken -> R.string.category_error_prefix_taken
         CategoryError.FolderTaken -> R.string.category_error_folder_taken
         CategoryError.IdentityFrozen -> R.string.category_error_frozen
+        CategoryError.PendingScans -> R.string.category_error_pending_scans
         CategoryError.BuiltIn -> R.string.category_error_built_in
         else -> R.string.category_error_missing
     }

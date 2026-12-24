@@ -4,7 +4,7 @@
     <string name="document_missing_message">Ce document a été supprimé. Revenez à la liste.</string>
     <string name="document_face">Face %1$d</string>
     <string name="document_page">Page %1$d</string>
-    <string name="document_image_of">Image %1$d sur %2$d</string>
+    <string name="document_image_of">Image %1$d/%2$d</string>
     <string name="document_image_description">%1$s, image %2$d</string>
     <string name="document_image_failed">Image illisible. Refaites le scan de cette partie.</string>
     <string name="document_open_page">Afficher</string>
@@ -12,7 +12,7 @@
     <string name="document_zoom_out">Réduire</string>
 
     <string name="document_redo">Refaire</string>
-    <string name="document_add_image">Ajouter une image</string>
+    <string name="document_add_image">Autre image</string>
     <string name="document_add_face">Ajouter une face</string>
     <string name="document_continue_book">Continuer le livre</string>
     <string name="document_reorder_faces">Réordonner les faces</string>

@@ -81,7 +81,7 @@ private fun DocumentContent(
     BackHandler(enabled = view != DocumentView.MAIN) { view = DocumentView.MAIN }
     when {
         view == DocumentView.REORDER -> {
-            ReorderScreen(document, viewModel::reorder, onDone = { view = DocumentView.MAIN })
+            ReorderScreen(document, state.refusal, viewModel::reorder, onDone = { view = DocumentView.MAIN })
         }
 
         isBook && view == DocumentView.MAIN -> {

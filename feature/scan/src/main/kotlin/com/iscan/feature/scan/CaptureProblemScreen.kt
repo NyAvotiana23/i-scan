@@ -11,7 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ScannerProblem
+import com.iscan.core.model.StorageError
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.MessageState
@@ -36,27 +38,7 @@ internal fun CaptureProblemScreen(
         },
         bottomBar = {
             BottomActions {
-                when (problem) {
-                    is CaptureState.NotSaved -> {
-                        PrimaryAction(stringResource(UiR.string.ui_retry), onRetrySave)
-                        SecondaryAction(stringResource(R.string.scan_discard), onLeave)
-                    }
-
-                    CaptureState.LowSpace -> {
-                        PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
-                        SecondaryAction(stringResource(R.string.scan_low_space_ignore)) { onRetryScan(true) }
-                    }
-
-                    CaptureState.TargetMissing,
-                    CaptureState.Unavailable(ScannerProblem.DEVICE_UNSUPPORTED),
-                    -> {
-                        PrimaryAction(stringResource(UiR.string.ui_back), onLeave)
-                    }
-
-                    else -> {
-                        PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
-                    }
-                }
+                ProblemActions(problem, onRetryScan, onRetrySave, onLeave)
             }
         },
     ) { padding ->
@@ -70,12 +52,50 @@ internal fun CaptureProblemScreen(
 }
 
 @Composable
-internal fun SecondaryAction(
+private fun ProblemActions(
+    problem: CaptureState,
+    onRetryScan: (ignoreLowSpace: Boolean) -> Unit,
+    onRetrySave: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    when (problem) {
+        is CaptureState.NotSaved -> {
+            if (problem.canRetrySaving) {
+                PrimaryAction(stringResource(UiR.string.ui_retry), onRetrySave)
+            } else {
+                PrimaryAction(stringResource(R.string.scan_again), { onRetryScan(false) })
+            }
+            SecondaryAction(stringResource(R.string.scan_discard), onLeave)
+        }
+
+        CaptureState.LowSpace -> {
+            PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
+            SecondaryAction(stringResource(R.string.scan_low_space_ignore)) { onRetryScan(true) }
+        }
+
+        CaptureState.TargetMissing,
+        CaptureState.Unavailable(ScannerProblem.DEVICE_UNSUPPORTED),
+        -> {
+            PrimaryAction(stringResource(UiR.string.ui_back), onLeave)
+        }
+
+        else -> {
+            PrimaryAction(stringResource(UiR.string.ui_retry), { onRetryScan(false) })
+        }
+    }
+}
+
+@Composable
+private fun SecondaryAction(
     text: String,
     onClick: () -> Unit,
 ) {
     TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text) }
 }
+
+/** Trying again with the same images only helps if they are readable and their target still accepts them. */
+private val CaptureState.NotSaved.canRetrySaving: Boolean
+    get() = error is DocumentError.Storage && error.cause != StorageError.UNREADABLE_IMAGE
 
 private fun problemTitle(problem: CaptureState): Int =
     when (problem) {
@@ -96,6 +116,9 @@ private fun problemMessage(problem: CaptureState): String =
 private fun scannerProblemText(problem: ScannerProblem): Int =
     when (problem) {
         ScannerProblem.PLAY_SERVICES_MISSING -> R.string.scan_play_services_missing
+        ScannerProblem.PLAY_SERVICES_DISABLED -> R.string.scan_play_services_disabled
+        ScannerProblem.PLAY_SERVICES_OUTDATED -> R.string.scan_play_services_outdated
+        ScannerProblem.NOT_ENOUGH_SPACE -> R.string.scan_download_no_space
         ScannerProblem.DEVICE_UNSUPPORTED -> R.string.scan_device_unsupported
         ScannerProblem.DOWNLOAD_FAILED -> R.string.scan_download_failed
         ScannerProblem.UNKNOWN -> R.string.scan_unknown_problem

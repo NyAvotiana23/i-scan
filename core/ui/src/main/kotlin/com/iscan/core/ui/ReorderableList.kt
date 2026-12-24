@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
@@ -48,10 +47,12 @@ fun <T> ReorderableList(
     onReorder: (List<Long>) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
+    /** A new value shows [items] in their own order again, after a refused move. */
+    resetKey: Any? = null,
     row: @Composable (item: T, rowModifier: Modifier, handle: @Composable () -> Unit) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val state = remember(items) { ReorderState(items, listState, key) }
+    val state = remember(items, resetKey) { ReorderState(items, listState, key) }
     val commit = { onReorder(state.items.map(key)) }
 
     AutoScroll(state, onScroll = { listState.scrollBy(it) })
@@ -62,8 +63,8 @@ fun <T> ReorderableList(
                     state.move(index, target)
                     commit()
                 }
-            row(item, reorderModifier(state, key(item), moves)) {
-                DragHandle(name(item), moves, dragModifier(state, key(item), commit))
+            row(item, Modifier.movable(state, key(item), moves, settling = Modifier.animateItem())) {
+                DragHandle(name(item), moves, Modifier.draggableHandle(state, key(item), commit))
             }
         }
     }
@@ -91,11 +92,12 @@ private fun moves(
     }
 }
 
-@Composable
-private fun <T> LazyItemScope.reorderModifier(
+private fun <T> Modifier.movable(
     state: ReorderState<T>,
     itemKey: Long,
     moves: List<Move>,
+    /** Animates a row that takes the place left by another. */
+    settling: Modifier,
 ): Modifier {
     val actions =
         moves.map { move ->
@@ -109,19 +111,19 @@ private fun <T> LazyItemScope.reorderModifier(
         if (isDragged) {
             Modifier.zIndex(1f).graphicsLayer { translationY = state.offset }.shadow(DRAG_ELEVATION)
         } else {
-            Modifier.animateItem()
+            settling
         }
-    return placement.semantics { customActions = actions }
+    return then(placement).semantics { customActions = actions }
 }
 
 @Composable
-private fun <T> dragModifier(
+private fun <T> Modifier.draggableHandle(
     state: ReorderState<T>,
     itemKey: Long,
     onDrop: () -> Unit,
 ): Modifier {
     val drop by rememberUpdatedState(onDrop)
-    return Modifier.pointerInput(state, itemKey) {
+    return pointerInput(state, itemKey) {
         val finish = {
             state.stop()
             drop()

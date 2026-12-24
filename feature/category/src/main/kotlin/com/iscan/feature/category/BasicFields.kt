@@ -85,7 +85,7 @@ private fun OrganizationChoice(
 
 @Composable
 private fun FrozenNotice() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             painter = painterResource(UiR.drawable.ui_lock),
             contentDescription = null,

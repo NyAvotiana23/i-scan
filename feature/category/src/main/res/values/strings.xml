@@ -16,7 +16,7 @@
     <string name="category_new_title">Nouvelle catégorie</string>
     <string name="category_edit_title">Modifier la catégorie</string>
     <string name="category_name">Nom</string>
-    <string name="category_name_example">Exemple : Brochure</string>
+    <string name="category_name_example">Comme Brochure ou Catalogue.</string>
     <string name="category_organization">Organisation</string>
     <string name="category_organization_faces">Faces</string>
     <string name="category_organization_faces_help">Un nombre limité de côtés : carte, flyer, dépliant.</string>
@@ -32,7 +32,7 @@
     <string name="category_advanced_hide">Masquer</string>
     <string name="category_icon">Icône</string>
     <string name="category_face_names">Noms des faces</string>
-    <string name="category_face_names_help">Facultatif. Exemple : Recto, Verso.</string>
+    <string name="category_face_names_help">Facultatif : Recto, Verso, Rabat…</string>
     <string name="category_face_name">Face %1$d</string>
     <string name="category_pages_per_session">Pages par session</string>
     <string name="category_pages_per_session_help">Le scanner s’arrête après ce nombre de pages, les enregistre, puis propose de continuer.</string>
@@ -67,6 +67,7 @@
     <string name="category_error_range">Choisissez une valeur entre %1$d et %2$d.</string>
     <string name="category_error_frozen">Un document vient d’être ajouté : l’organisation, le préfixe et le dossier ne peuvent plus changer.</string>
     <string name="category_error_missing">Cette catégorie n’existe plus. Revenez à la liste.</string>
+    <string name="category_error_pending_scans">Un scan de cette catégorie est en attente. Enregistrez-le ou abandonnez-le d’abord, depuis la liste des documents.</string>
     <string name="category_error_built_in">Les catégories fournies ne peuvent pas être supprimées. Vous pouvez les masquer du scan.</string>
     <plurals name="category_error_face_limit">
         <item quantity="one">Impossible de passer à %1$d face : %2$s en contiennent plus. Retirez des faces de ces documents ou gardez une limite plus haute.</item>

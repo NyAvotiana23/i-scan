@@ -22,14 +22,16 @@ internal object ImageConfig {
     /** For JPEG images whose pixels must be turned: close to lossless, since the text is read afterwards. */
     const val ROTATION_JPEG_QUALITY = 95
 
-    /** Above this, an image is decoded at a lower resolution to protect the memory (about 100 MB per image). */
-    const val MAX_DECODED_PIXELS = 24_000_000L
+    /** Above this, an image to turn or convert is decoded smaller to protect the memory (4 bytes per pixel). */
+    const val MAX_DECODED_PIXELS = 16_000_000L
 
     /** A session of 50 pages from a recent sensor fits in this space. */
     const val MIN_FREE_BYTES_FOR_SCAN = 300L * 1024 * 1024
 
     /** Below this, a failed copy is explained by a full phone. */
     const val MIN_FREE_BYTES_FOR_COPY = 20L * 1024 * 1024
+
+    const val QUARANTINE_DAYS = 7L
 
     /** Returns null when the image must stay untouched. */
     fun reductionFor(quality: ImageQuality): Reduction? =

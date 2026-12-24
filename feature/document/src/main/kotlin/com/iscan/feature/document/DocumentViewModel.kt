@@ -66,7 +66,13 @@ internal class DocumentViewModel
 
         fun delete() {
             isDeleting = true
-            viewModelScope.launch { documents.delete(setOf(documentId)) }
+            viewModelScope.launch {
+                val outcome = documents.delete(setOf(documentId))
+                if (outcome is Outcome.Failure) {
+                    isDeleting = false
+                    refusal.value = outcome.error
+                }
+            }
         }
 
         fun dismissRefusal() {

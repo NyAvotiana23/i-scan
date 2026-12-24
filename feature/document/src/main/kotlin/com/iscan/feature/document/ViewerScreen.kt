@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +36,8 @@ import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction
 import kotlinx.coroutines.launch
 import com.iscan.core.ui.R as UiR
+
+private const val MAX_SIDE_BY_SIDE_SCALE = 1.3f
 
 /** One screen of the pager. A face or page has several when it did not fit in one photo. */
 private data class Slide(
@@ -98,6 +101,7 @@ private fun FaceTabs(
                     scope.launch { pagerState.animateScrollToPage(slides.indexOfFirst { it.part.id == part.id }) }
                 },
                 text = { Text(document.partName(part)) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -138,14 +142,20 @@ private fun ViewerActions(
     scans: DocumentScans,
 ) {
     BottomActions {
-        // Wraps with large fonts.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // One above the other with large fonts, which do not leave enough room for two labels.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale > MAX_SIDE_BY_SIDE_SCALE) 1 else 2,
+        ) {
             PartAction(UiR.drawable.ui_refresh, R.string.document_redo, Modifier.weight(1f)) {
                 scans.replacePart(part.id)
             }
-            PartAction(UiR.drawable.ui_add_photo_alternate, R.string.document_add_image, Modifier.weight(1f)) {
-                scans.addImage(part.id)
-            }
+            PartAction(
+                icon = UiR.drawable.ui_add_photo_alternate,
+                label = R.string.document_add_image,
+                modifier = Modifier.weight(1f),
+            ) { scans.addImage(part.id) }
         }
         if (!document.isBook && document.scanLimit > 0) {
             PrimaryAction(

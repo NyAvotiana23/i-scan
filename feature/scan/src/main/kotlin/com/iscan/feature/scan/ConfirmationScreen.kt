@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -44,6 +45,7 @@ private const val THUMBNAIL_RATIO = 1.2f
 @Composable
 internal fun ConfirmationScreen(
     document: Document,
+    missingImages: List<Int>,
     onNext: () -> Unit,
     onView: () -> Unit,
     onFinish: () -> Unit,
@@ -73,6 +75,9 @@ internal fun ConfirmationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook) }
+            if (missingImages.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
+            }
             items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) }
         }
     }
@@ -106,6 +111,15 @@ private fun ConfirmationHeader(
 }
 
 @Composable
+private fun MissingImages(positions: List<Int>) {
+    Text(
+        text = pluralStringResource(R.plurals.scan_missing_images, positions.size, positions.joinToString()),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
 private fun PartPreview(
     part: Part,
     isBook: Boolean,
@@ -115,6 +129,8 @@ private fun PartPreview(
         Thumbnail(
             file = part.images.firstOrNull()?.thumbnail,
             modifier = Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_RATIO),
+            // Shows the edges: this is where a bad framing is noticed.
+            contentScale = ContentScale.Fit,
         )
         Text(
             text = part.name ?: fallback,
