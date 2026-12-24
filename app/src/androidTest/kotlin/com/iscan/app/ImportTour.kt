@@ -50,7 +50,7 @@ class ImportTour(
         compose.tapIcon("Options du document 1")
         capture("import-menu")
         compose.tap("Modifier les images")
-        compose.await(hasContentDescription("Options de scan 1.jpg"))
+        compose.await(hasContentDescription("Options de cuisines.pdf, page 1"))
         capture("import-images")
         compose.tap("Terminé")
         compose.tap("Voir les doublons, retraits et erreurs")

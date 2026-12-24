@@ -29,6 +29,10 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **JPEG :** jamais recopié par le module d'import. Son adresse d'origine est transmise à `ImageStore`, qui le copie.
 - **Orientation :** le module d'import la transmet dans l'image convertie. Seul `ImageStore` redresse les images et retire la position GPS.
 - **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.
+- **Écran d'import :** un seul écran à étapes. Le brouillon complet, aperçu compris, est dans l'état sauvegardé, compressé : rien n'est perdu si Android ferme i-Scan pendant le choix des fichiers.
+- **Un import à la fois :** le menu Importer montre l'import en cours, puis son bilan tant qu'il n'a pas été vu.
+- **Fichiers non repris :** doublons, retraits et erreurs sont dans une même liste. Un fichier remis avant toute modification reprend sa place ; après, il arrive à la fin.
+- **Bilan :** si une image échoue, son document n'est pas créé et toutes ses images sont citées.
 - **Reprise d'un import :** le plan est écrit une seule fois et ne contient pas d'avancement. Chaque document a une clé unique, enregistrée dans la même transaction que lui.
 
 ## Versions des outils et bibliothèques

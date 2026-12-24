@@ -16,7 +16,7 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 - Scan en série : le scanner se rouvre en un seul appui après chaque document. Un livre se continue par sessions.
 - Détail d'un document : images zoomables, faces ou pages à refaire, réordonner, compléter ou supprimer.
 - Gestion des catégories : création en un écran, modification, ordre, masquage et suppression.
-- Moteur d'import des images et des PDF, pas encore relié à l'interface.
+- Import d'images et de PDF : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
 
 ## [0.1.0]
 
