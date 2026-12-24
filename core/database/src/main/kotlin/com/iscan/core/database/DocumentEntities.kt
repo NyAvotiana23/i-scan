@@ -84,6 +84,11 @@ internal data class ScanImageEntity(
     @ColumnInfo(defaultValue = "0") val followUpAttempts: Int = 0,
     /** The rules changed since the values were found. */
     @ColumnInfo(defaultValue = "0") val isOutdated: Boolean = false,
+    /** The file that an imported image comes from; null for a scan. */
+    val originName: String? = null,
+    /** ISO 8601, with the offset of the place where the file was made. */
+    val originDate: String? = null,
+    val originSha256: String? = null,
 )
 
 internal data class DocumentWithParts(
