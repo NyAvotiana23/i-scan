@@ -6,6 +6,6 @@ adb logcat -c
 adb shell am instrument -w com.iscan.app.minified/com.iscan.app.SelfCheck | tee self-check.txt
 # « am instrument » réussit même quand la vérification échoue.
 if ! grep -q "SELF_CHECK_OK" self-check.txt; then
-  adb logcat -d -b crash,main | grep -E "AndroidRuntime|SelfCheck|MlKitDocumentScanner|OcrWorker|OcrProcessor|WM-" | tail -n 80
+  adb logcat -d -b crash,main | grep -E "AndroidRuntime|SelfCheck|OcrWorker|OcrProcessor|WM-" | tail -n 80
   exit 1
 fi
