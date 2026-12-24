@@ -7,7 +7,9 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContract
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusCodes
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
@@ -41,7 +43,7 @@ class MlKitDocumentScanner
             flow {
                 val playServices = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
                 if (playServices != ConnectionResult.SUCCESS) {
-                    emit(ScanPreparation.Unavailable(ScannerProblem.PLAY_SERVICES_MISSING))
+                    emit(ScanPreparation.Unavailable(playServicesProblemOf(playServices)))
                     return@flow
                 }
                 val scanner = GmsDocumentScanning.getClient(optionsFor(pageLimit))
@@ -53,7 +55,7 @@ class MlKitDocumentScanner
                 emit(ScanPreparation.Ready(MlKitScanLaunch(request)))
             }.catch { cause ->
                 // Whatever Google Play services throws, the user gets an explanation instead of a crash.
-                Log.w(TAG, "Scanner unavailable", cause)
+                Log.w(TAG, "Scanner unavailable: ${cause.javaClass.simpleName}")
                 emit(ScanPreparation.Unavailable(scannerProblemOf(cause)))
             }
 
@@ -67,14 +69,36 @@ class MlKitDocumentScanner
                 .build()
     }
 
+internal fun playServicesProblemOf(connectionResult: Int): ScannerProblem =
+    when (connectionResult) {
+        ConnectionResult.SERVICE_DISABLED -> ScannerProblem.PLAY_SERVICES_DISABLED
+
+        ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,
+        ConnectionResult.SERVICE_UPDATING,
+        -> ScannerProblem.PLAY_SERVICES_OUTDATED
+
+        else -> ScannerProblem.PLAY_SERVICES_MISSING
+    }
+
 internal fun scannerProblemOf(cause: Throwable): ScannerProblem =
-    when {
-        cause is ModuleDownloadException -> ScannerProblem.DOWNLOAD_FAILED
-        cause !is MlKitException -> ScannerProblem.UNKNOWN
-        cause.errorCode == MlKitException.UNSUPPORTED -> ScannerProblem.DEVICE_UNSUPPORTED
-        cause.errorCode in DOWNLOAD_ERRORS -> ScannerProblem.DOWNLOAD_FAILED
+    when (cause) {
+        is ModuleDownloadException -> moduleProblemOf(cause.errorCode)
+        is ApiException -> moduleProblemOf(cause.statusCode)
+        is MlKitException -> mlKitProblemOf(cause.errorCode)
         else -> ScannerProblem.UNKNOWN
     }
 
-private val DOWNLOAD_ERRORS =
-    setOf(MlKitException.UNAVAILABLE, MlKitException.NETWORK_ISSUE, MlKitException.NOT_ENOUGH_SPACE)
+private fun moduleProblemOf(status: Int): ScannerProblem =
+    if (status == ModuleInstallStatusCodes.INSUFFICIENT_STORAGE) {
+        ScannerProblem.NOT_ENOUGH_SPACE
+    } else {
+        ScannerProblem.DOWNLOAD_FAILED
+    }
+
+private fun mlKitProblemOf(code: Int): ScannerProblem =
+    when (code) {
+        MlKitException.UNSUPPORTED -> ScannerProblem.DEVICE_UNSUPPORTED
+        MlKitException.NOT_ENOUGH_SPACE -> ScannerProblem.NOT_ENOUGH_SPACE
+        MlKitException.UNAVAILABLE, MlKitException.NETWORK_ISSUE -> ScannerProblem.DOWNLOAD_FAILED
+        else -> ScannerProblem.UNKNOWN
+    }
