@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "com.iscan.core.scanner"
+    defaultConfig.consumerProguardFiles("consumer-rules.pro")
 
     // FakeDocumentScanner, for the interface tests of the other modules.
     testFixtures.enable = true
