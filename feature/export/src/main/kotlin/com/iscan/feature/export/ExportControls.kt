@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.Prompt
 import com.iscan.core.ui.ActionIcon
@@ -97,6 +98,17 @@ internal fun OptionsMenu(
             }
         }
     }
+}
+
+/** Help of a centered screen. */
+@Composable
+internal fun CenteredHelp(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** Secondary action of a screen, as large as the main one. */

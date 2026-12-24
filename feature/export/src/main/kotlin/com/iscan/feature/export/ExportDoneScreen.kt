@@ -46,7 +46,6 @@ import com.iscan.core.model.ExportResult
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.DeleteDialog
-import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
 import kotlinx.coroutines.launch
@@ -129,7 +128,6 @@ private fun DoneContent(
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        result.files.forEach { HelpText(it.name) }
         Text(
             text = status.orEmpty(),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -137,6 +135,7 @@ private fun DoneContent(
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
         )
+        result.files.forEach { CenteredHelp(it.name) }
     }
 }
 

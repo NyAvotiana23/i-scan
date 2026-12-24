@@ -82,7 +82,7 @@
     <string name="export_unread_title">Textes pas encore lus</string>
     <string name="export_unread_message">Vous pouvez attendre la fin de la lecture : l’export partira tout seul. Sinon, ces documents seront exportés sans leur texte.</string>
     <string name="export_wait">Attendre</string>
-    <string name="export_anyway">Exporter quand même</string>
+    <string name="export_anyway">Exporter</string>
     <string name="export_empty_title">Rien à exporter</string>
     <string name="export_empty_message">Aucun document ne correspond à ce modèle.</string>
 
@@ -118,7 +118,7 @@
     <string name="export_error_space">Espace insuffisant. Libérez de la place sur le téléphone, ou exportez sans les images.</string>
     <string name="export_error_write">Le fichier n’a pas pu être écrit. Réessayez.</string>
 
-    <string name="export_columns_title">Colonnes du CSV</string>
+    <string name="export_columns_title">Colonnes</string>
     <string name="export_columns_reset">Rétablir</string>
     <string name="export_columns_required">Toujours présente</string>
     <string name="export_column_document_id">Identifiant du document</string>

@@ -26,7 +26,6 @@ import com.iscan.core.model.ExportError
 import com.iscan.core.model.ExportState
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
-import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.R as UiR
@@ -96,7 +95,7 @@ private fun ProgressScreen(
             val bar = Modifier.fillMaxWidth().clearAndSetSemantics { }
             if (progress == null) LinearProgressIndicator(bar) else LinearProgressIndicator({ progress }, bar)
             Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            HelpText(stringResource(R.string.export_running_help))
+            CenteredHelp(stringResource(R.string.export_running_help))
         }
     }
 }
