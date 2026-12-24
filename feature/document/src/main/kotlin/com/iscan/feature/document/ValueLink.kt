@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldType
 import com.iscan.core.ui.R as UiR
@@ -27,7 +28,7 @@ internal data class ValueLink(
         when (kind) {
             Kind.CALL -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))
             Kind.WRITE -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null))
-            Kind.OPEN -> Intent(Intent.ACTION_VIEW, Uri.parse(address))
+            Kind.OPEN -> Intent(Intent.ACTION_VIEW, address.toUri())
         }
 }
 

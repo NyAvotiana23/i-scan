@@ -2,7 +2,6 @@ package com.iscan.feature.document
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,21 +101,16 @@ private fun EditorFields(
             text = input.value,
             label = valueLabel(editor.target, sheet),
             onChange = { viewModel.type(editor.input.copy(value = it)) },
-            modifier = valueModifier(isText, if (editor.target is EditTarget.NewFreeField) null else focus),
+            modifier =
+                Modifier
+                    .then(if (isText) Modifier.weight(1f).fillMaxHeight() else Modifier)
+                    .then(if (editor.target is EditTarget.NewFreeField) Modifier else Modifier.focusRequester(focus)),
             isSingleLine = !isText,
             options = if (isText) KeyboardOptions(KeyboardCapitalization.Sentences) else keyboardFor(field),
             onDone = viewModel::save,
         )
         EditorNotice(editor)
     }
-}
-
-private fun ColumnScope.valueModifier(
-    isText: Boolean,
-    focus: FocusRequester?,
-): Modifier {
-    val size = if (isText) Modifier.weight(1f).fillMaxHeight() else Modifier
-    return if (focus == null) size else size.focusRequester(focus)
 }
 
 @Composable
