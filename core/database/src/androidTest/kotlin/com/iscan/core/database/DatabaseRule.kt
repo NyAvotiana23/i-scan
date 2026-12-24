@@ -74,8 +74,8 @@ internal class DatabaseRule : ExternalResource() {
         store = InterruptibleImageStore(openImageStore(context))
         val rules = RulesProvider(database, settings)
         val transaction = ImageTransaction(database, store, rules, queue)
-        recovery = RoomScanRecovery(store, transaction)
-        categories = RoomCategoryRepository(database)
+        recovery = RoomScanRecovery(database, store, transaction)
+        categories = RoomCategoryRepository(database, store)
         documents = RoomDocumentRepository(database, store, transaction, rules, context)
         reading = ReadingFixture(database, rules, queue, documents)
     }

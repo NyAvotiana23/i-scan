@@ -11,7 +11,11 @@ internal class FileStorageMonitor(
 ) : StorageMonitor {
     private val folders = ImageFolders(context)
 
-    override suspend fun hasSpaceForScan(): Boolean = freeBytes() >= ImageConfig.MIN_FREE_BYTES_FOR_SCAN
+    override suspend fun hasSpaceForScan(): Boolean =
+        withContext(Dispatchers.IO) {
+            folders.purgeQuarantine()
+            folders.freeBytes() >= ImageConfig.MIN_FREE_BYTES_FOR_SCAN
+        }
 
     override suspend fun usedBytes(): Long =
         withContext(Dispatchers.IO) {

@@ -116,4 +116,12 @@ sealed interface CategoryError {
     ) : CategoryError
 
     data object BuiltIn : CategoryError
+
+    /** Scans of [ScanRecovery.pending] must first be saved in this category, or given up. */
+    data object PendingScans : CategoryError
+
+    /** The phone could not save the change. */
+    data class Storage(
+        val cause: StorageError,
+    ) : CategoryError
 }

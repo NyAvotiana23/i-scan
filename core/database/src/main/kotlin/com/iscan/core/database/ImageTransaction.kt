@@ -1,8 +1,6 @@
 package com.iscan.core.database
 
-import android.database.SQLException
-import android.util.Log
-import androidx.room3.withWriteTransaction
+import com.iscan.core.model.BatchChange
 import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ImageBatch
@@ -15,7 +13,6 @@ import com.iscan.core.model.SavedScan
 import com.iscan.core.model.StorageError
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,7 +20,8 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "ImageTransaction"
+/** Beyond that, the batch is probably what stops the application: it must not prevent it from starting. */
+private const val MAX_AUTOMATIC_ATTEMPTS = 3
 
 /**
  * Keeps files and database consistent.
@@ -42,51 +40,73 @@ internal class ImageTransaction
     ) {
         /** Held from the publication to the end of the transaction, so that the cleaning sees both or none. */
         private val publishing = Mutex()
-        private val active = MutableStateFlow(emptySet<BatchId>())
+        val claims = BatchClaims()
 
         /** Batches kept on the phone after a failure. */
         val pending = MutableStateFlow(emptyList<PendingScan>())
 
-        fun isActive(id: BatchId): Boolean = id in active.value
-
-        /** Saves a batch, or finishes it if it had started. Returns the first result if it was already saved. */
+        /**
+         * Saves a new batch. Returns the first result if it was already saved.
+         *
+         * After a refusal, the user can still correct the request: nothing is left pending.
+         */
         suspend fun save(batch: ImageBatch): Outcome<SavedScan, DocumentError> {
             if (batch.images.isEmpty()) return Outcome.Failure(DocumentError.NoImage)
-            return claim(batch.id) {
-                val saved = findSaved(batch.id)
-                val result = if (saved != null) Outcome.Success(saved) else prepareAndCommit(batch)
-                val failure = (result as? Outcome.Failure)?.error as? DocumentError.Storage
-                if (failure?.pendingBatch == null) {
-                    store.forget(batch.id)
-                    setPending(batch.id, cause = null)
+            return claims.claim(batch.id) {
+                val result = findSaved(batch.id) ?: prepareAndCommit(batch)
+                val failure = (result as? Outcome.Failure)?.error
+                if ((failure as? DocumentError.Storage)?.pendingBatch != null) {
+                    setPending(batch.id, failure)
                 } else {
-                    setPending(batch.id, failure.cause)
+                    store.forget(batch.id, keepImages = true)
+                    setPending(batch.id, cause = null)
+                }
+                if (result is Outcome.Success) {
+                    // The caller tells the user. If this write fails, the user is told twice.
+                    write { Outcome.Success(database.savedBatches().setReported(listOf(batch.id.value))) }
                 }
                 result
             }
         }
 
-        /** Runs [block] when no other save uses this batch. Leaving the screen does not stop it halfway. */
-        suspend fun <T> claim(
+        /** Finishes a batch left on the phone, or keeps it in [pending] with the reason. */
+        suspend fun finish(
             id: BatchId,
-            block: suspend () -> T,
-        ): T =
-            withContext(NonCancellable) {
-                while (true) {
-                    val current = active.first { id !in it }
-                    if (active.compareAndSet(current, current + id)) break
+            isForced: Boolean = false,
+        ) = claims.claim(id) {
+            // Read again: the batch may have been saved or given up in the meantime.
+            val staged = store.stagedBatches().find { it.id == id }
+            val batch = staged?.batch
+            val result =
+                when {
+                    staged == null -> {
+                        null
+                    }
+
+                    batch == null -> {
+                        findSaved(id) ?: Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE, id))
+                    }
+
+                    !isForced && staged.attempts >= MAX_AUTOMATIC_ATTEMPTS -> {
+                        findSaved(id) ?: Outcome.Failure(DocumentError.Storage(StorageError.INTERRUPTED, id))
+                    }
+
+                    else -> {
+                        store.setAttempts(id, staged.attempts + 1)
+                        val saved = findSaved(id) ?: prepareAndCommit(batch)
+                        // Only the attempts that stopped the application count.
+                        store.setAttempts(id, 0)
+                        saved
+                    }
                 }
-                try {
-                    block()
-                } finally {
-                    active.update { it - id }
-                }
-            }
+            if (result is Outcome.Success) store.forget(id, keepImages = true)
+            setPending(id, (result as? Outcome.Failure)?.error)
+        }
 
         /** Runs [change] in a transaction, then deletes the files that it no longer needs. */
         suspend fun change(change: suspend () -> Outcome<List<String>, DocumentError>): Outcome<Unit, DocumentError> =
             withContext(NonCancellable) {
-                when (val result = write(pendingBatch = null) { change() }) {
+                when (val result = write { change() }) {
                     is Outcome.Failure -> {
                         result
                     }
@@ -98,23 +118,22 @@ internal class ImageTransaction
                 }
             }
 
-        suspend fun clean() = publishing.withLock { store.clean(database.images().allFileNames().toSet(), ::isActive) }
+        suspend fun clean() =
+            publishing.withLock { store.clean(database.images().allFileNames().toSet(), claims::isActive) }
 
         /** Updates [pending]; a null [cause] removes the batch. */
         fun setPending(
             id: BatchId,
-            cause: StorageError?,
+            cause: DocumentError?,
         ) = pending.update { all ->
             all.filter { it.batchId != id } + listOfNotNull(cause?.let { PendingScan(id, it) })
         }
 
-        private suspend fun findSaved(id: BatchId): SavedScan? =
-            when (val found = write(pendingBatch = null) { Outcome.Success(database.savedBatches().find(id.value)) }) {
-                is Outcome.Success -> found.value?.toModel()
-
-                // Copying the images matters more: the transaction that follows checks again.
-                is Outcome.Failure -> null
-            }
+        private suspend fun findSaved(id: BatchId): Outcome<SavedScan, DocumentError>? {
+            val found = write { Outcome.Success(database.savedBatches().find(id.value)) }
+            // After a failure, copying the images matters more: the transaction that follows checks again.
+            return (found as? Outcome.Success)?.value?.let { Outcome.Success(it.toModel()) }
+        }
 
         private suspend fun prepareAndCommit(batch: ImageBatch): Outcome<SavedScan, DocumentError> =
             when (val prepared = store.prepare(batch)) {
@@ -127,31 +146,56 @@ internal class ImageTransaction
                     if (prepared.value.images.isEmpty()) {
                         Outcome.Failure(DocumentError.Storage(StorageError.UNREADABLE_IMAGE))
                     } else {
-                        commit(prepared.value)
+                        commitInOrder(prepared.value)
                     }
                 }
             }
 
-        private suspend fun commit(prepared: PreparedBatch): Outcome<SavedScan, DocumentError> {
+        /** Replacing a face or page makes its older batches pointless; any other change comes after them. */
+        private suspend fun commitInOrder(prepared: PreparedBatch): Outcome<SavedScan, DocumentError> {
             val batch = prepared.batch
-            val new = NewImages(prepared.images, batch.source)
-            var replaced = emptyList<String>()
+            val isReplacement = batch.change is BatchChange.ReplacePart
+            val earlier = store.earlierThan(batch)
+            // The last one is enough: it waits for those before it.
+            if (!isReplacement && earlier.isNotEmpty()) {
+                finish(earlier.last())
+                if (store.earlierThan(batch).isNotEmpty()) {
+                    return Outcome.Failure(DocumentError.Storage(StorageError.WAITING_FOR_EARLIER, batch.id))
+                }
+            }
+            val replaced = if (isReplacement) earlier else emptyList()
+            val result = commit(prepared, replaced)
+            // Marked as saved, they only have to be forgotten.
+            if (result is Outcome.Success) replaced.forEach { finish(it) }
+            return result
+        }
+
+        private suspend fun commit(
+            prepared: PreparedBatch,
+            replacedBatches: List<BatchId>,
+        ): Outcome<SavedScan, DocumentError> {
+            val batch = prepared.batch
+            val savedBatches = database.savedBatches()
+            var unusedFiles = emptyList<String>()
             val result =
                 publishing.withLock {
                     if (!store.publish(prepared)) {
                         return Outcome.Failure(DocumentError.Storage(StorageError.WRITE_FAILED, batch.id))
                     }
                     write(batch.id) {
+                        savedBatches.find(batch.id.value)?.let { return@write Outcome.Success(it.toModel()) }
+                        val new = NewImages(prepared.images, batch.source, batch.createdAtMillis)
                         when (val applied = database.apply(batch.change, new)) {
                             is Outcome.Failure -> {
                                 applied
                             }
 
                             is Outcome.Success -> {
-                                replaced = applied.value.replacedFiles
+                                unusedFiles = applied.value.replacedFiles
                                 database.refresh(applied.value.documentId, rules.current(), applied.value.partId)
                                 val saved = SavedScan(applied.value.documentId, prepared.missingImages)
-                                database.savedBatches().insert(saved.toEntity(batch.id.value))
+                                savedBatches.insert(saved.toEntity(batch.id.value, isToReport = true))
+                                savedBatches.replace(replacedBatches, saved.documentId)
                                 Outcome.Success(saved)
                             }
                         }
@@ -160,20 +204,31 @@ internal class ImageTransaction
             // After a refusal, the new images stay where they are: the next cleaning sets them aside.
             if (result is Outcome.Success) {
                 queue.start()
-                store.delete(replaced)
+                store.delete(unusedFiles)
             }
             return result
         }
 
         private suspend fun <T> write(
-            pendingBatch: BatchId?,
+            pendingBatch: BatchId? = null,
             block: suspend () -> Outcome<T, DocumentError>,
-        ): Outcome<T, DocumentError> =
-            try {
-                database.withWriteTransaction { block() }
-            } catch (e: SQLException) {
-                // Only the kind of failure: its message could contain what is being saved.
-                Log.w(TAG, "Transaction cancelled: ${e.javaClass.simpleName}")
-                Outcome.Failure(DocumentError.Storage(StorageError.WRITE_FAILED, pendingBatch))
-            }
+        ): Outcome<T, DocumentError> = database.writeSafely({ DocumentError.Storage(it, pendingBatch) }, block)
     }
+
+/** What two batches cannot change in any order; null when the order does not matter. */
+private fun BatchChange.sharedTarget(): String? =
+    when (this) {
+        is BatchChange.NewDocument -> null
+        is BatchChange.AddParts -> "document $documentId"
+        is BatchChange.AddImage -> "part $partId"
+        is BatchChange.ReplacePart -> "part $partId"
+    }
+
+/** Batches waiting on the phone that must not be saved after [batch], oldest first. */
+private suspend fun ImageStore.earlierThan(batch: ImageBatch): List<BatchId> {
+    val target = batch.change.sharedTarget() ?: return emptyList()
+    return stagedBatches()
+        .takeWhile { it.id != batch.id }
+        .filter { it.batch?.change?.sharedTarget() == target }
+        .map { it.id }
+}

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "32fbb6e528ce7117710fe3dff037e986",
+    "identityHash": "191ce452fcb418fcf0ca062cb0c65b25",
     "entities": [
       {
         "tableName": "Category",
@@ -384,7 +384,7 @@
       },
       {
         "tableName": "SavedBatch",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `documentId` INTEGER NOT NULL, `missingImages` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `documentId` INTEGER NOT NULL, `missingImages` TEXT NOT NULL, `isToReport` INTEGER NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -403,6 +403,12 @@
             "columnName": "missingImages",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "isToReport",
+            "columnName": "isToReport",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -415,7 +421,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '32fbb6e528ce7117710fe3dff037e986')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '191ce452fcb418fcf0ca062cb0c65b25')"
     ]
   }
 }

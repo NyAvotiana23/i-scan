@@ -17,11 +17,16 @@ private const val TEMPORARY_SUFFIX = ".tmp"
 /** Writes the whole file or nothing. */
 internal fun File.writeAtomically(write: (OutputStream) -> Unit) {
     val temporary = File(path + TEMPORARY_SUFFIX)
-    FileOutputStream(temporary).use { output ->
-        write(output)
-        output.fd.sync()
+    try {
+        FileOutputStream(temporary).use { output ->
+            write(output)
+            output.fd.sync()
+        }
+        temporary.moveTo(this)
+    } finally {
+        // After a failure, it would take the space that is missing.
+        temporary.deleteOrLog()
     }
-    temporary.moveTo(this)
 }
 
 internal fun File.moveTo(target: File) {

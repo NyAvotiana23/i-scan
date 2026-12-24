@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import java.time.ZonedDateTime
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
@@ -77,8 +77,7 @@ internal class RoomDocumentRepository
             source: DocumentSource,
             batchId: BatchId,
         ): Outcome<SavedScan, DocumentError> {
-            val now = ZonedDateTime.now()
-            val change = BatchChange.NewDocument(categoryId, now.toInstant().toEpochMilli(), now.zone.id)
+            val change = BatchChange.NewDocument(categoryId, ZoneId.systemDefault().id)
             return transaction.save(batchOf(batchId, change, images, source))
         }
 
@@ -177,7 +176,13 @@ private fun batchOf(
     change: BatchChange,
     images: List<ImageUri>,
     source: DocumentSource,
-) = ImageBatch(id, change, source, images.map { BatchImage(uri = it.value, name = "${UUID.randomUUID()}.jpg") })
+) = ImageBatch(
+    id = id,
+    createdAtMillis = System.currentTimeMillis(),
+    change = change,
+    source = source,
+    images = images.map { BatchImage(uri = it.value, name = "${UUID.randomUUID()}.jpg") },
+)
 
 private fun Outcome<SavedScan, DocumentError>.withoutValue(): Outcome<Unit, DocumentError> =
     when (this) {
