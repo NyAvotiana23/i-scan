@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Les scans ne quittent le téléphone que par un export ou une sauvegarde demandés. -->
+<!-- Les scans ne quittent le tÃ©lÃ©phone que par un export ou une sauvegarde demandÃ©s. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
