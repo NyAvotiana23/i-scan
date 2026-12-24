@@ -14,6 +14,9 @@ android {
 
     // The interface is in French only: drop the translations shipped by the libraries.
     androidResources.localeFilters += "fr"
+
+    // The application is in French on every phone: a store must not remove the French texts from it.
+    bundle.language.enableSplit = false
 }
 
 dependencies {
