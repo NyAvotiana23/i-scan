@@ -4,12 +4,18 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
@@ -31,6 +37,7 @@ import java.io.File
 import javax.inject.Inject
 
 private const val IMAGE_LOADING_MS = 1_500L
+private const val SEARCH_TIMEOUT_MS = 15_000L
 
 /** Takes pictures of the main screens, published by the CI. Fails only if a screen cannot be reached. */
 @HiltAndroidTest
@@ -93,6 +100,9 @@ class ScreenshotTest {
             library()
             pendingScans()
             details()
+            correction()
+            search()
+            settings()
             ImportTour(context, compose, picker, ::capture).run()
             categories()
             problem()
@@ -107,6 +117,7 @@ class ScreenshotTest {
         capture("confirmation-livre")
         compose.tap("Terminer")
         scan("Carte de visite", context.scanOf(CARD_FRONT, CARD_BACK))
+        compose.awaitText("Modifier")
         capture("confirmation")
         compose.tap("Terminer")
     }
@@ -147,19 +158,77 @@ class ScreenshotTest {
 
     private fun details() {
         compose.awaitText("carte-001", substring = true).performClick()
-        compose.awaitText("Refaire")
+        compose.awaitText("Modifier")
         capture("detail-faces")
         compose.tapIcon("Plus d’options")
         capture("detail-menu")
         compose.tap("Réordonner les faces")
         capture("reordonner")
         compose.tap("Terminé")
-        compose.awaitText("Refaire")
+        compose.awaitText("Modifier")
         Espresso.pressBack()
         compose.awaitText("livre-001", substring = true).performClick()
         compose.awaitText("Page 1")
         capture("detail-livre")
         Espresso.pressBack()
+    }
+
+    private fun correction() {
+        compose.awaitText("carte-001", substring = true).performClick()
+        compose.scrollTo(hasText("Relancer l’OCR"))
+        capture("detail-texte")
+        compose.scrollTo(hasContentDescription("Copier Menuiserie Dupont"))
+        compose.tapImage(Offset(0.3f, 0.3f), aspectRatio = 1_700f / 1_100)
+        compose.awaitText("Utiliser comme…")
+        capture("selection-ligne")
+        compose.tap("Utiliser comme…")
+        capture("choix-champ")
+        compose.await(hasText("Entreprise") and hasClickAction()).performClick()
+        compose.tap("Modifier")
+        compose.awaitText("Terminé")
+        capture("correction")
+        compose.await(hasContentDescription("Options de Menuiserie Dupont")).performClick()
+        capture("correction-menu")
+        Espresso.pressBack()
+        compose.scrollTo(hasText("Corriger le texte"))
+        compose.tap("Corriger le texte")
+        compose.awaitText("Enregistrer")
+        capture("correction-clavier")
+        compose.tap("Annuler")
+        compose.tap("Terminé")
+        Espresso.pressBack()
+    }
+
+    private fun search() {
+        val field = hasSetTextAction()
+        compose.await(field).performTextInput("menuiserie")
+        compose.waitUntil(SEARCH_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Boulangerie Martin")).fetchSemanticsNodes().isEmpty()
+        }
+        capture("recherche")
+        compose.await(field).performTextInput(" introuvable")
+        compose.awaitText("Aucun résultat", substring = true)
+        capture("recherche-vide")
+        compose.tapIcon("Effacer la recherche")
+        Espresso.closeSoftKeyboard()
+    }
+
+    private fun settings() {
+        compose.tapIcon("Plus d’options")
+        compose.tap("Réglages")
+        compose.awaitText("Champs")
+        capture("reglages")
+        compose.tap("Champs")
+        compose.awaitText("Nouveau champ")
+        capture("champs")
+        compose.tap("Nouveau champ")
+        compose.awaitText("Essai")
+        Espresso.closeSoftKeyboard()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Devis")
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Devis")
+        Espresso.closeSoftKeyboard()
+        capture("champ-creation")
+        repeat(3) { Espresso.pressBack() }
     }
 
     private fun categories() {

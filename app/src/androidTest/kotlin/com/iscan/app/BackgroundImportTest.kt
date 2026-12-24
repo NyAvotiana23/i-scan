@@ -12,6 +12,7 @@ import com.iscan.core.importer.ImportPlan
 import com.iscan.core.importer.ImportRun
 import com.iscan.core.importer.ImportService
 import com.iscan.core.importer.groupFiles
+import com.iscan.core.importer.sortedNaturally
 import com.iscan.core.importer.toPlan
 import com.iscan.core.model.Category
 import com.iscan.core.model.CategoryRepository
@@ -86,7 +87,13 @@ class BackgroundImportTest {
         uris: List<ImageUri>,
         grouping: Grouping,
     ): ImportPlan {
-        val files = reader.read(uris).toList().map { (it as Outcome.Success).value }
+        // The import screen sorts the files too, before it groups them.
+        val files =
+            reader
+                .read(uris)
+                .toList()
+                .map { (it as Outcome.Success).value }
+                .sortedNaturally()
         val preview = groupFiles(files, card().settings, grouping) as Outcome.Success
         return preview.value.toPlan(UUID.randomUUID().toString(), card().id)
     }

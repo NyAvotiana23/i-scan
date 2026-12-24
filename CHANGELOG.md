@@ -8,11 +8,28 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 ### Ajouté
 
+- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
+
+## [0.3.0]
+
+i-Scan lit les documents, et tout ce qu'il lit se corrige. Les documents scannés avec la version 0.2.0 sont lus aussi.
+
+### Ajouté
+
 - Lecture du texte et des QR codes sur le téléphone, sans réseau, dans une file qui reprend après une fermeture ou un redémarrage.
 - Champs repérés dans le texte et les QR codes, champs personnalisés, et libellé tiré de la première ligne lisible.
 - Corrections manuelles conservées après une nouvelle lecture, une face refaite ou un changement de catégorie, avec annulation et retour à la valeur lue.
 - Recherche dans les textes et les valeurs corrigés, sans tenir compte des accents ni des majuscules.
-- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
+- Détail : texte à copier, et boutons pour appeler, écrire ou ouvrir un site, sans aucune permission. L'OCR se relance image par image.
+- Correction rapide : toucher une ligne sur l'image ou dans la liste, puis « Utiliser comme… ». Corriger l'entreprise prend trois appuis.
+- Bouton « Modifier » dans le détail, et dans la confirmation dès que le texte est lu. L'image reste visible et zoomable pendant la saisie, et une saisie interrompue se reprend.
+- Champ libre dans un document, qui peut devenir un champ personnalisé.
+- Accueil : recherche dans la catégorie choisie ou dans tous les documents.
+- Réglages : champs personnalisés avec essai en direct, champs par catégorie, pays des téléphones et longueur du libellé.
+
+### Modifié
+
+- Dans le détail, « Refaire », « Autre image » et « Ajouter une face » sont dans le menu.
 
 ## [0.2.0]
 

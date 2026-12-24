@@ -1,0 +1,47 @@
+package com.iscan.feature.library
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.ui.ActionIcon
+import com.iscan.core.ui.R as UiR
+
+/** Searches while typing, in the category chosen below. */
+@Composable
+internal fun SearchField(viewModel: LibraryViewModel) {
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = viewModel::search,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        placeholder = { Text(stringResource(R.string.library_search)) },
+        leadingIcon = { Icon(painterResource(UiR.drawable.ui_search), contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                ActionIcon(
+                    icon = UiR.drawable.ui_close,
+                    description = stringResource(R.string.library_search_clear),
+                    onClick = { viewModel.search("") },
+                )
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The results are already there: only the keyboard is in the way.
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        singleLine = true,
+    )
+}

@@ -10,6 +10,7 @@ import com.iscan.feature.category.CategoryEditRoute
 import com.iscan.feature.category.CategoryListRoute
 import com.iscan.feature.category.categoryEditScreen
 import com.iscan.feature.category.categoryListScreen
+import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
@@ -22,6 +23,9 @@ import com.iscan.feature.scan.CategoryPanelRoute
 import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
+import com.iscan.feature.settings.CustomFieldRoute
+import com.iscan.feature.settings.SettingsRoute
+import com.iscan.feature.settings.settingsScreens
 
 @Composable
 fun IScanNavHost() {
@@ -35,6 +39,7 @@ fun IScanNavHost() {
             onDocument = { open(DocumentRoute(it)) },
             onImport = { open(ImportRoute) },
             onCategories = { open(CategoryListRoute) },
+            onSettings = { open(SettingsRoute) },
         )
         scanScreens(navController, back)
         importScreen(
@@ -43,7 +48,7 @@ fun IScanNavHost() {
         )
         documentScreen(
             onBack = back,
-            onDeleted = { navController.popBackStack<DocumentRoute>(inclusive = true) },
+            onDeleted = { navController.closeDocument() },
             scans =
                 DocumentScans(
                     addParts = { navController.scan(ScanTarget.MORE_PARTS, it) },
@@ -51,12 +56,7 @@ fun IScanNavHost() {
                     replacePart = { navController.scan(ScanTarget.REPLACE_PART, it) },
                 ),
         )
-        categoryListScreen(
-            onBack = back,
-            onCategory = { open(CategoryEditRoute(it)) },
-            onNewCategory = { open(CategoryEditRoute()) },
-        )
-        categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
+        managementScreens(navController, back, open)
     }
 }
 
@@ -76,6 +76,8 @@ private fun NavGraphBuilder.scanScreens(
         onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
         onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
         onView = { documentId -> navController.onTap { viewDocument(documentId) } },
+        // The confirmation stays behind: the next scan is one step away.
+        onCorrect = { documentId -> navController.onTap { navigate(CorrectionRoute(documentId)) } },
     )
 }
 
@@ -84,9 +86,33 @@ private fun NavController.scan(
     id: Long,
 ) = onTap { navigate(CaptureRoute(target, id)) }
 
+private fun NavGraphBuilder.managementScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+    onOpen: (route: Any) -> Unit,
+) {
+    categoryListScreen(
+        onBack = onBack,
+        onCategory = { onOpen(CategoryEditRoute(it)) },
+        onNewCategory = { onOpen(CategoryEditRoute()) },
+    )
+    categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
+    settingsScreens(
+        onBack = onBack,
+        onOpen = onOpen,
+        onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
+        onCategories = { onOpen(CategoryListRoute) },
+    )
+}
+
 /** Ignores the taps received while a screen comes or goes: a double tap would navigate twice. */
 private fun NavController.onTap(navigate: NavController.() -> Unit) {
     if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navigate()
+}
+
+/** The detail and the correction show the same document: only one of them is open. */
+private fun NavController.closeDocument() {
+    if (!popBackStack<CorrectionRoute>(inclusive = true)) popBackStack<DocumentRoute>(inclusive = true)
 }
 
 private fun NavController.viewDocument(documentId: Long) =

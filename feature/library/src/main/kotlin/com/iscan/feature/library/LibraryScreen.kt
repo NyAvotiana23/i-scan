@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -23,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.model.BatchId
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.CategoryPickerDialog
 import com.iscan.core.ui.DeleteDialog
@@ -44,6 +44,7 @@ internal fun LibraryScreen(
     onDocument: (Long) -> Unit,
     onImport: () -> Unit,
     onCategories: () -> Unit,
+    onSettings: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -61,7 +62,7 @@ internal fun LibraryScreen(
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
             } else {
-                LibraryTopBar(onImport, onCategories)
+                LibraryTopBar(onImport, onCategories, onSettings)
             }
         },
         bottomBar = {
@@ -89,36 +90,12 @@ private fun LibraryContent(
 ) {
     val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
     var discarding by rememberSaveable { mutableStateOf<String?>(null) }
-    val listState = rememberLazyListState()
-    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
-
     Column(modifier.fillMaxSize()) {
+        if (state.canSearch) SearchField(viewModel)
         if (state.filters.isNotEmpty()) {
             CategoryFilters(state.filters, state.filter, viewModel::filterBy)
         }
-        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
-            interruptedNotices(
-                interrupted = interrupted,
-                onDismissRecovered = viewModel::dismissRecovered,
-                onRetry = viewModel::retryInterrupted,
-                onDiscard = { discarding = it.value },
-            )
-            if (state.documents.isEmpty()) {
-                item {
-                    EmptyLibrary(state.filter != null, Modifier.fillParentMaxHeight(interrupted.shareLeft))
-                }
-            }
-            items(state.documents, key = { it.id }) { document ->
-                DocumentRow(
-                    document = document,
-                    isSelected = document.id in state.selection,
-                    isSelecting = state.isSelecting,
-                    onOpen = onDocument,
-                    onToggle = viewModel::toggle,
-                    modifier = Modifier.animateItem(),
-                )
-            }
-        }
+        LibraryList(state, interrupted, viewModel, onDocument, onDiscard = { discarding = it.value })
     }
     // Closes by itself if the scan was saved in the meantime.
     interrupted.pending.firstOrNull { it.batchId.value == discarding }?.let { scan ->
@@ -126,6 +103,43 @@ private fun LibraryContent(
             onConfirm = { viewModel.discardInterrupted(scan.batchId) },
             onDismiss = { discarding = null },
         )
+    }
+}
+
+@Composable
+private fun LibraryList(
+    state: LibraryState,
+    interrupted: InterruptedScans,
+    viewModel: LibraryViewModel,
+    onDocument: (Long) -> Unit,
+    onDiscard: (BatchId) -> Unit,
+) {
+    // Another search starts at its first result.
+    val listState = rememberSaveable(state.query, saver = LazyListState.Saver) { LazyListState() }
+    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
+
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+        interruptedNotices(
+            interrupted = interrupted,
+            onDismissRecovered = viewModel::dismissRecovered,
+            onRetry = viewModel::retryInterrupted,
+            onDiscard = onDiscard,
+        )
+        if (state.documents.isEmpty()) {
+            item {
+                EmptyLibrary(state, Modifier.fillParentMaxHeight(interrupted.shareLeft))
+            }
+        }
+        items(state.documents, key = { it.id }) { document ->
+            DocumentRow(
+                document = document,
+                isSelected = document.id in state.selection,
+                isSelecting = state.isSelecting,
+                onOpen = onDocument,
+                onToggle = viewModel::toggle,
+                modifier = Modifier.animateItem(),
+            )
+        }
     }
 }
 
@@ -150,17 +164,39 @@ private fun StayAtTop(
 
 @Composable
 private fun EmptyLibrary(
-    isFiltered: Boolean,
+    state: LibraryState,
     modifier: Modifier = Modifier,
 ) {
-    MessageState(
-        icon = if (isFiltered) UiR.drawable.ui_category else R.drawable.library_empty,
-        title =
-            stringResource(if (isFiltered) R.string.library_empty_filter_title else R.string.library_empty_title),
-        message =
-            stringResource(if (isFiltered) R.string.library_empty_filter_message else R.string.library_empty_message),
-        modifier = modifier,
-    )
+    when {
+        state.query.isNotBlank() -> {
+            val isFiltered = state.filter != null
+            val help = if (isFiltered) R.string.library_no_result_filtered else R.string.library_no_result_message
+            MessageState(
+                icon = UiR.drawable.ui_search,
+                title = stringResource(R.string.library_no_result_title, state.query.trim()),
+                message = stringResource(help),
+                modifier = modifier,
+            )
+        }
+
+        state.filter != null -> {
+            MessageState(
+                icon = UiR.drawable.ui_category,
+                title = stringResource(R.string.library_empty_filter_title),
+                message = stringResource(R.string.library_empty_filter_message),
+                modifier = modifier,
+            )
+        }
+
+        else -> {
+            MessageState(
+                icon = R.drawable.library_empty,
+                title = stringResource(R.string.library_empty_title),
+                message = stringResource(R.string.library_empty_message),
+                modifier = modifier,
+            )
+        }
+    }
 }
 
 @Composable

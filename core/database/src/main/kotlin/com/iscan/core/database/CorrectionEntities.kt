@@ -89,6 +89,8 @@ internal data class CorrectionHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     /** The document. */
     val ownerId: Long,
+    /** Shared by the changes made at once, such as every value of a renamed field: they are cancelled together. */
+    val actionId: String,
     /** No foreign key: the correction may have been deleted, and cancelling brings it back. */
     val correctionId: Long,
     /** Null when the change created the correction. */

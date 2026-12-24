@@ -111,17 +111,29 @@ internal class ValueEditor(
             }
         }
 
-    /** Every value of the free field on the same page follows. */
+    /** Every value of the free field on the same page follows. The one of [id] becomes [text]. */
     suspend fun rename(
         id: ValueId.Corrected,
         name: String,
+        text: String,
     ): Outcome<Unit, CorrectionError> {
         val correction = content.findCorrected(id)?.takeIf { fieldRefOf(it.state.field) is FieldRef.Free }
         if (correction == null) return NOT_FOUND
         changedPart = correction.state.partId
-        val field = FieldRef.Free(name.trim()).storageKey()
+        val field = FieldRef.Free(name.trim())
+        val value = text.trim()
         content.correctionsOf(correction.state.partId, correction.state.field).forEach {
-            log.update(it, it.state.copy(field = field, modifiedAt = now))
+            val renamed = it.state.copy(field = field.storageKey(), modifiedAt = now)
+            // A value left as it was keeps its « à vérifier » mark.
+            val isNewValue = it.id == correction.id && value != it.state.value
+            val key = rules.keyOf(field, value)
+            val state =
+                when {
+                    !isNewValue -> renamed
+                    content.alreadyShows(it.state, key, except = it.id) -> renamed.copy(isRemoved = true)
+                    else -> renamed.with(value, key, now)
+                }
+            log.update(it, state)
         }
         return SAVED
     }

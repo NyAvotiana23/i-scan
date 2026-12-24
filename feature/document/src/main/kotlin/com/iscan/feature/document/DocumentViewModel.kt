@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val DOCUMENT_ID = "documentId"
+internal const val DOCUMENT_ID = "documentId"
 private const val STOP_DELAY_MS = 5_000L
 
 internal sealed interface DocumentState {

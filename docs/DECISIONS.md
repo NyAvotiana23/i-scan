@@ -104,6 +104,12 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réordonner :** la poignée se glisse, et s'ouvre aussi en menu (monter, descendre, premier, dernier) pour ceux qui ne peuvent pas glisser. TalkBack reçoit les mêmes actions.
 - **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.
 - **Faux dépôts des tests :** dans les `testFixtures` de `:core:ui`, partagés par les modules d'écran.
+- **Détail et correction :** un seul écran, avec l'image au-dessus et le contenu dessous (côte à côte en paysage). « Modifier » ajoute les actions de correction sans déplacer l'image. Toucher une ligne marche dans les deux cas, d'où les trois appuis.
+- **Lignes sur l'image :** chacune réagit sur au moins 48 dp ; entre deux lignes proches, la plus proche du doigt gagne. La liste du texte propose les mêmes lignes, pour TalkBack et les grandes polices.
+- **Saisie en cours :** écrite en base à chaque frappe. « Retour » la garde et le détail propose de la reprendre ; « Annuler » l'efface.
+- **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
+- **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
+- **Réglages :** ils n'affichent que ce qui existe. Prompts, modèles d'export, sauvegarde et licences viendront avec leurs étapes.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
 
 ## Lecture et corrections
@@ -121,7 +127,6 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réduction impossible** (mémoire ou place) : l'image reste à sa taille d'origine, sans nouvel essai.
 - **Recherche :** FTS4 avec contenu externe, entretenu par les déclencheurs de Room. Une entrée par document en mode faces, une par page en mode pages, pour ne pas indexer tout un livre à chaque page lue.
 - **`OcrWorker` sans `HiltWorkerFactory` :** il prend ses dépendances par un `EntryPoint`, ce qui évite de remplacer l'initialisation de WorkManager.
-- **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Règle R8 pour ML Kit** (`core/ocr/consumer-rules.pro`) : sans elle, R8 retire les constructeurs que ML Kit appelle par réflexion, et la lecture échoue seulement dans l'APK publié.
 - **Erreur imprévue de ML Kit :** elle compte comme un essai raté de l'image et la file continue. Seul le type de l'erreur est journalisé.
 - **Téléphone plein :** toutes les écritures des corrections, champs et brouillons renvoient une erreur au lieu de fermer l'application.

@@ -10,6 +10,12 @@ data class DocumentRoute(
     val documentId: Long,
 )
 
+/** Opens the correction directly; leaving it goes back to the previous screen. */
+@Serializable
+data class CorrectionRoute(
+    val documentId: Long,
+)
+
 /** Scans that the detail screen can ask for. */
 data class DocumentScans(
     val addParts: (documentId: Long) -> Unit,
@@ -24,4 +30,5 @@ fun NavGraphBuilder.documentScreen(
     scans: DocumentScans,
 ) {
     composable<DocumentRoute> { DocumentScreen(onBack, onDeleted, scans) }
+    composable<CorrectionRoute> { DocumentScreen(onBack, onDeleted, scans, startsCorrecting = true) }
 }

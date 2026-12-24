@@ -32,9 +32,11 @@ import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.ImageQuality
 import com.iscan.core.model.Organization
 import com.iscan.core.model.documentCode
+import com.iscan.core.ui.FormTextField
 import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.RadioRow
 import com.iscan.core.ui.SectionTitle
+import com.iscan.core.ui.Stepper
 import com.iscan.core.ui.drawable
 import com.iscan.core.ui.label
 import com.iscan.core.ui.R as UiR

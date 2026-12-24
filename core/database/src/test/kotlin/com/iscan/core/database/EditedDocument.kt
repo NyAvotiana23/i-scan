@@ -23,7 +23,6 @@ internal class EditedDocument(
 ) {
     val corrections = FakeCorrectionDao()
     private val history = FakeHistoryDao()
-    private val log = CorrectionLog(corrections, history)
     private var texts = texts.toList()
 
     /** Stands for a new recognition, new rules or a face scanned again: the values are found again. */
@@ -53,9 +52,9 @@ internal class EditedDocument(
         assertEquals(Outcome.Success(Unit), tryEdit(change))
 
     suspend fun tryEdit(change: suspend ValueEditor.() -> Outcome<Unit, CorrectionError>) =
-        ValueEditor(snapshot(), rules, log).change()
+        ValueEditor(snapshot(), rules, CorrectionLog(corrections, history)).change()
 
-    suspend fun undo(correctionId: Long? = null) = log.undo(DOCUMENT, correctionId)
+    suspend fun undo(correctionId: Long? = null) = CorrectionLog(corrections, history).undo(DOCUMENT, correctionId)
 
     /** Part and image share the same number, from 1. */
     private suspend fun snapshot(): ContentSnapshot {
