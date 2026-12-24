@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_back">Retour</string>
+    <string name="ui_cancel">Annuler</string>
+    <string name="ui_close">Fermer</string>
+    <string name="ui_delete">Supprimer</string>
+    <string name="ui_loading">Chargement en cours</string>
+    <string name="ui_more_options">Plus d’options</string>
+    <string name="ui_ok">Compris</string>
+    <string name="ui_retry">Réessayer</string>
+
+    <string name="ui_new_category">Nouvelle catégorie</string>
+    <string name="ui_change_category">Changer de catégorie</string>
+    <string name="ui_change_category_message">Un nouveau numéro sera attribué. L’ancien ne sera pas réutilisé.</string>
+
+    <string name="ui_move_handle">Déplacer %1$s</string>
+    <string name="ui_move_first">Mettre en premier</string>
+    <string name="ui_move_up">Monter</string>
+    <string name="ui_move_down">Descendre</string>
+    <string name="ui_move_last">Mettre en dernier</string>
+
+    <string name="ui_icon_card">Carte</string>
+    <string name="ui_icon_flyer">Flyer</string>
+    <string name="ui_icon_book">Livre</string>
+    <string name="ui_icon_document">Document</string>
+    <string name="ui_icon_brochure">Brochure</string>
+    <string name="ui_icon_receipt">Reçu</string>
+    <string name="ui_icon_letter">Courrier</string>
+    <string name="ui_icon_photo">Photo</string>
+    <string name="ui_icon_place">Lieu</string>
+    <string name="ui_icon_label">Étiquette</string>
+
+    <string name="ui_label_pending">Lecture en attente</string>
+    <string name="ui_label_running">Lecture en cours</string>
+    <string name="ui_label_no_text">Sans texte</string>
+    <string name="ui_label_error">Lecture impossible</string>
+
+    <string name="ui_error_title">Action impossible</string>
+    <string name="ui_error_category_missing">Cette catégorie n’existe plus. Choisissez-en une autre.</string>
+    <string name="ui_error_document_missing">Ce document n’existe plus. Revenez à la liste.</string>
+    <string name="ui_error_no_image">Aucune image reçue. Relancez le scan.</string>
+    <plurals name="ui_error_face_limit">
+        <item quantity="one">Cette catégorie accepte %1$d face au maximum. Augmentez sa limite, ou scannez moins de faces.</item>
+        <item quantity="other">Cette catégorie accepte %1$d faces au maximum. Augmentez sa limite, ou scannez moins de faces.</item>
+    </plurals>
+    <plurals name="ui_error_face_limit_documents">
+        <item quantity="one">Cette catégorie accepte %1$d face au maximum. Augmentez sa limite, ou retirez des faces de : %2$s.</item>
+        <item quantity="other">Cette catégorie accepte %1$d faces au maximum. Augmentez sa limite, ou retirez des faces de : %2$s.</item>
+    </plurals>
+    <string name="ui_error_last_part">Un document garde au moins une image. Pour tout retirer, supprimez le document.</string>
+    <string name="ui_error_order_outdated">Le document a changé entre-temps. Refaites le déplacement.</string>
+    <string name="ui_error_no_space">Espace insuffisant. Libérez de la place sur le téléphone, puis réessayez.</string>
+    <string name="ui_error_unreadable">Une image est illisible. Refaites le scan.</string>
+    <string name="ui_error_write">L’enregistrement a échoué. Réessayez.</string>
+
+    <plurals name="ui_documents_more">
+        <item quantity="one">%1$s et %2$d autre</item>
+        <item quantity="other">%1$s et %2$d autres</item>
+    </plurals>
+</resources>
