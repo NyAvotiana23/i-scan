@@ -30,6 +30,11 @@ private const val MAX_MEMORY_GROWTH_BYTES = 100L * 1024 * 1024
 class ImportImagePreparerTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "preparer-test")
+
+    // The other WebP constants need a newer Android version than the oldest one supported.
+    @Suppress("DEPRECATION")
+    private val oldWebp = Bitmap.CompressFormat.WEBP
+
     private val target = File(root, "target")
     private val book = CategorySettings("Livre", Organization.PAGES, prefix = "livre", folder = "livres")
 
@@ -44,9 +49,9 @@ class ImportImagePreparerTest {
         root.deleteRecursively()
     }
 
-    private suspend fun planOf(vararg uris: ImageUri): ImportPlan {
+    private suspend fun planOf(vararg sources: File): ImportPlan {
         val files =
-            ImportFileReader(context).read(uris.toList()).toList().map { (it as Outcome.Success).value }
+            ImportFileReader(context).read(sources.map { it.uri }).toList().map { (it as Outcome.Success).value }
         val preview = groupFiles(files, book, Grouping.AllInOneDocument) as Outcome.Success
         return preview.value.toPlan("test", categoryId = 1)
     }
@@ -57,8 +62,8 @@ class ImportImagePreparerTest {
     ): Outcome<List<ImageUri>, FailedFile> =
         ImportImagePreparer(context).prepare(plan, plan.documents.single(), target, onImageReady)
 
-    private suspend fun prepareAll(vararg uris: ImageUri): List<ImageUri> =
-        (prepare(planOf(*uris)) as Outcome.Success).value
+    private suspend fun prepareAll(vararg sources: File): List<ImageUri> =
+        (prepare(planOf(*sources)) as Outcome.Success).value
 
     private fun assertRedThenWhite(image: ImageUri) {
         val bitmap = image.decode()
@@ -72,12 +77,10 @@ class ImportImagePreparerTest {
     fun transparentPngAndWebpGetAWhiteBackground() =
         runTest {
             val png = File(root, "a.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
-            // The other WebP constants need a newer Android version than the oldest one supported.
-            @Suppress("DEPRECATION")
-            val webp = File(root, "a.webp").writeHalfTransparent(Bitmap.CompressFormat.WEBP)
+            val webp = File(root, "a.webp").writeHalfTransparent(oldWebp)
             val before = listOf(png, webp).map { it.readBytes() }
 
-            val images = prepareAll(png.uri, webp.uri)
+            val images = prepareAll(png, webp)
 
             assertEquals(2, images.size)
             images.forEach(::assertRedThenWhite)
@@ -91,7 +94,7 @@ class ImportImagePreparerTest {
         runTest {
             val jpeg = File(root, "a.jpg").writeHalfTransparent(Bitmap.CompressFormat.JPEG)
 
-            assertEquals(listOf(jpeg.uri), prepareAll(jpeg.uri))
+            assertEquals(listOf(jpeg.uri), prepareAll(jpeg))
             assertTrue(target.listFiles().isNullOrEmpty())
         }
 
@@ -104,7 +107,7 @@ class ImportImagePreparerTest {
                 saveAttributes()
             }
 
-            assertEquals(90, ExifInterface(prepareAll(png.uri).single().file).rotationDegrees)
+            assertEquals(90, ExifInterface(prepareAll(png).single().file).rotationDegrees)
         }
 
     @Test
@@ -113,7 +116,7 @@ class ImportImagePreparerTest {
             val large =
                 File(root, "large.png").writeHalfTransparent(Bitmap.CompressFormat.PNG, width = 6_400, height = 4_000)
 
-            val bitmap = prepareAll(large.uri).single().decode()
+            val bitmap = prepareAll(large).single().decode()
 
             assertEquals(3_200 to 2_000, bitmap.width to bitmap.height)
         }
@@ -125,7 +128,7 @@ class ImportImagePreparerTest {
             val pdf = File(root, "a.pdf").writePdf(colors)
             val before = pdf.readBytes()
 
-            val bitmaps = prepareAll(pdf.uri).map { it.decode() }
+            val bitmaps = prepareAll(pdf).map { it.decode() }
 
             assertEquals(listOf(3_000, 3_000, 3_000), bitmaps.map { it.height })
             bitmaps.zip(colors).forEach { (bitmap, color) ->
@@ -139,7 +142,7 @@ class ImportImagePreparerTest {
     fun aFileThatDisappearedIsNamed() =
         runTest {
             val png = File(root, "gone.png").writeHalfTransparent(Bitmap.CompressFormat.PNG)
-            val plan = planOf(png.uri)
+            val plan = planOf(png)
             png.delete()
 
             assertEquals(
@@ -152,7 +155,7 @@ class ImportImagePreparerTest {
     fun aPdfOfTwoHundredPagesDoesNotFillTheMemory() =
         runTest(timeout = 10.minutes) {
             val pdf = File(root, "book.pdf").writePdf(List(200) { Color.BLUE })
-            val plan = planOf(pdf.uri)
+            val plan = planOf(pdf)
             val before = Debug.getNativeHeapAllocatedSize()
             var peak = before
 

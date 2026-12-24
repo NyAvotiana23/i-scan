@@ -5,8 +5,23 @@ import org.junit.Test
 
 class NaturalOrderTest {
     private fun assertSorted(vararg expected: String) {
-        assertEquals(expected.toList(), expected.reversed().map(::image).sortedNaturally().map { it.name })
-        assertEquals(expected.toList(), expected.toList().shuffled().map(::image).sortedNaturally().map { it.name })
+        assertEquals(
+            expected.toList(),
+            expected
+                .reversed()
+                .map(::image)
+                .sortedNaturally()
+                .map { it.name },
+        )
+        assertEquals(
+            expected.toList(),
+            expected
+                .toList()
+                .shuffled()
+                .map(::image)
+                .sortedNaturally()
+                .map { it.name },
+        )
     }
 
     @Test
@@ -27,11 +42,10 @@ class NaturalOrderTest {
 
     @Test
     fun `numbers longer than any integer are compared`() =
-        assertSorted("9.jpg", "99999999999999999999999999998.jpg", "99999999999999999999999999999.jpg", "1${"0".repeat(40)}.jpg")
+        assertSorted("9.jpg", "${"9".repeat(29)}8.jpg", "${"9".repeat(30)}.jpg", "1${"0".repeat(40)}.jpg")
 
     @Test
-    fun `a name without number comes before its copies`() =
-        assertSorted("scan.jpg", "scan 2.jpg", "scan 10.jpg")
+    fun `a name without number comes before its copies`() = assertSorted("scan.jpg", "scan 2.jpg", "scan 10.jpg")
 
     @Test
     fun `the end of a name after a dot is compared too`() = assertSorted("v1.2", "v1.10")

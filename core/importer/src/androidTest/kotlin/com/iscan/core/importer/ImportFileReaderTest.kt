@@ -27,12 +27,12 @@ class ImportFileReaderTest {
 
     private fun newFile(name: String): File = File(context.cacheDir, name).also { created += it }
 
-    private suspend fun read(vararg uris: ImageUri): List<Outcome<ImportFile, FailedFile>> =
-        reader.read(uris.toList()).toList()
+    private suspend fun read(uris: List<ImageUri>): List<Outcome<ImportFile, FailedFile>> = reader.read(uris).toList()
 
-    private suspend fun readOne(uri: ImageUri): ImportFile = (read(uri).single() as Outcome.Success).value
+    private suspend fun readOne(uri: ImageUri): ImportFile = (read(listOf(uri)).single() as Outcome.Success).value
 
-    private suspend fun errorOf(file: File): ImportError = (read(file.uri).single() as Outcome.Failure).error.error
+    private suspend fun errorOf(file: File): ImportError =
+        (read(listOf(file.uri)).single() as Outcome.Failure).error.error
 
     @After
     fun deleteFiles() = created.forEach { it.delete() }
@@ -110,7 +110,7 @@ class ImportFileReaderTest {
             val damaged = newFile("damaged.pdf").apply { writeText("%PDF-1.4\nbroken") }
             val unknown = ImageUri("content://com.iscan.unknown/file")
 
-            val results = read(damaged.uri, unknown, good.uri, good.uri)
+            val results = read(listOf(damaged.uri, unknown, good.uri, good.uri))
 
             // The file chosen twice is only read once.
             assertEquals(listOf(false, false, true), results.map { it is Outcome.Success })

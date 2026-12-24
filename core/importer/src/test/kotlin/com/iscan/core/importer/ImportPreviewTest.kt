@@ -26,7 +26,13 @@ class ImportPreviewTest {
             listOf(listOf("b", "a"), listOf("c", "d"), listOf("e")),
             preview.movePage(page(0), toIndex = 1).names,
         )
-        assertTrue(preview.movePage(page(4), toIndex = 0).documents.last().isIncomplete)
+        assertTrue(
+            preview
+                .movePage(page(4), toIndex = 0)
+                .documents
+                .last()
+                .isIncomplete,
+        )
     }
 
     @Test
@@ -62,7 +68,13 @@ class ImportPreviewTest {
     fun `documents and pages can be removed`() {
         assertEquals(listOf(listOf("a", "b"), listOf("e")), preview.removeDocument(1).names)
         assertEquals(listOf(listOf("b"), listOf("c", "d"), listOf("e")), preview.removePage(page(0)).names)
-        assertFalse(preview.removePage(page(0)).documents.first().isIncomplete)
+        assertFalse(
+            preview
+                .removePage(page(0))
+                .documents
+                .first()
+                .isIncomplete,
+        )
         // The last page takes its document with it.
         assertEquals(listOf(listOf("a", "b"), listOf("c", "d")), preview.removePage(page(4)).names)
     }
@@ -102,11 +114,22 @@ class ImportPreviewTest {
         assertEquals(GroupingError.PdfSplitRequired(listOf(long), 1..2), preview.restore(long).error())
         assertEquals(
             listOf(listOf("p.pdf#1", "p.pdf#2"), listOf("p.pdf#3")),
-            preview.restore(long, pdfPagesPerDocument = 2).value().names.takeLast(2),
+            preview
+                .restore(long, pdfPagesPerDocument = 2)
+                .value()
+                .names
+                .takeLast(2),
         )
         // Two missing pages fit in one document.
         val partial = preview.restore(long, pdfPagesPerDocument = 1).value()
         val withoutTwo = partial.removePage(long.pages[0]).removePage(long.pages[2])
-        assertEquals(listOf("p.pdf#1", "p.pdf#3"), withoutTwo.restore(long).value().names.last())
+        assertEquals(
+            listOf("p.pdf#1", "p.pdf#3"),
+            withoutTwo
+                .restore(long)
+                .value()
+                .names
+                .last(),
+        )
     }
 }

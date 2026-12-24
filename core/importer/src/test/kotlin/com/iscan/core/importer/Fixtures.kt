@@ -33,5 +33,7 @@ internal fun <E> Outcome<*, E>.error(): E {
 internal val ImportPreview.names: List<List<String>>
     get() =
         documents.map { draft ->
-            draft.pages.map { if (it.file.format == ImportFormat.PDF) "${it.file.name}#${it.index + 1}" else it.file.name }
+            draft.pages.map { (file, index) ->
+                if (file.format == ImportFormat.PDF) "${file.name}#${index + 1}" else file.name
+            }
         }

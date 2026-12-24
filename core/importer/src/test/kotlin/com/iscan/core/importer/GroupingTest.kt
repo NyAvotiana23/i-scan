@@ -63,7 +63,13 @@ class GroupingTest {
         val preview = groupFiles(listOf(pdf("book.pdf", 200)), pages, Grouping.OneFilePerDocument).value()
 
         assertEquals(1, preview.documents.size)
-        assertEquals((0..199).toList(), preview.documents.single().pages.map { it.index })
+        assertEquals(
+            (0..199).toList(),
+            preview.documents
+                .single()
+                .pages
+                .map { it.index },
+        )
     }
 
     @Test
@@ -115,7 +121,8 @@ class GroupingTest {
 
     @Test
     fun `no file gives no document`() {
-        for (grouping in listOf(Grouping.OneFilePerDocument, Grouping.ImagesPerDocument(2), Grouping.AllInOneDocument)) {
+        val groupings = listOf(Grouping.OneFilePerDocument, Grouping.ImagesPerDocument(2), Grouping.AllInOneDocument)
+        for (grouping in groupings) {
             assertTrue(groupFiles(emptyList(), faces(), grouping).value().documents.isEmpty())
         }
     }
