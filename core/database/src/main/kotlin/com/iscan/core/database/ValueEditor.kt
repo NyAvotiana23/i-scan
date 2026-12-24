@@ -40,7 +40,7 @@ internal class ValueEditor(
         val key = rules.keyOf(field, value)
         val existing = content.correctionsOf(scope, field.storageKey())
         val single = existing.firstOrNull().takeIf { isInFaces && field == FieldRef.Company }
-        val same = single ?: existing.firstOrNull { it.state.valueKey == key }
+        val same = single ?: existing.firstOrNull { it.state.currentKey == key }
         val automatic = content.replaceable(scope, field).firstOrNull { it.key == key || field.isProposed(scope) }
         when {
             same != null -> replace(same, value, key)
@@ -167,6 +167,10 @@ internal class ValueEditor(
         modifiedAt = now,
     )
 }
+
+/** Key of the value shown to the user, or shown before its removal. */
+private val CorrectionState.currentKey: String?
+    get() = if (value == null) originalKey else valueKey
 
 private fun CorrectionState.with(
     value: String,

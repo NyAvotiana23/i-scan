@@ -96,11 +96,9 @@ internal interface DraftDao {
 
 /** Applies the changes of the user and remembers how to cancel them. Call it inside a transaction. */
 internal class CorrectionLog(
-    database: IScanDatabase,
+    private val corrections: CorrectionDao,
+    private val history: HistoryDao,
 ) {
-    private val corrections = database.corrections()
-    private val history = database.history()
-
     suspend fun insert(state: CorrectionState) {
         val id = corrections.save(CorrectionEntity(state = state))
         remember(id, state.documentId, before = null)

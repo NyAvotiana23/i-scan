@@ -19,7 +19,7 @@ internal class RoomValueRepository
         private val database: IScanDatabase,
         private val rules: RulesProvider,
     ) : ValueRepository {
-        private val log = CorrectionLog(database)
+        private val log = CorrectionLog(database.corrections(), database.history())
 
         override suspend fun addValue(
             documentId: Long,

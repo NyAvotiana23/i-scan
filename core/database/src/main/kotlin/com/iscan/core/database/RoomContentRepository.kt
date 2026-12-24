@@ -26,7 +26,7 @@ internal class RoomContentRepository
         private val queue: OcrQueue,
     ) : ContentRepository {
         private val corrections = database.corrections()
-        private val log = CorrectionLog(database)
+        private val log = CorrectionLog(database.corrections(), database.history())
 
         override fun observe(documentId: Long): Flow<DocumentContent?> =
             database.invalidationTracker

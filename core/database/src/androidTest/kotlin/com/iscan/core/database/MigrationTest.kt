@@ -58,10 +58,14 @@ class MigrationTest {
                     .observeSummaries(null)
                     .first()
                     .single()
+            val found = database.search().observeMatches("\"flyer 007*\"").first()
+            val waiting = database.ocrTasks().nextToRead()
             val saved = database.savedBatches().find("batch")?.toModel()
             database.close()
             assertEquals("flyer-007", documentCode(summary.prefix, summary.number))
             assertEquals("a.jpg", summary.firstFile)
+            assertEquals(listOf(1L), found)
+            assertEquals("a.jpg", waiting?.fileName)
             assertEquals(SavedScan(documentId = 1, missingImages = listOf(2, 5)), saved)
         }
 }
