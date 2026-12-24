@@ -59,6 +59,18 @@ internal interface DatabaseModule {
     @Binds
     fun importStore(store: RoomImportStore): ImportStore
 
+    companion object {
+        @Provides
+        @Singleton
+        fun database(
+            @ApplicationContext context: Context,
+        ): IScanDatabase = openDatabase(context, IScanDatabase.FILE_NAME)
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface ExportDataModule {
     @Binds
     fun exportStore(store: RoomExportStore): ExportStore
 
@@ -67,14 +79,6 @@ internal interface DatabaseModule {
 
     @Binds
     fun presetRepository(repository: RoomExportPresetRepository): ExportPresetRepository
-
-    companion object {
-        @Provides
-        @Singleton
-        fun database(
-            @ApplicationContext context: Context,
-        ): IScanDatabase = openDatabase(context, IScanDatabase.FILE_NAME)
-    }
 }
 
 /**

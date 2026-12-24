@@ -6,11 +6,6 @@ import java.io.File
 internal class ExportFolder(
     val directory: File,
 ) {
-    fun freeBytes(): Long {
-        directory.mkdirs()
-        return directory.usableSpace
-    }
-
     fun clear() {
         directory.listFiles().orEmpty().forEach { it.deleteRecursively() }
     }

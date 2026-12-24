@@ -8,6 +8,7 @@ import com.iscan.core.model.ExportScope
 import com.iscan.core.model.ExportState
 import com.iscan.core.model.ExportedDocument
 import com.iscan.core.model.Prompt
+import com.iscan.core.model.StorageMonitor
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeFieldRepository
 import com.iscan.core.ui.testing.FakeSettingsRepository
@@ -50,7 +51,16 @@ class ExportRunnerTest {
             settings = FakeSettingsRepository(),
             journal = journal,
             folder = folder,
+            storage = FreeSpace,
         )
+
+    private object FreeSpace : StorageMonitor {
+        override suspend fun hasSpaceForScan() = true
+
+        override suspend fun usedBytes() = 0L
+
+        override suspend fun freeBytes() = 1_000_000_000L
+    }
 
     private fun exported(id: Long): ExportedDocument {
         val document = sampleDocument(id, flyers)

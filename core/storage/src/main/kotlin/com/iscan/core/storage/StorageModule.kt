@@ -33,7 +33,7 @@ internal object StorageModule {
     fun exportSettings(
         @ApplicationContext context: Context,
         fields: FieldRepository,
-    ): ExportSettingsRepository = DataStoreExportSettings(context.settings, fields)
+    ): ExportSettingsRepository = DataStoreExportSettings(context.settings, fields.observeCustomFields())
 
     @Provides
     fun storageMonitor(

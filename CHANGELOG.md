@@ -4,6 +4,14 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [Non publié]
+
+### Ajouté
+
+- Export ZIP, CSV ou TXT en arrière-plan, de tous les documents, par catégorie, par période ou d'une sélection. Il attend les textes si on le demande, reprend après une fermeture et peut être annulé.
+- Prompts, modèles d'export et colonnes du CSV conservés, et accessibles depuis les réglages.
+- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
+
 ## [0.3.0]
 
 i-Scan lit les documents, et tout ce qu'il lit se corrige. Les documents scannés avec la version 0.2.0 sont lus aussi.

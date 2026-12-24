@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "353adc72de7ffd15ef537e3566ff5fef",
+    "identityHash": "b24c21ff58d3b724200e8c35a305bf6f",
     "entities": [
       {
         "tableName": "Category",
@@ -896,7 +896,7 @@
       },
       {
         "tableName": "CorrectionHistory",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerId` INTEGER NOT NULL, `correctionId` INTEGER NOT NULL, `old_documentId` INTEGER, `old_partId` INTEGER, `old_sourcePartId` INTEGER, `old_imageId` INTEGER, `old_field` TEXT, `old_originalRaw` TEXT, `old_originalKey` TEXT, `old_content` TEXT, `old_valueKey` TEXT, `old_isRemoved` INTEGER, `old_needsReview` INTEGER, `old_modifiedAt` INTEGER, FOREIGN KEY(`ownerId`) REFERENCES `Document`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ownerId` INTEGER NOT NULL, `actionId` TEXT NOT NULL, `correctionId` INTEGER NOT NULL, `old_documentId` INTEGER, `old_partId` INTEGER, `old_sourcePartId` INTEGER, `old_imageId` INTEGER, `old_field` TEXT, `old_originalRaw` TEXT, `old_originalKey` TEXT, `old_content` TEXT, `old_valueKey` TEXT, `old_isRemoved` INTEGER, `old_needsReview` INTEGER, `old_modifiedAt` INTEGER, FOREIGN KEY(`ownerId`) REFERENCES `Document`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -908,6 +908,12 @@
             "fieldPath": "ownerId",
             "columnName": "ownerId",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actionId",
+            "columnName": "actionId",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -1373,7 +1379,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '353adc72de7ffd15ef537e3566ff5fef')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b24c21ff58d3b724200e8c35a305bf6f')"
     ]
   }
 }

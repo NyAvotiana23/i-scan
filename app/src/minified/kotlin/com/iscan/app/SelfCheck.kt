@@ -23,6 +23,11 @@ import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.ExportContent
+import com.iscan.core.model.ExportOptions
+import com.iscan.core.model.ExportScope
+import com.iscan.core.model.ExportService
+import com.iscan.core.model.ExportState
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.FieldType
@@ -30,6 +35,7 @@ import com.iscan.core.model.ImageUri
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.PromptRepository
 import com.iscan.core.model.ScanPreparation
 import com.iscan.core.model.ScannerProblem
 import com.iscan.core.model.SearchRepository
@@ -45,6 +51,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import java.util.zip.ZipFile
 import kotlin.time.Duration.Companion.minutes
 
 private const val TAG = "SelfCheck"
@@ -78,6 +85,10 @@ class SelfCheck : Instrumentation() {
         fun importReader(): ImportFileReader
 
         fun importService(): ImportService
+
+        fun exportService(): ExportService
+
+        fun prompts(): PromptRepository
     }
 
     override fun onCreate(arguments: Bundle?) {
@@ -104,6 +115,7 @@ class SelfCheck : Instrumentation() {
                 val card = drawCard(targetContext)
                 dependencies.checkReading(card)
                 dependencies.checkImport(card)
+                dependencies.checkExport()
                 dependencies.checkScanner(activity)
             }
         }
@@ -152,6 +164,22 @@ class SelfCheck : Instrumentation() {
         val run = importService().current.first { it != null && it.state != ImportState.RUNNING }
         check(run?.report?.importedDocuments == 1) { "Import: $run" }
         check(importService().knownFingerprints() == setOf(read.value.sha256)) { "Unknown fingerprint" }
+    }
+
+    /** Its request is saved as text too, and the prompt comes from the resources. */
+    private suspend fun Dependencies.checkExport() {
+        val prompt = prompts().defaults.first().generalId
+        val options =
+            ExportOptions(ExportScope.All, ExportContent.FULL_ZIP, columns = null, documentsPerLot = null, prompt)
+        exportService().start(options, waitForOcr = true)
+        val end = exportService().state.first { it is ExportState.Done || it is ExportState.Failed }
+        check(end is ExportState.Done) { "Export: $end" }
+        check(end.result.documentCount == 2 && end.result.prompt.isNotBlank()) { "Export of ${end.result}" }
+        ZipFile(end.result.files.single()).use { zip ->
+            val csv = zip.getInputStream(zip.getEntry("resultats.csv")).use { it.readBytes().decodeToString() }
+            check(PHONE in csv) { "No phone in $csv" }
+        }
+        exportService().dismiss()
     }
 
     private suspend fun Dependencies.checkScanner(activity: Activity): String {

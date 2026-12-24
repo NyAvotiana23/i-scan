@@ -5,9 +5,12 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ImportResult
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.PresetOptions
+import com.iscan.core.model.PromptDefaults
 import com.iscan.core.model.SavedScan
 import com.iscan.core.model.StoredImport
 import com.iscan.core.model.documentCode
@@ -109,6 +112,7 @@ class MigrationTest {
                     checkNotNull(database.ocrTasks().nextToRead()).also { database.ocrTasks().start(it.id) }.fileName
                 }
             val afterLast = database.ocrTasks().nextToRead()
+            database.checkExports(categoryId = 2)
             database.readSearchAndDelete(imageId = 5)
             database.close()
             assertEquals(
@@ -137,6 +141,7 @@ class MigrationTest {
                     .first()
                     ?.toModel()
             val fingerprints = database.images().fingerprints()
+            database.checkExports(categoryId = 1)
             database.readSearchAndDelete(imageId = 5)
             database.close()
             assertEquals("a.jpg", image.fileName)
@@ -149,6 +154,60 @@ class MigrationTest {
             )
             assertEquals(emptyList<String>(), fingerprints)
         }
+
+    /** An import was running in version 3: it is still there, with the prompts and presets of version 4. */
+    @Test
+    fun aLibraryOfTheThirdVersionKeepsItsImportAndReceivesThePrompt() =
+        runTest {
+            helper.createDatabase(3).apply {
+                execSQL(
+                    "INSERT INTO Category VALUES " +
+                        "(1, 'Livre', 'livre', 'BOOK', 'PAGES', 2, '', 50, 'MAXIMUM', 1, 0, 2)",
+                )
+                execSQL("INSERT INTO Counter VALUES (1, 'livre', 'livres', 1)")
+                execSQL(
+                    "INSERT INTO Document VALUES (4, 1, 1, 'Salon', 1796477550000, 'Europe/Paris', 'IMPORT', 'Salon')",
+                )
+                execSQL("INSERT INTO Part VALUES (6, 4, 1)")
+                execSQL(
+                    "INSERT INTO ScanImage VALUES (5, 6, 1, 'a.jpg', 2100, 2970, 'IMPORT', 'DONE', 0, 1, 0, 0, " +
+                        "'salon.pdf', '2026-12-04T10:00:00+01:00', 'abc')",
+                )
+                execSQL("INSERT INTO ImportBatch VALUES ('import', 'RUNNING', 'plan', NULL, 0)")
+                execSQL("INSERT INTO ImportedDocument VALUES ('import-0', 'import', NULL, NULL)")
+                close()
+            }
+
+            val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
+            val image = checkNotNull(database.images().find(5))
+            val import = checkNotNull(database.imports().observe().first()).toModel()
+            database.checkExports(categoryId = 1)
+            database.close()
+            assertEquals("salon.pdf", image.originName)
+            assertEquals("abc", image.originSha256)
+            assertEquals(listOf(ImportResult("import-0", null)), import.results)
+        }
+
+    /** The provided prompt is there, and the new tables accept a choice of the user. */
+    private suspend fun IScanDatabase.checkExports(categoryId: Long) {
+        val prompts = RoomPromptRepository(this, instrumentation.targetContext)
+        val provided = prompts.prompts.first().single()
+        assertEquals("Recherche d’entreprises", provided.name)
+        assertEquals(provided.originalText, provided.text)
+        val mine = prompts.create("Le mien", "Texte").value()
+        prompts.setForCategory(categoryId, mine).value()
+        assertEquals(PromptDefaults(provided.id, mapOf(categoryId to mine)), prompts.defaults.first())
+        val options = PresetOptions(setOf(categoryId), ExportContent.CSV, columns = null, documentsPerLot = 25, mine)
+        val presets = RoomExportPresetRepository(this)
+        presets.create("Livres", options).value()
+        assertEquals(
+            options,
+            presets.presets
+                .first()
+                .single()
+                .options,
+        )
+    }
 
     private suspend fun createLibraryOfTheSecondVersion() {
         helper.createDatabase(2).apply {

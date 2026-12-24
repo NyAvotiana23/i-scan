@@ -5,11 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.iscan.core.model.CustomField
 import com.iscan.core.model.ExportColumn
 import com.iscan.core.model.ExportField
 import com.iscan.core.model.ExportSettings
 import com.iscan.core.model.ExportSettingsRepository
-import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.exportColumnsOf
 import com.iscan.core.model.toStorage
 import kotlinx.coroutines.flow.Flow
@@ -21,7 +21,7 @@ private val DOCUMENTS_PER_LOT = intPreferencesKey("export_documents_per_lot")
 
 internal class DataStoreExportSettings(
     private val store: DataStore<Preferences>,
-    fields: FieldRepository,
+    fields: Flow<List<CustomField>>,
 ) : ExportSettingsRepository {
     override val settings: Flow<ExportSettings> =
         store
@@ -34,7 +34,7 @@ internal class DataStoreExportSettings(
             }.distinctUntilChanged()
 
     override val customFields: Flow<List<ExportField>> =
-        fields.observeCustomFields().map { all -> all.map { ExportField(ExportColumn.Custom(it.id), it.name) } }
+        fields.map { all -> all.map { ExportField(ExportColumn.Custom(it.id), it.name) } }
 
     override suspend fun setColumns(columns: List<ExportColumn>?) {
         store.edit { saved ->

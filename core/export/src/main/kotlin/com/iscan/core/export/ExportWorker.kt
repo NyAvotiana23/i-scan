@@ -52,11 +52,12 @@ private const val SHARED_HOURS = 1L
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface ExportDependencies {
-    fun runner(): ExportRunner
+    // Its own name: every entry point ends up in the same class.
+    fun exportRunner(): ExportRunner
 }
 
-private fun Context.runner() =
-    EntryPointAccessors.fromApplication<ExportDependencies>(applicationContext).runner()
+private fun Context.runner(): ExportRunner =
+    EntryPointAccessors.fromApplication<ExportDependencies>(applicationContext).exportRunner()
 
 /** Runs the export in the background. WorkManager starts it again after a restart of the phone. */
 internal class ExportWorker(
@@ -93,6 +94,8 @@ class WorkManagerExportService
         /** One request at a time. A request goes to its end even if its screen is closed. */
         private val requests = Mutex()
 
+        private val work get() = WorkManager.getInstance(context)
+
         override val state: StateFlow<ExportState> =
             journal.state.stateIn(
                 CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -128,8 +131,8 @@ class WorkManagerExportService
                 } else {
                     ExportState.Running(0, contents.imageCount)
                 }
-            journal.replace(options.toStorage(newId(), OffsetDateTime.now(), waitForOcr), state)
-            work().cancelUniqueWork(CLEANUP_NAME)
+            journal.replace(options.toStorage(UUID.randomUUID().toString(), OffsetDateTime.now(), waitForOcr), state)
+            work.cancelUniqueWork(CLEANUP_NAME)
             enqueue(ExistingWorkPolicy.REPLACE)
         }
 
@@ -137,7 +140,7 @@ class WorkManagerExportService
             request {
                 if (journal.current()?.isActive == true) {
                     journal.replace(null)
-                    work().cancelUniqueWork(WORK_NAME)
+                    work.cancelUniqueWork(WORK_NAME)
                     runner.clean()
                 }
             }
@@ -177,7 +180,7 @@ class WorkManagerExportService
             if (export.isShared) {
                 val cleanup =
                     OneTimeWorkRequestBuilder<ExportCleanupWorker>().setInitialDelay(SHARED_HOURS, TimeUnit.HOURS)
-                work().enqueueUniqueWork(CLEANUP_NAME, ExistingWorkPolicy.REPLACE, cleanup.build())
+                work.enqueueUniqueWork(CLEANUP_NAME, ExistingWorkPolicy.REPLACE, cleanup.build())
             } else {
                 runner.clean()
             }
@@ -186,11 +189,7 @@ class WorkManagerExportService
         private suspend fun request(block: suspend () -> Unit) =
             withContext(NonCancellable + Dispatchers.Default) { requests.withLock { block() } }
 
-        private fun work() = WorkManager.getInstance(context)
-
         private fun enqueue(policy: ExistingWorkPolicy) {
-            work().enqueueUniqueWork(WORK_NAME, policy, OneTimeWorkRequestBuilder<ExportWorker>().build())
+            work.enqueueUniqueWork(WORK_NAME, policy, OneTimeWorkRequestBuilder<ExportWorker>().build())
         }
-
-        private fun newId() = UUID.randomUUID().toString()
     }

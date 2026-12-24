@@ -9,6 +9,7 @@ import com.iscan.core.model.ExportState
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SettingsRepository
+import com.iscan.core.model.StorageMonitor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -31,6 +32,7 @@ internal class ExportRunner
         private val settings: SettingsRepository,
         private val journal: ExportJournal,
         private val folder: ExportFolder,
+        private val storage: StorageMonitor,
     ) {
         /** A cancelled export may still be deleting its files when the next one starts. */
         private val running = Mutex()
@@ -87,9 +89,10 @@ internal class ExportRunner
             folder.clear()
             val contents = store.observeContents(export.scope.toModel()).first()
             val summary = store.summaryOf(contents, export.content)
+            val neededBytes = summary.estimateSize(export.content)
             return when {
                 contents.documentIds.isEmpty() -> Outcome.Failure(ExportError.NO_DOCUMENT)
-                folder.freeBytes() < summary.estimateSize(export.content) -> Outcome.Failure(ExportError.NOT_ENOUGH_SPACE)
+                storage.freeBytes() < neededBytes -> Outcome.Failure(ExportError.NOT_ENOUGH_SPACE)
                 else -> Outcome.Success(write(export, contents, summary))
             }
         }
@@ -109,7 +112,12 @@ internal class ExportRunner
                     documents = store.documents(contents.documentIds).map { it.toExport(reading.labelLength) },
                     onProgress = { journal.show(export.id, ExportState.Running(it.imagesDone, it.imageCount)) },
                 )
-            return StoredResult(files.map { it.name }, summary.documentCount, files.sumOf { it.length() }, request.prompt)
+            return StoredResult(
+                files.map { it.name },
+                summary.documentCount,
+                files.sumOf { it.length() },
+                request.prompt,
+            )
         }
     }
 
@@ -126,9 +134,7 @@ internal suspend fun ExportStore.summaryOf(
 )
 
 /** Turns the failures of an export into what the user is told. */
-private inline fun attempt(
-    block: () -> Outcome<StoredResult, ExportError>,
-): Outcome<StoredResult, ExportError> =
+private inline fun attempt(block: () -> Outcome<StoredResult, ExportError>): Outcome<StoredResult, ExportError> =
     try {
         block()
     } catch (e: CancellationException) {

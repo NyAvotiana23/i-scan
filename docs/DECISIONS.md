@@ -47,7 +47,7 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
 - **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
 - **CSV :** `date_ajout` au format `2026-12-05`. Les cellules commençant par une tabulation, un retour à la ligne ou une variante pleine chasse de `=`, `+`, `-`, `@` sont aussi neutralisées ([OWASP](https://owasp.org/www-community/attacks/CSV_Injection)). Un champ personnalisé qui porte le nom d'une colonne fournie devient `champ_<nom>`.
-- **Téléphones du CSV :** seuls les numéros français sont mis en forme, sans libphonenumber. Les autres restent tels quels.
+- **Téléphones du CSV :** `01 23 45 67 89` pour un numéro français, `+44 20 7946 0958` pour un autre, d'après le pays choisi dans les réglages. Une cellule de cette forme n'est pas neutralisée, car elle ne peut rien calculer. `+33123456789` et `+33 612 345 678` reçoivent l'apostrophe : un tableur y lirait un seul grand nombre et perdrait le `+`.
 - **TXT, mode pages :** les champs suivent leur page, sous `[CHAMPS PAGE 1]`. Sans aucune valeur, le bloc des champs est absent.
 
 ### Écrans d'export
@@ -59,7 +59,12 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Rétablir l'original** remplit le champ sans enregistrer : on peut encore revenir en arrière.
 - **Plusieurs lots** s'enregistrent dans un dossier choisi, un fichier seul sous un nom choisi.
 - **Langue :** l'activité est toujours en français, comme les textes. Sans cela, le calendrier de Material s'affiche dans la langue du téléphone.
-- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Les fichiers sont supprimés au début de l'export suivant, car l'application qui les reçoit peut encore être en train de les lire.
+- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Un export enregistré ou abandonné est supprimé du cache à la fermeture de son résultat. Un export partagé l'est une heure plus tard, ou au début de l'export suivant : l'application qui le reçoit peut encore être en train de le lire.
+- **Reprise :** la demande est gardée dans `export.json`, avec sa date. Une tentative interrompue recommence du début, sous les mêmes noms de fichiers. Si un document change pendant l'export, il recommence une seule fois.
+- **Enregistrement :** la taille copiée est vérifiée, et un fichier incomplet est supprimé de l'emplacement choisi.
+- **`champs` du JSON :** ce sont les valeurs lues sur la face ou la page. Une face photographiée en plusieurs images les répète dans le JSON de chacune.
+- **Position des blocs :** le moteur donne la position des lignes. Un bloc prend le rectangle qui les entoure et la moyenne de leurs confiances.
+- **Prompt fourni :** son texte n'est écrit en base que si l'utilisateur le change. Sinon, il suit les mises à jour de l'application.
 
 ## Extraction
 

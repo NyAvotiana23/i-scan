@@ -143,6 +143,10 @@ internal class ExportSaver
     }
 
 internal fun IOException.toExportError(): ExportError {
-    val isFull = generateSequence<Throwable>(this) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+    val isFull =
+        generateSequence<Throwable>(this) { it.cause }.any {
+            it is ErrnoException &&
+                it.errno == OsConstants.ENOSPC
+        }
     return if (isFull) ExportError.NOT_ENOUGH_SPACE else ExportError.WRITE_FAILED
 }
