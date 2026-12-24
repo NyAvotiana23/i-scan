@@ -26,8 +26,10 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 
 - **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
 - **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots.
+- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois : chacun commence par supprimer les dossiers `.part` abandonnés.
 - **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
-- **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image.
+- **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
+- **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
 - **CSV :** `date_ajout` au format `2026-12-05`. Les cellules commençant par une tabulation, un retour à la ligne ou une variante pleine chasse de `=`, `+`, `-`, `@` sont aussi neutralisées ([OWASP](https://owasp.org/www-community/attacks/CSV_Injection)). Un champ personnalisé qui porte le nom d'une colonne fournie devient `champ_<nom>`.
 - **Téléphones du CSV :** seuls les numéros français sont mis en forme, sans libphonenumber. Les autres restent tels quels.
 - **TXT, mode pages :** les champs suivent leur page, sous `[CHAMPS PAGE 1]`. Sans aucune valeur, le bloc des champs est absent.

@@ -13,6 +13,7 @@ internal val BAKERY_IMAGE =
     ExportImage(
         number = 1,
         fileName = "20261205_flyer-001_boulangerie-martin_face-1_image-1.jpg",
+        source = ExportSource.SCAN,
         widthPx = 2100,
         heightPx = 2970,
         ocr =
@@ -54,6 +55,7 @@ internal fun image(
 ) = ExportImage(
     number = 1,
     fileName = "$name.jpg",
+    source = ExportSource.SCAN,
     widthPx = 10,
     heightPx = 10,
     ocr = ExportOcr(status, text = text),

@@ -33,7 +33,9 @@ data class ExportCategory(
  * @property id readable identifier, such as `flyer-001`.
  * @property name folder name, such as `20261205_flyer-001_boulangerie-martin`.
  * @property label the last part of [name], already corrected if the user changed it.
+ * @property source how the document was created. An image may differ, see [ExportImage.source].
  * @property edits used when the category is organised in faces. In pages, each part has its own.
+ * @property labelModifiedAt when the user typed [label], in pages only: in faces it follows the company.
  */
 data class ExportDocument(
     val id: String,
@@ -45,9 +47,16 @@ data class ExportDocument(
     val addedAt: OffsetDateTime,
     val parts: List<ExportPart>,
     val edits: ExportEdits = ExportEdits(),
+    val labelModifiedAt: OffsetDateTime? = null,
 ) {
     init {
         requireSafeName(name)
+        if (category.organization == ExportOrganization.PAGES) {
+            require(edits == ExportEdits()) { "In pages, corrections belong to each page" }
+        } else {
+            require(parts.all { it.edits == ExportEdits() }) { "In faces, corrections belong to the document" }
+            require(labelModifiedAt == null) { "In faces, the label follows the company" }
+        }
     }
 }
 
@@ -60,6 +69,7 @@ data class ExportPart(
 )
 
 /**
+ * @property source `SCAN` for an imported face that was scanned again.
  * @property fields values found in the original OCR text, never the corrected ones.
  * @property customFields same, by [ExportCustomField.key].
  * @property open opens the JPEG. Called once, only when the export contains images.
@@ -67,6 +77,7 @@ data class ExportPart(
 data class ExportImage(
     val number: Int,
     val fileName: String,
+    val source: ExportSource,
     val widthPx: Int,
     val heightPx: Int,
     val ocr: ExportOcr,
@@ -130,7 +141,11 @@ data class ExportEdits(
     val modifiedAt: OffsetDateTime? = null,
 ) {
     init {
-        val hasChanges = fields.isNotEmpty() || customFields.isNotEmpty() || freeFields.isNotEmpty()
+        val hasChanges =
+            fields.isNotEmpty() ||
+                customFields.isNotEmpty() ||
+                freeFields.isNotEmpty() ||
+                companies.any { it.origin == ExportOrigin.MANUEL }
         require(modifiedAt != null || !hasChanges) { "Corrections need a date" }
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -75,7 +76,8 @@ class JsonReportTest {
             json["entreprise"].toString(),
         )
         assertEquals(
-            """{"texte":"Corrigé","champs":{"emails":[{"valeur":"a@b.fr","origine":"MANUEL"}],"telephones":null,""" +
+            """{"libelle":null,"texte":"Corrigé",""" +
+                """"champs":{"emails":[{"valeur":"a@b.fr","origine":"MANUEL"}],"telephones":null,""" +
                 """"sites":[],"siret":null,"siren":null,"tva":null,"adresses":null,"reseaux_sociaux":null},""" +
                 """"champs_personnalises":{"stand":null},"champs_libres":[{"nom":"Hall","valeur":"4"}],""" +
                 """"modifie_le":"2026-12-05T15:32:10+01:00"}""",
@@ -83,11 +85,77 @@ class JsonReportTest {
         )
     }
 
+    @Test
+    fun `writes corrected custom fields`() {
+        val stand = listOf(ExportValue("C3", ExportOrigin.MANUEL))
+        val edits = ExportEdits(customFields = mapOf("stand" to stand), modifiedAt = ADDED_AT)
+        val json = metadata(BAKERY.copy(edits = edits))
+        assertEquals("""{"stand":["B12"]}""", json["champs_personnalises"].toString())
+        assertEquals(
+            """{"stand":[{"valeur":"C3","origine":"MANUEL"}]}""",
+            json.getValue("corrections").jsonObject["champs_personnalises"].toString(),
+        )
+    }
+
+    @Test
+    fun `describes a page and its corrected label`() {
+        val first = metadata(book())
+        assertEquals("page-001", first.text("partie"))
+        val category = """{"nom":"Livre de salon","prefixe":"livre","organisation":"PAGES"}"""
+        assertEquals(category, first["categorie"].toString())
+        assertEquals(
+            listOf("Alpha", "Beta"),
+            first.getValue("entreprise").jsonArray.map { it.jsonObject.text("valeur") },
+        )
+        assertEquals(JsonNull, first.getValue("corrections").jsonObject["libelle"])
+        assertEquals(JsonNull, metadata(book(), partIndex = 1)["corrections"])
+
+        val second = metadata(book().copy(label = "habitat", labelModifiedAt = ADDED_AT), partIndex = 1)
+        assertEquals("page-002", second.text("partie"))
+        assertEquals("[]", second["entreprise"].toString())
+        assertEquals("habitat", second.getValue("corrections").jsonObject.text("libelle"))
+        assertEquals("2026-12-05T14:32:10+01:00", second.getValue("corrections").jsonObject.text("modifie_le"))
+    }
+
+    @Test
+    fun `describes the second face and the origin of an imported file`() {
+        val imported =
+            image("verso", "Dos").copy(
+                source = ExportSource.IMPORT,
+                originalFileName = "scan 2.png",
+                originalDate = ADDED_AT.minusDays(1),
+            )
+        val document = BAKERY.copy(parts = BAKERY.parts + ExportPart(2, listOf(imported), "Verso"))
+        val json = metadata(document, partIndex = 1)
+        assertEquals("face-2", json.text("partie"))
+        assertEquals("Verso", json.text("partie_nom"))
+        assertEquals("verso.jpg", json.text("fichier"))
+        assertEquals("IMPORT", json.text("source"))
+        assertEquals("scan 2.png", json.text("fichier_origine"))
+        assertEquals("2026-12-04T14:32:10+01:00", json.text("date_origine"))
+        // The company belongs to the whole document.
+        assertEquals(
+            "Boulangerie Martin",
+            json
+                .getValue("entreprise")
+                .jsonArray
+                .single()
+                .jsonObject
+                .text("valeur"),
+        )
+        assertEquals("SCAN", metadata(document).text("source"))
+    }
+
+    private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+
     private fun documentWith(image: ExportImage) = BAKERY.copy(parts = listOf(ExportPart(1, listOf(image), "Recto")))
 
-    private fun metadata(document: ExportDocument): JsonObject {
-        val scope = document.scopes().first()
-        val part = scope.parts.first()
+    private fun metadata(
+        document: ExportDocument,
+        partIndex: Int = 0,
+    ): JsonObject {
+        val part = document.parts[partIndex]
+        val scope = document.scopes().first { part in it.parts }
         val text = MetadataReport(listOf(STAND)).of(scope, part, part.images.first())
         return Json.parseToJsonElement(text).jsonObject
     }

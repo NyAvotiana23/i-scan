@@ -29,14 +29,16 @@ internal class ExportScope(
 
     fun pageText(): String = if (document.isInPages) parts.single().text() else ""
 
-    fun isCorrected(): Boolean = edits.modifiedAt != null || images.any { it.textCorrection != null }
+    fun isCorrected(): Boolean =
+        document.labelModifiedAt != null || edits.modifiedAt != null || images.any { it.textCorrection != null }
 
     fun ocrStatus(): ExportOcrStatus = images.minOfOrNull { it.ocr.status } ?: ExportOcrStatus.EN_ATTENTE
 
     fun path(): String = if (document.isInPages) document.partPath(parts.single()) else document.path
 
     fun modifiedAt(image: ExportImage): OffsetDateTime? =
-        listOfNotNull(edits.modifiedAt, image.textCorrection?.modifiedAt).maxByOrNull { it.toInstant() }
+        listOfNotNull(document.labelModifiedAt, edits.modifiedAt, image.textCorrection?.modifiedAt)
+            .maxByOrNull { it.toInstant() }
 }
 
 internal val ExportDocument.isInPages get() = category.organization == ExportOrganization.PAGES

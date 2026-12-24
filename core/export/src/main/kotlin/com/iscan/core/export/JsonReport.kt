@@ -42,7 +42,7 @@ internal class MetadataReport(
                 put("partie_nom", part.name)
                 put("image", image.number)
                 put("fichier", image.fileName)
-                put("source", document.source.name)
+                put("source", image.source.name)
                 put("ajoute_le", document.addedAt.toIso())
                 put("fichier_origine", image.originalFileName)
                 put("date_origine", image.originalDate?.toIso())
@@ -69,6 +69,7 @@ internal class MetadataReport(
     ): JsonElement {
         val modifiedAt = scope.modifiedAt(image) ?: return JsonNull
         return buildJsonObject {
+            put("libelle", scope.document.run { label.takeIf { labelModifiedAt != null } })
             put("texte", image.textCorrection?.text)
             putJsonObject("champs") {
                 ExportField.entries.forEach { put(it.header, corrected(scope.edits.fields[it])) }

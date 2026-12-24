@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -20,6 +21,10 @@ class Exporter(
      * Returns the files written: one, or one per lot. After a failure or a cancellation, none is left.
      *
      * [documents] is collected once. [onProgress] is called on the export thread after each image.
+     *
+     * Only one export may run at a time in a directory: each one starts by deleting what a killed process
+     * left there. Keep the same [ExportRequest.exportedAt] when retrying, for example by storing it in the
+     * WorkManager input: file names depend on it, so a retry replaces its own files instead of adding others.
      */
     suspend fun export(
         request: ExportRequest,
@@ -32,12 +37,18 @@ class Exporter(
         try {
             withContext(dispatcher) {
                 // Everything is prepared apart: a killed process never leaves a file that looks complete.
-                val work = File(outputDirectory, "${request.baseName}.part")
+                val work = File(outputDirectory, request.baseName + PARTIAL_SUFFIX)
                 try {
-                    work.recreate()
-                    val files = write(work, request, documents, ExportSteps(summary, onProgress))
-                    currentCoroutineContext().ensureActive()
-                    files.forEach { published += publish(it) }
+                    deletePartialExports()
+                    if (!work.mkdirs()) throw IOException("Cannot create the export folder")
+                    var isEmpty = true
+                    val counted = documents.onEach { isEmpty = false }
+                    val files = write(work, request, counted, ExportSteps(summary, onProgress))
+                    check(!isEmpty) { "There is no document to export" }
+                    files.forEach { file ->
+                        currentCoroutineContext().ensureActive()
+                        published += publish(file)
+                    }
                 } finally {
                     work.deleteRecursively()
                 }
@@ -99,9 +110,15 @@ class Exporter(
         return target
     }
 
-    private fun File.recreate() {
-        deleteRecursively()
-        if (!mkdirs()) throw IOException("Cannot create the export folder")
+    private fun deletePartialExports() {
+        outputDirectory
+            .listFiles { file -> file.name.endsWith(PARTIAL_SUFFIX) }
+            .orEmpty()
+            .forEach { it.deleteRecursively() }
+    }
+
+    private companion object {
+        const val PARTIAL_SUFFIX = ".part"
     }
 }
 

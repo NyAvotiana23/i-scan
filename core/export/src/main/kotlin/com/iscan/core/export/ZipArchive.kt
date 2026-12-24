@@ -31,7 +31,8 @@ internal class ZipArchive(
     private val csvFile = File(file.path + ".csv")
     private val txtFile = File(file.path + ".txt")
     private val indexFile = File(file.path + ".json")
-    private val zip = ZipOutputStream(file.outputStream().buffered())
+    private val output = file.outputStream()
+    private val zip = ZipOutputStream(output.buffered())
     private val csvWriter = csvFile.bufferedWriter()
     private val txtWriter = txtFile.bufferedWriter()
     private val indexWriter = indexFile.bufferedWriter()
@@ -70,12 +71,17 @@ internal class ZipArchive(
         addFile("resultats.csv", csvFile)
         addFile("resultats.txt", txtFile)
         addIndex()
-        zip.close()
+        closeZip()
         listOf(csvFile, txtFile, indexFile).forEach { it.delete() }
     }
 
     override fun close() {
-        csvWriter.use { txtWriter.use { indexWriter.use { zip.close() } } }
+        csvWriter.use { txtWriter.use { indexWriter.use { closeZip() } } }
+    }
+
+    /** When the disk is full, closing the ZIP fails before it reaches the file, which must still be closed. */
+    private fun closeZip() {
+        output.use { zip.close() }
     }
 
     private suspend fun addImage(

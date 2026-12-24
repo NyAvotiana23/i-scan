@@ -14,25 +14,13 @@ internal class CsvReport(
     private val maxFaces: Int,
 ) {
     private val columns =
-        (
-            listOf(
-                StandardColumn.DOCUMENT_ID,
-            ).minus(request.columns.toSet()) + request.columns
-        ).distinct()
+        if (StandardColumn.DOCUMENT_ID in request.columns) {
+            request.columns.distinct()
+        } else {
+            listOf(StandardColumn.DOCUMENT_ID) + request.columns.distinct()
+        }
 
-    fun header(): String =
-        BYTE_ORDER_MARK +
-            line(
-                columns.flatMap { column ->
-                    if (column ==
-                        FaceTextColumns
-                    ) {
-                        faceNumbers().map { "${column.header}_$it" }
-                    } else {
-                        listOf(column.header)
-                    }
-                },
-            )
+    fun header(): String = BYTE_ORDER_MARK + line(columns.flatMap(::headers))
 
     fun rows(document: ExportDocument): String {
         check(document.isInPages || document.parts.all { it.number <= maxFaces }) {
@@ -43,15 +31,36 @@ internal class CsvReport(
 
     private fun faceNumbers() = 1..maxFaces
 
+    private fun headers(column: ExportColumn): List<String> =
+        if (column == FaceTextColumns) faceNumbers().map { "${column.header}_$it" } else listOf(column.header)
+
     private fun cells(
         column: ExportColumn,
         scope: ExportScope,
     ): List<String> =
         when (column) {
-            is StandardColumn -> listOf(column.read(scope))
-            is ExportField -> listOf(scope.values(column).map { format(column, it) }.joinValues())
-            is CustomFieldColumn -> listOf(scope.values(column.field).joinValues())
-            FaceTextColumns -> faceNumbers().map { faceText(scope, it) }
+            is StandardColumn -> {
+                listOf(column.read(scope))
+            }
+
+            // Two spellings of one number become equal once formatted.
+            is ExportField -> {
+                listOf(
+                    scope
+                        .values(column)
+                        .map { format(column, it) }
+                        .distinct()
+                        .joinValues(),
+                )
+            }
+
+            is CustomFieldColumn -> {
+                listOf(scope.values(column.field).joinValues())
+            }
+
+            FaceTextColumns -> {
+                faceNumbers().map { faceText(scope, it) }
+            }
         }
 
     private fun faceText(

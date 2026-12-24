@@ -70,6 +70,52 @@ class CsvReportTest {
     }
 
     @Test
+    fun `writes a number once when it is spelled in two ways`() {
+        val phones = listOf("0123456789", "01 23 45 67 89", "+33123456789")
+        val numbers = listOf("123 456 789 00012", "12345678900012")
+        val image =
+            BAKERY_IMAGE.copy(fields = mapOf(ExportField.PHONES to phones, ExportField.SIRET to numbers))
+        val report = CsvReport(request().copy(columns = listOf(ExportField.PHONES, ExportField.SIRET)), maxFaces = 1)
+        assertEquals(
+            "flyer-001;01 23 45 67 89;123 456 789 00012\r\n",
+            report.rows(BAKERY.copy(parts = listOf(ExportPart(1, listOf(image))))),
+        )
+    }
+
+    @Test
+    fun `uses corrected custom fields and marks every page of a book with a typed label`() {
+        val stand = mapOf("stand" to listOf(ExportValue("C3", ExportOrigin.MANUEL)))
+        val columns = listOf(CustomFieldColumn(STAND), StandardColumn.LABEL, StandardColumn.CORRECTED)
+        val report = CsvReport(request(customFields = listOf(STAND)).copy(columns = columns), maxFaces = 1)
+        val corrected = BAKERY.copy(edits = ExportEdits(customFields = stand, modifiedAt = ADDED_AT))
+        assertEquals("flyer-001;C3;boulangerie-martin;oui\r\n", report.rows(corrected))
+        assertEquals(
+            "livre-001;;habitat;oui\r\n".repeat(2),
+            report.rows(book().copy(label = "habitat", labelModifiedAt = ADDED_AT)),
+        )
+    }
+
+    @Test
+    fun `joins the images of a face and keeps the most urgent status`() {
+        val images =
+            listOf(
+                image("a", "Haut"),
+                image("b", null, ExportOcrStatus.SANS_TEXTE).copy(number = 2),
+                image("c", "Bas").copy(number = 3),
+            )
+        val columns = listOf(FaceTextColumns, StandardColumn.OCR_STATUS)
+        val report = CsvReport(request().copy(columns = columns), maxFaces = 1)
+
+        fun row(more: List<ExportOcrStatus>) =
+            report.rows(BAKERY.copy(parts = listOf(ExportPart(1, images + more.map { image("d", null, it) }))))
+        assertEquals("flyer-001;\"Haut\nBas\";TERMINE\r\n", row(emptyList()))
+        assertEquals("flyer-001;\"Haut\nBas\";EN_ATTENTE\r\n", row(listOf(ExportOcrStatus.EN_ATTENTE)))
+        val all = ExportOcrStatus.entries.reversed()
+        assertEquals("flyer-001;\"Haut\nBas\";EN_COURS\r\n", row(all - ExportOcrStatus.ERREUR))
+        assertEquals("flyer-001;\"Haut\nBas\";ERREUR\r\n", row(all))
+    }
+
+    @Test
     fun `keeps the chosen order and always has the document id`() {
         fun header(vararg columns: ExportColumn) =
             CsvReport(request().copy(columns = columns.toList()), maxFaces = 0).header()

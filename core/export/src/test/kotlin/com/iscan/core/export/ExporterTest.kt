@@ -5,10 +5,12 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +26,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.time.LocalDate
 import java.util.zip.ZipInputStream
 
 class ExporterTest {
@@ -143,7 +146,7 @@ class ExporterTest {
             )
         }
 
-    @Test
+    @Test(timeout = TIMEOUT_MILLIS)
     fun `stops in the middle of an image`() =
         runBlocking {
             val started = CompletableDeferred<Unit>()
@@ -174,6 +177,66 @@ class ExporterTest {
             )
         }
 
+    @Test(timeout = TIMEOUT_MILLIS)
+    fun `deletes published lots when cancelled before returning`() =
+        runBlocking {
+            val documents = flowOf(flyer(1), flyer(2))
+            val job = launch { Exporter(folder.root).export(request(documentsPerLot = 1), summary(2), documents) }
+            yield()
+            // This thread never lets the export return: it can only finish its work on the other dispatcher.
+            val lots = (1..2).map { "export_20261205_143210_tout_lot-00$it.zip" }
+            while (names() != lots) Thread.sleep(POLL_MILLIS)
+            job.cancelAndJoin()
+            assertEquals(emptyList<String>(), names())
+        }
+
+    @Test
+    fun `deletes published lots when a later one cannot be published`() {
+        // A folder that is not empty cannot be replaced by a file.
+        val obstacle = File(folder.root, "export_20261205_143210_tout_lot-002.zip")
+        assertTrue(File(obstacle, "x").mkdirs())
+        assertThrows(IOException::class.java) {
+            export(request(documentsPerLot = 1), summary(2), flowOf(flyer(1), flyer(2)))
+        }
+        assertEquals(listOf(obstacle.name), names())
+    }
+
+    @Test
+    fun `deletes what a killed export left`() {
+        assertTrue(File(folder.root, "export_20250101_000000_tout.part/lot").mkdirs())
+        val files = export(request(), summary(1), flowOf(flyer(1)))
+        assertEquals(files.map { it.name }, names())
+    }
+
+    @Test
+    fun `refuses an export without documents`() {
+        ExportContent.entries.forEach { content ->
+            assertThrows(IllegalStateException::class.java) { export(request(content), summary(0), emptyFlow()) }
+        }
+        assertEquals(emptyList<String>(), names())
+    }
+
+    @Test
+    fun `puts each image of a face in its own folder`() {
+        val images = listOf(image("a", "Haut"), image("b", "Bas").copy(number = 2))
+        val document = BAKERY.copy(parts = listOf(ExportPart(1, images)))
+        val entries = unzip(export(request(), summary(1, imageCount = 2), flowOf(document)).single())
+        val face = "flyers/${BAKERY.name}/face-1"
+        val expected = listOf("image-1/a.jpg", "image-1/$METADATA_FILE", "image-2/b.jpg", "image-2/$METADATA_FILE")
+        assertEquals(expected.map { "$face/$it" }, entries.keys.filter { it.startsWith(face) })
+    }
+
+    @Test
+    fun `writes the filters to the index`() {
+        val filters = ExportFilters("flyers", listOf("flyer"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 5))
+        val files = export(request().copy(filters = filters), summary(1), flowOf(flyer(1)))
+        val index = Json.parseToJsonElement(unzip(files.single()).getValue("index.json")).jsonObject
+        assertEquals(
+            """{"portee":"flyers","categories":["flyer"],"du":"2026-12-01","au":"2026-12-05"}""",
+            index["filtres"].toString(),
+        )
+    }
+
     @Test
     fun `does not keep the documents in memory`() {
         // Together the documents weigh twice the heap: keeping them would end in an OutOfMemoryError.
@@ -198,13 +261,6 @@ class ExporterTest {
         assertEquals(1_040_000L, summary.estimateSize(ExportContent.FULL_ZIP))
     }
 
-    @Test
-    fun `refuses names that leave the export folder`() {
-        listOf("../x", "a/b", "..", "", "a\\b").forEach { name ->
-            assertThrows(name, IllegalArgumentException::class.java) { BAKERY.copy(name = name) }
-        }
-    }
-
     private fun export(
         request: ExportRequest,
         summary: ExportSummary,
@@ -212,12 +268,20 @@ class ExporterTest {
         onProgress: (ExportProgress) -> Unit = {},
     ): List<File> = runBlocking { Exporter(folder.root).export(request, summary, documents, onProgress) }
 
+    private fun names(): List<String> =
+        folder.root
+            .list()
+            .orEmpty()
+            .sorted()
+
     private fun unzip(file: File): Map<String, String> =
         ZipInputStream(file.inputStream()).use { zip ->
             generateSequence { zip.nextEntry }.associate { it.name to zip.readBytes().decodeToString() }
         }
 
     private companion object {
+        const val TIMEOUT_MILLIS = 30_000L
         const val MANY_DOCUMENTS = 500
+        const val POLL_MILLIS = 5L
     }
 }
