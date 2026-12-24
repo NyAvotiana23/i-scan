@@ -74,3 +74,20 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Image à l'envers :** ses pixels sont tournés et le JPEG est réécrit en qualité 95, y compris en qualité Maximum. Une image déjà droite garde ses pixels intacts.
 - **Très grande image à tourner ou à convertir :** au-delà de 16 millions de pixels, elle est décodée à une résolution inférieure pour ne pas saturer la mémoire.
 - **Qualité Léger :** comme en Standard, une image déjà assez petite n'est pas recompressée.
+
+## Lecture et corrections
+
+- **Une seule table pour les corrections :** chaque ligne est une décision de l'utilisateur (texte, libellé, valeur ajoutée, changée ou supprimée). Rien d'automatique n'y écrit. Les valeurs trouvées par les règles sont dans une autre table, et la fusion se fait à la lecture (`mergeValues`).
+- **Valeur supprimée ou remplacée :** elle est reconnue par sa forme comparable et par sa forme écrite, car la première change avec la région des téléphones.
+- **Rétablir une valeur que l'OCR ne trouve plus :** elle revient comme valeur manuelle, sinon elle disparaîtrait.
+- **Annuler :** historique de 50 modifications par document. Il est vidé quand une face est refaite ou supprimée, et quand la catégorie change.
+- **Texte corrigé d'une face refaite :** il reste en place, « à vérifier », et les règles continuent de le lire. Si la face avait plusieurs photos, leurs textes sont réunis.
+- **Libellé pendant l'attente :** tant qu'une image non lue précède la première ligne lisible, l'ancien libellé reste.
+- **Faces vers pages :** le nom corrigé de l'entreprise devient aussi le libellé manuel, sinon le nom des fichiers exportés reviendrait au texte mal lu. Les champs libres vont sur la page de leur source, sinon sur la page 1.
+- **Champ désactivé pour une catégorie :** l'effet est immédiat, car les valeurs sont filtrées à l'affichage. Une valeur manuelle reste visible.
+- **Champ personnalisé supprimé :** ses valeurs manuelles deviennent des champs libres.
+- **Ordre de la file :** document le plus récent d'abord, pour qu'une carte n'attende pas la fin d'un livre. Une image en échec passe après les autres ; après 3 essais, elle attend une relance manuelle.
+- **Réduction impossible** (mémoire ou place) : l'image reste à sa taille d'origine, sans nouvel essai.
+- **Recherche :** FTS4 avec contenu externe, entretenu par les déclencheurs de Room. Une entrée par document en mode faces, une par page en mode pages, pour ne pas indexer tout un livre à chaque page lue.
+- **`OcrWorker` sans `HiltWorkerFactory` :** il prend ses dépendances par un `EntryPoint`, ce qui évite de remplacer l'initialisation de WorkManager.
+- **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
