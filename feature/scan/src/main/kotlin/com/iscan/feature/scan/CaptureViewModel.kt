@@ -1,0 +1,207 @@
+package com.iscan.feature.scan
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.iscan.core.model.CategoryRepository
+import com.iscan.core.model.Document
+import com.iscan.core.model.DocumentError
+import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.ImageUri
+import com.iscan.core.model.Organization
+import com.iscan.core.model.Outcome
+import com.iscan.core.model.SavedScan
+import com.iscan.core.model.ScanPreparation
+import com.iscan.core.model.ScanRecovery
+import com.iscan.core.model.ScanResult
+import com.iscan.core.model.ScannerProblem
+import com.iscan.core.model.StorageMonitor
+import com.iscan.core.scanner.DocumentScanner
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+internal class CaptureViewModel
+    @Inject
+    constructor(
+        savedState: SavedStateHandle,
+        val scanner: DocumentScanner,
+        private val categories: CategoryRepository,
+        private val documents: DocumentRepository,
+        private val storage: StorageMonitor,
+        private val recovery: ScanRecovery,
+    ) : ViewModel() {
+        private val session = CaptureSession(savedState)
+        private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Preparing)
+        val state: StateFlow<CaptureState> = mutableState.asStateFlow()
+
+        init {
+            // Android can recreate this view model while the scanner is open, or while images are being saved.
+            when (session.step) {
+                CaptureSession.Step.PREPARING -> Unit
+                CaptureSession.Step.SCANNING -> mutableState.value = CaptureState.Scanning
+                CaptureSession.Step.SAVING -> save()
+                CaptureSession.Step.SAVED -> viewModelScope.launch { showSaved() }
+            }
+        }
+
+        /** Runs while the screen shows [CaptureState.Preparing]; [openScanner] receives the page limit. */
+        suspend fun prepare(openScanner: (pageLimit: Int) -> Flow<ScanPreparation>) {
+            if (!session.ignoresLowSpace && !storage.hasSpaceForScan()) {
+                mutableState.value = CaptureState.LowSpace
+                return
+            }
+            val limit = session.pageLimit(categories, documents)
+            if (limit == null || limit < 1) {
+                mutableState.value = CaptureState.TargetMissing
+            } else {
+                openScanner(limit).collect { mutableState.value = it.toState() }
+            }
+        }
+
+        fun retryPreparation(ignoreLowSpace: Boolean = false) {
+            session.ignoresLowSpace = ignoreLowSpace
+            session.step = CaptureSession.Step.PREPARING
+            mutableState.value = CaptureState.Preparing
+        }
+
+        fun onScannerOpened() {
+            session.startBatch()
+            session.step = CaptureSession.Step.SCANNING
+            mutableState.value = CaptureState.Scanning
+        }
+
+        fun onScanResult(result: ScanResult) {
+            when (result) {
+                is ScanResult.Scanned -> {
+                    session.images = result.images
+                    save()
+                }
+
+                ScanResult.Cancelled -> {
+                    leaveScan()
+                }
+
+                ScanResult.Failed -> {
+                    session.step = CaptureSession.Step.PREPARING
+                    mutableState.value = CaptureState.Unavailable(ScannerProblem.UNKNOWN)
+                }
+            }
+        }
+
+        /** The scanner always answers before the screen comes back: without an answer, it is no longer there. */
+        fun onScreenResumed() {
+            if (state.value == CaptureState.Scanning) onScanResult(ScanResult.Failed)
+        }
+
+        fun save() {
+            session.step = CaptureSession.Step.SAVING
+            mutableState.value = CaptureState.Saving(session.images.size)
+            viewModelScope.launch {
+                when (val outcome = session.saveImages(documents)) {
+                    is Outcome.Success -> {
+                        session.images = emptyList()
+                        session.saved = outcome.value
+                        session.step = CaptureSession.Step.SAVED
+                        showSaved()
+                    }
+
+                    is Outcome.Failure -> {
+                        mutableState.value = CaptureState.NotSaved(outcome.error)
+                    }
+                }
+            }
+        }
+
+        /** Deletes the images that could not be saved. */
+        fun discardScan() {
+            state.value.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
+            leaveScan()
+        }
+
+        /** Images already kept on the phone stay there: the home screen offers to save them. */
+        fun leaveScan() {
+            session.images = emptyList()
+            if (session.saved == null) {
+                mutableState.value = CaptureState.Closed
+            } else {
+                session.step = CaptureSession.Step.SAVED
+                viewModelScope.launch { showSaved() }
+            }
+        }
+
+        /** Opens the scanner again: next document of the same category, or next pages of the same book. */
+        fun scanNext(document: Document) {
+            when (document.category.settings.organization) {
+                Organization.FACES -> session.aimAt(ScanTarget.NEW_DOCUMENT, document.category.id)
+                Organization.PAGES -> session.aimAt(ScanTarget.MORE_PARTS, document.id)
+            }
+            retryPreparation(session.ignoresLowSpace)
+        }
+
+        private suspend fun showSaved() {
+            val missing = session.saved?.missingImages.orEmpty()
+            val document = session.saved?.let { documents.observe(it.documentId).first() }
+            // Faces added from the detail screen: go straight back to it.
+            val isSingleAddition =
+                session.target == ScanTarget.MORE_PARTS &&
+                    document?.category?.settings?.organization == Organization.FACES &&
+                    missing.isEmpty()
+            mutableState.value =
+                if (document == null || isSingleAddition) CaptureState.Closed else CaptureState.Saved(document, missing)
+        }
+    }
+
+private suspend fun CaptureSession.pageLimit(
+    categories: CategoryRepository,
+    documents: DocumentRepository,
+): Int? =
+    when (target) {
+        ScanTarget.NEW_DOCUMENT -> {
+            categories
+                .observe(targetId)
+                .first()
+                ?.settings
+                ?.scanLimit
+        }
+
+        ScanTarget.MORE_PARTS -> {
+            documents.observe(targetId).first()?.scanLimit
+        }
+
+        ScanTarget.MORE_IMAGES, ScanTarget.REPLACE_PART -> {
+            1
+        }
+    }
+
+/** Returns what to show afterwards, or null when the screen that asked for the scan shows it. */
+private suspend fun CaptureSession.saveImages(documents: DocumentRepository): Outcome<SavedScan?, DocumentError> {
+    val id = targetId
+    val batch = batchId
+    val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
+    return when (target) {
+        ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
+        ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
+        ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
+        ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
+    }
+}
+
+private fun Outcome<Unit, DocumentError>.withoutDocument(): Outcome<SavedScan?, DocumentError> =
+    when (this) {
+        is Outcome.Success -> Outcome.Success(null)
+        is Outcome.Failure -> this
+    }
+
+private fun ScanPreparation.toState(): CaptureState =
+    when (this) {
+        is ScanPreparation.Downloading -> CaptureState.Downloading(percent)
+        is ScanPreparation.Ready -> CaptureState.Ready(launch)
+        is ScanPreparation.Unavailable -> CaptureState.Unavailable(problem)
+    }

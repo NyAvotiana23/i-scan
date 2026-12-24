@@ -5,6 +5,7 @@ import androidx.room3.useWriterConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.iscan.core.database.InterruptibleImageStore.Step
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.Document
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.Outcome
@@ -82,6 +83,47 @@ class PendingBatchTest {
             db.restart()
             db.recovery.resumeAtStartup()
             assertEquals(listOf(listOf("a"), listOf("b"), listOf("c")), db.contentOf(db.document(book.id)))
+        }
+
+    @Test
+    fun tryingAgainAlsoSavesTheOlderSessionThatStoppedTheApplication() =
+        runTest {
+            val book = db.scan(db.category("livre").id, "a")
+            interrupted { db.documents.addParts(book.id, db.uris("b")) }
+            val older =
+                db.store
+                    .stagedBatches()
+                    .single()
+                    .id
+            db.store.setAttempts(older, 3)
+            val batch = BatchId("newer")
+            val error = DocumentError.Storage(StorageError.WAITING_FOR_EARLIER, batch)
+            assertEquals(Outcome.Failure(error), db.documents.addParts(book.id, db.uris("c"), batchId = batch))
+
+            db.documents.addParts(book.id, db.uris("c"), batchId = batch).value()
+
+            assertEquals(listOf(listOf("a"), listOf("b"), listOf("c")), db.contentOf(db.document(book.id)))
+            assertEquals(emptyList<Any>(), db.recovery.pending.value)
+        }
+
+    @Test
+    fun triesOnlyTheChosenScanAgain() =
+        runTest {
+            val card = db.category("carte").id
+            sql(FAIL_INSERTS)
+            val (first, second) = listOf(BatchId("first"), BatchId("second"))
+            db.documents.create(card, db.uris("a"), batchId = first)
+            db.documents.create(card, db.uris("b"), batchId = second)
+            sql("DROP TRIGGER failure")
+
+            db.recovery.retry(second)
+
+            assertEquals(
+                listOf(first),
+                db.recovery.pending.value
+                    .map { it.batchId },
+            )
+            assertEquals(1, db.recovery.recovered.value.size)
         }
 
     @Test

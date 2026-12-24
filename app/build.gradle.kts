@@ -9,6 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.iscan.app"
+        testInstrumentationRunner = "com.iscan.app.HiltTestRunner"
     }
 
     // The interface is in French only: drop the translations shipped by the libraries.
@@ -16,18 +17,27 @@ android {
 }
 
 dependencies {
+    // Their Hilt modules are only found if the application sees them.
     implementation(project(":core:database"))
     implementation(project(":core:model"))
     implementation(project(":core:ocr"))
     implementation(project(":core:scanner"))
     implementation(project(":core:storage"))
+    implementation(project(":feature:category"))
+    implementation(project(":feature:document"))
     implementation(project(":feature:library"))
+    implementation(project(":feature:scan"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.kotlinx.coroutines.android)
 
+    androidTestImplementation(testFixtures(project(":core:scanner")))
+    androidTestImplementation(libs.androidx.core.ktx)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
     debugImplementation(libs.compose.ui.test.manifest)
 }

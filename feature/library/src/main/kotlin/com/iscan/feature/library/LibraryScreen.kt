@@ -1,82 +1,201 @@
 package com.iscan.feature.library
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.CategoryPickerDialog
+import com.iscan.core.ui.DeleteDialog
+import com.iscan.core.ui.DiscardScanDialog
+import com.iscan.core.ui.LoadingState
+import com.iscan.core.ui.MessageState
+import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.documentErrorMessage
+import com.iscan.core.ui.R as UiR
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val HEIGHT_BELOW_NOTICES = 0.6f
+
+private enum class LibraryDialog { DELETE, MOVE }
+
 @Composable
-internal fun LibraryScreen(modifier: Modifier = Modifier) {
+internal fun LibraryScreen(
+    onScan: () -> Unit,
+    onDocument: (Long) -> Unit,
+    onCategories: () -> Unit,
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var dialog by rememberSaveable { mutableStateOf<LibraryDialog?>(null) }
+    val isSelecting = state?.isSelecting == true
+
+    BackHandler(enabled = isSelecting, onBack = viewModel::clearSelection)
     Scaffold(
-        modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(stringResource(R.string.library_title), Modifier.semantics { heading() })
-                },
-            )
+            if (isSelecting) {
+                SelectionTopBar(
+                    count = state?.selection.orEmpty().size,
+                    onClose = viewModel::clearSelection,
+                    onMove = { dialog = LibraryDialog.MOVE },
+                    onDelete = { dialog = LibraryDialog.DELETE },
+                )
+            } else {
+                LibraryTopBar(onCategories)
+            }
         },
-    ) { innerPadding ->
-        EmptyLibrary(Modifier.padding(innerPadding))
+        bottomBar = {
+            BottomActions {
+                PrimaryAction(stringResource(R.string.library_scan), onScan, icon = UiR.drawable.ui_document_scanner)
+            }
+        },
+    ) { padding ->
+        val current = state
+        if (current == null) {
+            LoadingState(Modifier.padding(padding))
+        } else {
+            LibraryContent(current, viewModel, onDocument, Modifier.padding(padding))
+            LibraryDialogs(current, dialog, viewModel, onDismiss = { dialog = null })
+        }
     }
 }
 
 @Composable
-private fun EmptyLibrary(modifier: Modifier = Modifier) {
-    // Scrollable: with very large fonts the text can be taller than the screen.
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 32.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.library_empty),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        Text(
-            text = stringResource(R.string.library_empty_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.library_empty_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+private fun LibraryContent(
+    state: LibraryState,
+    viewModel: LibraryViewModel,
+    onDocument: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
+    var discarding by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    StayAtTop(listState, firstKey = interrupted.firstKey ?: state.documents.firstOrNull()?.id)
+
+    Column(modifier.fillMaxSize()) {
+        if (state.filters.isNotEmpty()) {
+            CategoryFilters(state.filters, state.filter, viewModel::filterBy)
+        }
+        LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(bottom = 8.dp)) {
+            interruptedNotices(
+                interrupted = interrupted,
+                onDismissRecovered = viewModel::dismissRecovered,
+                onRetry = viewModel::retryInterrupted,
+                onDiscard = { discarding = it.value },
+            )
+            if (state.documents.isEmpty()) {
+                item {
+                    EmptyLibrary(state.filter != null, Modifier.fillParentMaxHeight(interrupted.shareLeft))
+                }
+            }
+            items(state.documents, key = { it.id }) { document ->
+                DocumentRow(
+                    document = document,
+                    isSelected = document.id in state.selection,
+                    isSelecting = state.isSelecting,
+                    onOpen = onDocument,
+                    onToggle = viewModel::toggle,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+    // Closes by itself if the scan was saved in the meantime.
+    interrupted.pending.firstOrNull { it.batchId.value == discarding }?.let { scan ->
+        DiscardScanDialog(
+            onConfirm = { viewModel.discardInterrupted(scan.batchId) },
+            onDismiss = { discarding = null },
         )
     }
 }
 
-@Preview
+/** Share of the screen for the empty message: it stays visible under one or two notices. */
+private val InterruptedScans.shareLeft: Float
+    get() = if (firstKey == null) 1f else HEIGHT_BELOW_NOTICES
+
+/** Without this, a list at the top would follow its first item down and hide what was just added above. */
 @Composable
-private fun LibraryScreenPreview() {
-    MaterialTheme {
-        LibraryScreen()
+private fun StayAtTop(
+    listState: LazyListState,
+    firstKey: Any?,
+) {
+    val previousKey = remember { mutableStateOf(firstKey) }
+    SideEffect {
+        if (previousKey.value != firstKey) {
+            previousKey.value = firstKey
+            if (listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0)
+        }
+    }
+}
+
+@Composable
+private fun EmptyLibrary(
+    isFiltered: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    MessageState(
+        icon = if (isFiltered) UiR.drawable.ui_category else R.drawable.library_empty,
+        title =
+            stringResource(if (isFiltered) R.string.library_empty_filter_title else R.string.library_empty_title),
+        message =
+            stringResource(if (isFiltered) R.string.library_empty_filter_message else R.string.library_empty_message),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun LibraryDialogs(
+    state: LibraryState,
+    dialog: LibraryDialog?,
+    viewModel: LibraryViewModel,
+    onDismiss: () -> Unit,
+) {
+    val count = state.selection.size
+    when {
+        state.refusal != null -> {
+            RefusalDialog(documentErrorMessage(state.refusal), viewModel::dismissRefusal)
+        }
+
+        dialog == LibraryDialog.DELETE && count > 0 -> {
+            DeleteDialog(
+                title = pluralStringResource(R.plurals.library_delete_title, count, count),
+                message = pluralStringResource(R.plurals.library_delete_message, count),
+                onConfirm = {
+                    viewModel.deleteSelection()
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+            )
+        }
+
+        dialog == LibraryDialog.MOVE && count > 0 -> {
+            CategoryPickerDialog(
+                categories = state.moveTargets,
+                onSelect = { categoryId ->
+                    viewModel.moveSelection(categoryId)
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+            )
+        }
     }
 }
