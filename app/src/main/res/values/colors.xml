@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#FF17384A</color>
+    <color name="paper">#FFF7F9FA</color>
+    <color name="highlighter">#FFFFB938</color>
+    <!-- Même valeur que le fond du thème Compose, pour un démarrage sans flash. -->
+    <color name="window_background">#FFF7F9FA</color>
+</resources>

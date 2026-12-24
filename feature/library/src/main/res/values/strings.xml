@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Documents</string>
+    <string name="library_empty_title">Aucun document</string>
+    <string name="library_empty_message">Vos cartes de visite, flyers et livres de salon apparaîtront ici. Le scan arrive dans la prochaine version.</string>
+</resources>
