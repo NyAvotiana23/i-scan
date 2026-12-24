@@ -1,0 +1,49 @@
+# Décisions
+
+Choix qui ne se déduisent pas du code, avec leur raison.
+
+## Projet
+
+- **Nom et identifiant :** i-Scan, `com.iscan.app`. L'identifiant ne change plus après la première release : Android y verrait une autre application, avec d'autres données.
+- **Build debug :** identifiant `com.iscan.app.debug`, pour l'installer à côté de l'application réelle sans toucher à ses données.
+- **Namespace de `:feature:import` :** `com.iscan.feature.importer`, car `import` est un mot réservé.
+
+## Interprétation de la spécification
+
+- **Libellé :** recalculé quand les faces changent (refaire, réordonner, ajouter, supprimer). Le numéro ne change jamais, sauf changement de catégorie.
+- **Date du nom :** date d'ajout, dans le fuseau du téléphone au moment de l'ajout.
+- **OCR :** une image donne un résultat. Le texte d'une partie est celui de ses images, dans l'ordre, séparées par un saut de ligne.
+- **`confiance` d'un bloc :** ML Kit ne la donne que par ligne. Valeur = moyenne des lignes qui en ont une, sinon `null`.
+- **JSON et CSV :** le JSON garde les valeurs d'origine. Le CSV les met en forme (téléphones nationaux, SIRET et SIREN avec espaces).
+- **CSV, mode faces :** `partie` contient la liste `face-1 | face-2` et `texte_page` est vide.
+- **CSV, mode pages :** `partie` contient `page-001` et les colonnes `texte_face_*` sont vides.
+- **Statut OCR d'un document**, par priorité : `ERREUR`, `EN_COURS`, `EN_ATTENTE`, `TERMINE`, puis `SANS_TEXTE` si toutes les images le sont.
+- **`adresses` :** « code postal + ville ».
+- **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
+- **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
+
+## Versions des outils et bibliothèques
+
+Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :
+
+| Outil | Retenu | Dernière stable | Raison |
+|---|---|---|---|
+| AGP | 9.4.1 | 9.5.3 | Dernière prise en charge par Kotlin 2.5.0 d'après sa [table de compatibilité](https://kotlinlang.org/docs/gradle-configure-project.html) |
+| Gradle | 9.8.2 | 9.9.4 | Même table : série 9.8 |
+| Compose BOM | 2026.09.00 | 2026.12.00 | Les BOM suivantes exigent `compileSdk` 37.1, absent du poste de développement |
+| detekt | 1.23.8 | 1.23.8 | La 2.0 n'existe qu'en alpha |
+
+- **Room 3** (`androidx.room3`) plutôt que Room 2 : c'est la version stable actuelle, et la base est neuve. Elle demande un `SQLiteDriver` et n'expose plus les API `SupportSQLite`.
+- **API 37** est stable : `compileSdk` 37.0 et `targetSdk` 37.
+- Le catalogue contient les versions de toutes les bibliothèques prévues. Un module ne déclare que ce qu'il utilise.
+
+## Build et qualité
+
+- **Version :** `versionCode` = majeur × 10 000 + mineur × 100 + correctif, calculé et contrôlé dans `build-logic` (`AppVersion.kt`), à partir de la propriété Gradle `appVersion`. Sans elle, la version est `0.0.1`, inférieure à toute version publiée.
+- **ABI :** `arm64-v8a` et `armeabi-v7a` en release. Le debug ajoute `x86_64` pour l'émulateur.
+- **detekt :** 300 lignes par classe et 40 par fonction, composables compris. detekt 1.x n'a pas de règle sur la longueur d'un fichier : ce repère se contrôle en relecture.
+- **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
+- **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
+- **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
+- **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
+- **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.

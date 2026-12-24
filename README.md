@@ -1,0 +1,138 @@
+# i-Scan
+
+Application Android pour scanner des cartes de visite, des flyers et des livres de salon, en extraire le texte sur le téléphone, puis exporter le tout dans un ZIP structuré.
+
+- Tout reste sur le téléphone : ni compte, ni serveur, ni synchronisation.
+- L'OCR et la lecture des QR codes fonctionnent hors ligne.
+- Les recherches sur les entreprises se font **en dehors** de l'application, à partir de l'export.
+
+> **État :** la version 0.1.0 pose le socle. L'application s'installe et affiche un accueil vide. Scan, OCR, import et export arrivent dans les versions suivantes, voir [CHANGELOG.md](CHANGELOG.md).
+
+Android 8.0 (API 26) ou plus récent, sur un téléphone ARM.
+
+## Compiler
+
+Il faut un JDK 21 et le SDK Android avec `platforms;android-37.0` et `build-tools;36.0.0`. Indique le chemin du SDK dans `ANDROID_HOME` ou dans `local.properties`.
+
+```bash
+./gradlew assembleDebug
+```
+
+L'APK est dans `app/build/outputs/apk/debug/`. Il s'installe à côté de la version publiée, sans toucher à ses données.
+
+Contrôles lancés par la CI :
+
+```bash
+./gradlew :build-logic:ktlintCheck :build-logic:detekt :build-logic:test
+./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug
+./gradlew connectedDebugAndroidTest   # avec un téléphone ou un émulateur
+```
+
+`./gradlew ktlintFormat` corrige la plupart des erreurs de mise en forme.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `app` | Assemblage, navigation, thème |
+| `core/*` | Modèles, base, stockage, scanner, OCR, extraction, import, export, composants partagés |
+| `feature/*` | Un module par écran ou parcours |
+| `build-logic` | Configuration Gradle commune et calcul de la version |
+| `docs` | [Décisions](docs/DECISIONS.md) |
+
+## Signature
+
+Toutes les versions doivent être signées avec **la même clé**. Android refuse une mise à jour signée avec une autre.
+
+### Créer la clé
+
+Une seule fois, **hors du dépôt** :
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore i-scan-release.p12 \
+  -alias i-scan -keyalg RSA -keysize 4096 -validity 10000
+```
+
+`keytool` demande un mot de passe. En PKCS12, celui de la clé est le même que celui du fichier. Le nom saisi est visible dans chaque APK : `CN=i-Scan` suffit.
+
+### Garder une copie
+
+> **Garde une copie de la clé et de son mot de passe hors de GitHub**, par exemple dans un gestionnaire de mots de passe et sur un support chiffré. GitHub ne permet pas de relire un secret. Sans cette clé, plus aucune mise à jour n'est possible : il faudrait désinstaller l'application, donc perdre les données qui n'ont pas été sauvegardées.
+
+### Secrets GitHub
+
+Dans **Settings → Secrets and variables → Actions** :
+
+| Secret | Valeur |
+|---|---|
+| `KEYSTORE_BASE64` | Le fichier `.p12` encodé en base64 |
+| `KEYSTORE_PASSWORD` | Mot de passe du fichier |
+| `KEY_ALIAS` | Alias de la clé, ici `i-scan` |
+| `KEY_PASSWORD` | Mot de passe de la clé, identique à `KEYSTORE_PASSWORD` en PKCS12 |
+
+Ou avec GitHub CLI, qui demande les valeurs sans les afficher :
+
+```bash
+base64 < i-scan-release.p12 | gh secret set KEYSTORE_BASE64
+gh secret set KEYSTORE_PASSWORD
+gh secret set KEY_ALIAS
+gh secret set KEY_PASSWORD
+```
+
+### Signer sur son poste
+
+```bash
+export KEYSTORE_FILE=/chemin/vers/i-scan-release.p12
+export KEYSTORE_PASSWORD=… KEY_ALIAS=i-scan KEY_PASSWORD=…
+./gradlew :app:assembleRelease -PappVersion=1.2.3 --no-configuration-cache
+```
+
+Sans `KEYSTORE_FILE`, l'APK release est construit mais non signé.
+
+## Publier une version
+
+1. Ajoute une section `## [1.2.3]` dans `CHANGELOG.md`. Elle devient le texte de la release.
+2. Fusionne dans `main` et attends que la CI soit verte.
+3. Crée et pousse le tag :
+
+   ```bash
+   git switch main && git pull
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+Le workflow `release.yml` contrôle le tag, lance les tests, signe l'APK, vérifie sa signature et publie `i-scan-v1.2.3.apk` avec son empreinte `i-scan-v1.2.3.apk.sha256`.
+
+Le tag a la forme `vMAJEUR.MINEUR.CORRECTIF`, avec mineur et correctif sous 100. `versionCode` = majeur × 10 000 + mineur × 100 + correctif.
+
+Pour vérifier un APK téléchargé, avec les deux fichiers dans le même dossier :
+
+```bash
+sha256sum --check i-scan-v1.2.3.apk.sha256
+```
+
+## Installer avec Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installe l'application depuis les releases GitHub et signale les nouvelles versions.
+
+1. Installe Obtainium et ouvre **Ajouter une application**.
+2. Colle `https://github.com/NyAvotiana23/i-scan` dans **URL de la source de l'application**, puis touche **Ajouter**.
+3. Installe i-Scan et autorise Obtainium à installer des applications quand Android le demande.
+
+Chaque release ne contient qu'un seul APK : il n'y a rien à choisir.
+
+### Si le dépôt devient privé
+
+Obtainium a alors besoin d'un jeton GitHub en lecture seule :
+
+1. Sur GitHub, ouvre **Settings → Developer settings → Personal access tokens → Fine-grained tokens** et crée un jeton.
+2. Limite-le à ce seul dépôt, avec la permission **Contents : Read-only** et une date d'expiration.
+3. Dans Obtainium, colle-le dans **Paramètres → Spécifique à la source → Jeton d'accès GitHub**.
+
+N'utilise jamais un jeton qui peut écrire : il est stocké sur le téléphone. Pense à le renouveler, sinon les mises à jour s'arrêtent.
+
+## Données et confidentialité
+
+- Les documents sont dans le stockage privé de l'application. Ils n'en sortent que par un export ou une sauvegarde que tu demandes.
+- La sauvegarde automatique Android et le transfert vers un nouveau téléphone sont désactivés pour l'application.
+- La version 0.1.0 n'utilise pas encore ML Kit. À partir du scan, les bibliothèques ML Kit de Google traiteront les images **sur le téléphone**, mais enverront à Google des données techniques de diagnostic et d'usage. D'après [leur documentation](https://developers.google.com/ml-kit/android-data-disclosure) : modèle et version de l'appareil, nom et version de l'application, identifiants d'installation, performances, configuration, taille des entrées et sorties, type d'événement et codes d'erreur. Ces données sont chiffrées pendant l'envoi et ne sont pas transmises à des tiers.
