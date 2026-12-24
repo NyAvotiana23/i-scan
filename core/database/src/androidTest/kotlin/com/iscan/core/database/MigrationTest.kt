@@ -68,4 +68,50 @@ class MigrationTest {
             assertEquals("a.jpg", waiting?.fileName)
             assertEquals(SavedScan(documentId = 1, missingImages = listOf(2, 5)), saved)
         }
+
+    /** A book, a face with two photos, a number left by a deleted document. */
+    @Test
+    fun aWholeLibraryOfTheFirstVersionIsKeptAndWaitsToBeRead() =
+        runTest {
+            helper.createDatabase(1).apply {
+                execSQL(
+                    "INSERT INTO Category VALUES " +
+                        "(1, 'Carte', 'carte', 'CARD', 'FACES', 2, '', 20, 'STANDARD', 1, 0, 1), " +
+                        "(2, 'Livre', 'livre', 'BOOK', 'PAGES', 2, '', 50, 'MAXIMUM', 1, 0, 2)",
+                )
+                execSQL("INSERT INTO Counter VALUES (1, 'carte', 'cartes', 3), (2, 'livre', 'livres', 1)")
+                execSQL(
+                    "INSERT INTO Document VALUES " +
+                        "(1, 1, 1, NULL, 1796477530000, 'Europe/Paris', 'SCAN'), " +
+                        "(3, 1, 3, NULL, 1796477540000, 'Europe/Paris', 'SCAN'), " +
+                        "(4, 2, 1, NULL, 1796477550000, 'Europe/Paris', 'SCAN')",
+                )
+                execSQL("INSERT INTO Part VALUES (1, 1, 1), (2, 1, 2), (5, 3, 1), (6, 4, 1), (7, 4, 2)")
+                execSQL(
+                    "INSERT INTO ScanImage VALUES " +
+                        listOf("1, 1, 1", "2, 1, 2", "3, 2, 1", "4, 5, 1", "5, 6, 1", "6, 7, 1")
+                            .joinToString { "($it, 'image-${it.first()}.jpg', 2100, 2970, 'SCAN', 'PENDING')" },
+                )
+                close()
+            }
+
+            helper.runMigrationsAndValidate(IScanDatabase.VERSION, IScanDatabase.MIGRATIONS).close()
+
+            val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
+            val summaries = database.documents().observeSummaries(null).first()
+            val files = database.images().allFileNames()
+            val queued =
+                List(files.size) {
+                    checkNotNull(database.ocrTasks().nextToRead()).also { database.ocrTasks().start(it.id) }.fileName
+                }
+            val afterLast = database.ocrTasks().nextToRead()
+            database.close()
+            assertEquals(
+                setOf("carte-001", "carte-003", "livre-001"),
+                summaries.map { documentCode(it.prefix, it.number) }.toSet(),
+            )
+            assertEquals(6, files.size)
+            assertEquals(files.toSet(), queued.toSet())
+            assertEquals(null, afterLast)
+        }
 }
