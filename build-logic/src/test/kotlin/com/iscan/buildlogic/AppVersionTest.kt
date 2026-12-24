@@ -18,8 +18,21 @@ class AppVersionTest {
     fun `rejects anything that is not a strict version`() {
         val invalid =
             listOf(
-                "", "1", "1.0", "1.0.0.0", "v1.0.0", "1.100.0", "1.0.100", "01.0.0", "1.00.0",
-                "1.0.0-rc1", "-1.0.0", "1.0.0\n", " 1.0.0", "0.0.0", "100000.0.0",
+                "",
+                "1",
+                "1.0",
+                "1.0.0.0",
+                "v1.0.0",
+                "1.100.0",
+                "1.0.100",
+                "01.0.0",
+                "1.00.0",
+                "1.0.0-rc1",
+                "-1.0.0",
+                "1.0.0\n",
+                " 1.0.0",
+                "0.0.0",
+                "100000.0.0",
             )
         invalid.forEach { name ->
             assertThrows("'$name' should be rejected", IllegalArgumentException::class.java) {
