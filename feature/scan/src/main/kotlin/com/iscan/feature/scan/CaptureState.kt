@@ -41,6 +41,8 @@ internal sealed interface CaptureState {
 
     data class Saved(
         val document: Document,
+        /** Positions of the unreadable images among those just scanned, starting at 1. */
+        val missingImages: List<Int>,
     ) : CaptureState
 
     /** Nothing more to do here: the screen must close. */

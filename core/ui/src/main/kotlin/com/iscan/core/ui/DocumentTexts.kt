@@ -1,5 +1,6 @@
 package com.iscan.core.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,7 +52,7 @@ fun documentErrorMessage(error: DocumentError): String =
         DocumentError.LastPart -> stringResource(R.string.ui_error_last_part)
         DocumentError.OrderOutdated -> stringResource(R.string.ui_error_order_outdated)
         is DocumentError.FaceLimitExceeded -> faceLimitMessage(error)
-        is DocumentError.Storage -> stringResource(storageErrorText(error.cause))
+        is DocumentError.Storage -> storageErrorMessage(error)
     }
 
 @Composable
@@ -63,9 +64,18 @@ private fun faceLimitMessage(error: DocumentError.FaceLimitExceeded): String =
         pluralStringResource(R.plurals.ui_error_face_limit_documents, error.limit, error.limit, codes)
     }
 
-private fun storageErrorText(error: StorageError): Int =
+@Composable
+private fun storageErrorMessage(error: DocumentError.Storage): String {
+    val message = stringResource(storageErrorText(error.cause))
+    return if (error.pendingBatch == null) message else "$message ${stringResource(R.string.ui_images_kept)}"
+}
+
+@StringRes
+fun storageErrorText(error: StorageError): Int =
     when (error) {
         StorageError.NOT_ENOUGH_SPACE -> R.string.ui_error_no_space
         StorageError.UNREADABLE_IMAGE -> R.string.ui_error_unreadable
         StorageError.WRITE_FAILED -> R.string.ui_error_write
+        StorageError.OUT_OF_MEMORY -> R.string.ui_error_memory
+        StorageError.INTERRUPTED -> R.string.ui_error_interrupted
     }

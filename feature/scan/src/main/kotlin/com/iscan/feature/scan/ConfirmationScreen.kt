@@ -44,6 +44,7 @@ private const val THUMBNAIL_RATIO = 1.2f
 @Composable
 internal fun ConfirmationScreen(
     document: Document,
+    missingImages: List<Int>,
     onNext: () -> Unit,
     onView: () -> Unit,
     onFinish: () -> Unit,
@@ -73,6 +74,9 @@ internal fun ConfirmationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook) }
+            if (missingImages.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
+            }
             items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) }
         }
     }
@@ -103,6 +107,15 @@ private fun ConfirmationHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun MissingImages(positions: List<Int>) {
+    Text(
+        text = pluralStringResource(R.plurals.scan_missing_images, positions.size, positions.joinToString()),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 @Composable

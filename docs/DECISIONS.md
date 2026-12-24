@@ -64,7 +64,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 ## Interface
 
 - **Un seul écran de capture :** il ouvre le scanner et enregistre, pour un nouveau document comme pour refaire, compléter ou continuer. La cible du scan est dans la route, donc dans l'état sauvegardé : les images sont enregistrées même si Android a fermé i-Scan entre-temps.
-- **Interruption pendant l'enregistrement :** il est refait au retour. Dans un cas très rare, le document peut être créé deux fois ; c'est préférable à un scan perdu.
+- **Scan interrompu :** chaque ouverture du scanner a un identifiant de lot, gardé dans l'état sauvegardé. Un résultat reçu ou enregistré deux fois ne crée donc qu'un document. L'accueil signale les scans récupérés et ceux qui attendent.
 - **Espace insuffisant :** l'alerte propose de réessayer ou de scanner quand même.
 - **Réordonner :** la poignée se glisse, et s'ouvre aussi en menu (monter, descendre, premier, dernier) pour ceux qui ne peuvent pas glisser. TalkBack reçoit les mêmes actions.
 - **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.

@@ -1,6 +1,7 @@
 package com.iscan.feature.scan
 
 import androidx.lifecycle.SavedStateHandle
+import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
@@ -12,12 +13,14 @@ import com.iscan.core.model.StorageMonitor
 import com.iscan.core.scanner.FakeDocumentScanner
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
+import com.iscan.core.ui.testing.FakeScanRecovery
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -33,6 +36,7 @@ class CaptureViewModelTest {
     private val categories = FakeCategoryRepository(card, book)
     private val documents = FakeDocumentRepository(categories = listOf(card, book))
     private val storage = FakeStorage()
+    private val recovery = FakeScanRecovery()
     private val pageLimits = mutableListOf<Int>()
 
     private fun savedState(
@@ -41,7 +45,7 @@ class CaptureViewModelTest {
     ) = SavedStateHandle(mapOf("target" to target, "targetId" to id))
 
     private fun viewModel(savedState: SavedStateHandle) =
-        CaptureViewModel(savedState, FakeDocumentScanner(), categories, documents, storage)
+        CaptureViewModel(savedState, FakeDocumentScanner(), categories, documents, storage, recovery)
 
     /** Does what the screen does until the scanner is open. */
     private suspend fun CaptureViewModel.openScanner() {
@@ -139,6 +143,47 @@ class CaptureViewModelTest {
             viewModel.save()
 
             assertEquals("carte-001", viewModel.saved.code)
+        }
+
+    @Test
+    fun givesUpTheImagesKeptOnThePhoneOnlyWhenAsked() =
+        runTest {
+            val batch = BatchId("kept")
+            documents.refusal = DocumentError.Storage(StorageError.NOT_ENOUGH_SPACE, batch)
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+            assertEquals(emptyList<BatchId>(), recovery.discarded)
+
+            viewModel.leaveScan()
+
+            assertEquals(listOf(batch), recovery.discarded)
+            assertEquals(CaptureState.Closed, viewModel.state.value)
+        }
+
+    @Test
+    fun usesOneIdentifierPerScan() =
+        runTest {
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+            // Android can deliver the same result twice.
+            viewModel.onScanResult(twoImages)
+            viewModel.scanNext(viewModel.saved)
+            viewModel.scan()
+
+            val (first, repeated, second) = documents.batches
+            assertEquals(first, repeated)
+            assertNotEquals(first, second)
+        }
+
+    @Test
+    fun reportsUnreadableImages() =
+        runTest {
+            documents.missingImages = listOf(2)
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+
+            viewModel.scan()
+
+            assertEquals(listOf(2), (viewModel.state.value as CaptureState.Saved).missingImages)
         }
 
     @Test

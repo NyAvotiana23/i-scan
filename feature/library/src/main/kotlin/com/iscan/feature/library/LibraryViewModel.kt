@@ -9,6 +9,8 @@ import com.iscan.core.model.DocumentError
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSummary
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.PendingScan
+import com.iscan.core.model.ScanRecovery
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,11 @@ internal data class LibraryState(
         }
 }
 
+internal data class InterruptedScans(
+    val pending: List<PendingScan> = emptyList(),
+    val recoveredCount: Int = 0,
+)
+
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class LibraryViewModel
@@ -56,6 +63,7 @@ internal class LibraryViewModel
         private val savedState: SavedStateHandle,
         private val documents: DocumentRepository,
         categories: CategoryRepository,
+        private val recovery: ScanRecovery,
     ) : ViewModel() {
         private val filter: StateFlow<Long?> = savedState.getStateFlow(FILTER, null)
         private val selection: StateFlow<LongArray> = savedState.getStateFlow(SELECTION, longArrayOf())
@@ -75,6 +83,22 @@ internal class LibraryViewModel
                 LibraryState(summaries, all, filterId, selected.filterTo(LinkedHashSet()) { it in present }, error)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
+        /** Scans whose saving was interrupted, shown until the user has dealt with them. */
+        val interrupted: StateFlow<InterruptedScans> =
+            combine(recovery.pending, recovery.recovered) { pending, recovered ->
+                InterruptedScans(pending, recovered.size)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), InterruptedScans())
+
+        fun retryInterrupted() {
+            viewModelScope.launch { recovery.retry() }
+        }
+
+        fun discardInterrupted() {
+            viewModelScope.launch { recovery.pending.value.forEach { recovery.discard(it.batchId) } }
+        }
+
+        fun dismissRecovered() = recovery.dismissRecovered()
+
         fun filterBy(categoryId: Long?) {
             clearSelection()
             savedState[FILTER] = categoryId
@@ -93,22 +117,23 @@ internal class LibraryViewModel
         fun deleteSelection() {
             val ids = state.value?.selection.orEmpty()
             viewModelScope.launch {
-                documents.delete(ids)
-                clearSelection()
+                onChanged(documents.delete(ids))
             }
         }
 
         fun moveSelection(categoryId: Long) {
             val ids = state.value?.selection.orEmpty()
-            viewModelScope.launch {
-                when (val outcome = documents.changeCategory(ids, categoryId)) {
-                    is Outcome.Success -> clearSelection()
-                    is Outcome.Failure -> refusal.value = outcome.error
-                }
-            }
+            viewModelScope.launch { onChanged(documents.changeCategory(ids, categoryId)) }
         }
 
         fun dismissRefusal() {
             refusal.value = null
+        }
+
+        private fun onChanged(outcome: Outcome<Unit, DocumentError>) {
+            when (outcome) {
+                is Outcome.Success -> clearSelection()
+                is Outcome.Failure -> refusal.value = outcome.error
+            }
         }
     }
