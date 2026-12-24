@@ -16,7 +16,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.security.MessageDigest
 
 class ImportDraftTest {
     private val cards = sampleCategory(1, "Carte")
@@ -237,19 +236,6 @@ class ImportDraftTest {
                 .withGrouping(pairs, cards.settings)
                 .edited { it.removeDocument(0) }
 
-        assertEquals(draft, ImportDraft.fromBytes(draft.toBytes()))
+        assertEquals(draft, ImportDraft.fromJson(draft.toJson()))
     }
-
-    @Test
-    fun `a very large batch fits in a saved state`() {
-        val files = Array(1_000) { sampleImage("primary%3ADCIM%2FCamera%2Fscan $it.jpg").copy(sha256 = sha256Of(it)) }
-
-        assertTrue(draftOf(*files).withCategory(cards).toBytes().size < 250_000)
-    }
-
-    private fun sha256Of(seed: Int): String =
-        MessageDigest
-            .getInstance("SHA-256")
-            .digest(byteArrayOf(seed.toByte(), (seed shr 8).toByte()))
-            .joinToString("") { "%02x".format(it) }
 }

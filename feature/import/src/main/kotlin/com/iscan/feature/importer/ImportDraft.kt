@@ -19,10 +19,6 @@ import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Outcome
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 private val DRAFT_JSON = Json { ignoreUnknownKeys = true }
 
@@ -136,12 +132,7 @@ internal data class ImportDraft(
         )
     }
 
-    /** Compressed, because Android limits the size of a saved state and addresses are long and alike. */
-    fun toBytes(): ByteArray =
-        ByteArrayOutputStream()
-            .also { output ->
-                GZIPOutputStream(output).bufferedWriter().use { it.write(DRAFT_JSON.encodeToString(this)) }
-            }.toByteArray()
+    fun toJson(): String = DRAFT_JSON.encodeToString(this)
 
     private fun group(settings: CategorySettings): Outcome<ImportPreview, GroupingError> {
         val batch = (files + failedFiles.mapNotNull { it.toPlaceholder() }).filterNot { it.uri.value in removed }
@@ -153,10 +144,8 @@ internal data class ImportDraft(
         copy(preview = (group(settings) as? Outcome.Success)?.value)
 
     companion object {
-        fun fromBytes(bytes: ByteArray): ImportDraft =
-            DRAFT_JSON.decodeFromString(
-                GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader().use { it.readText() },
-            )
+        /** Throws [IllegalArgumentException] if [json] is not a draft. */
+        fun fromJson(json: String): ImportDraft = DRAFT_JSON.decodeFromString(json)
     }
 }
 

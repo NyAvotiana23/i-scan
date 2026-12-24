@@ -23,6 +23,8 @@ internal sealed interface ImportUiState {
 
     data class ChoosingCategory(
         val categories: List<Category>,
+        /** Category whose preview was changed by hand: any other choice loses these changes. */
+        val editedCategoryId: Long? = null,
     ) : ImportUiState
 
     data class Previewing(
@@ -32,6 +34,11 @@ internal sealed interface ImportUiState {
     ) : ImportUiState
 
     data class Running(
+        val run: ImportRun,
+    ) : ImportUiState
+
+    /** The phone is full. */
+    data class Suspended(
         val run: ImportRun,
     ) : ImportUiState
 

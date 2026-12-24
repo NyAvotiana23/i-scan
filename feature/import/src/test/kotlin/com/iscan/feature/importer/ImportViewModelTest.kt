@@ -9,6 +9,7 @@ import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -21,13 +22,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val drafts by lazy { DraftStore(folder.root, Dispatchers.Main) }
     private val category = sampleCategory(1, "Carte")
+    private val other = sampleCategory(2, "Flyer")
     private val files = Array(4) { sampleImage("scan $it.jpg") }
     private val uris = files.map { it.uri.value }
     private val service = FakeImportService()
@@ -37,7 +44,13 @@ class ImportViewModelTest {
         savedState: SavedStateHandle = this@ImportViewModelTest.savedState,
     ): ImportViewModel {
         val viewModel =
-            ImportViewModel(savedState, FakeImportFileReader(*files), service, FakeCategoryRepository(category))
+            ImportViewModel(
+                savedState,
+                drafts,
+                FakeImportFileReader(*files),
+                service,
+                FakeCategoryRepository(category, other),
+            )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         return viewModel
     }
@@ -51,7 +64,7 @@ class ImportViewModelTest {
             assertEquals(ImportUiState.ChoosingFiles, viewModel.state.value)
 
             viewModel.onFilesChosen(uris + "content://test/broken")
-            assertEquals(ImportUiState.ChoosingCategory(listOf(category)), viewModel.state.value)
+            assertEquals(ImportUiState.ChoosingCategory(listOf(category, other)), viewModel.state.value)
 
             viewModel.chooseCategory(category)
             viewModel.group(Grouping.ImagesPerDocument(2), pdfPagesPerDocument = null)
@@ -114,7 +127,7 @@ class ImportViewModelTest {
             advanceTimeBy(SAVE_DELAY_MS + 1)
             runCurrent()
 
-            val restored = viewModel(SavedStateHandle(mapOf(DRAFT_KEY to savedState.get<ByteArray>(DRAFT_KEY))))
+            val restored = viewModel(SavedStateHandle(mapOf(DRAFT_KEY to savedState.get<String>(DRAFT_KEY))))
 
             assertEquals(before, restored.state.value)
         }
@@ -122,9 +135,9 @@ class ImportViewModelTest {
     @Test
     fun `files are read again when the application was closed meanwhile`() =
         runTest {
-            val saved = ImportDraft(pendingUris = uris).toBytes()
+            drafts.save("closed", ImportDraft(pendingUris = uris))
 
-            val viewModel = viewModel(SavedStateHandle(mapOf(DRAFT_KEY to saved)))
+            val viewModel = viewModel(SavedStateHandle(mapOf(DRAFT_KEY to "closed")))
 
             assertTrue(viewModel.state.value is ImportUiState.ChoosingCategory)
         }
@@ -157,7 +170,7 @@ class ImportViewModelTest {
 
             viewModel.start()
 
-            assertEquals(StorageError.NOT_ENOUGH_SPACE, viewModel.refusal.value)
+            assertEquals(ImportRefusal.Storage(StorageError.NOT_ENOUGH_SPACE), viewModel.refusal.value)
             assertEquals(before, viewModel.state.value)
             service.refusal = null
             viewModel.refusal.value = null
@@ -179,5 +192,76 @@ class ImportViewModelTest {
             viewModel.chooseCategory(category)
 
             assertEquals(before, viewModel.state.value)
+        }
+
+    @Test
+    fun `a second import is refused and can be started later`() =
+        runTest {
+            val first = viewModel()
+            val second = viewModel(SavedStateHandle())
+            for (viewModel in listOf(first, second)) {
+                viewModel.onFilesChosen(uris)
+                viewModel.chooseCategory(category)
+            }
+            first.start()
+            second.start()
+            assertEquals(ImportRefusal.OtherImport, second.refusal.value)
+            assertEquals(1, service.plans.size)
+
+            service.finish(importedDocuments = 4)
+            second.finish()
+
+            assertTrue(second.state.value is ImportUiState.Previewing)
+            second.start()
+            assertEquals(2, service.plans.size)
+        }
+
+    @Test
+    fun `a full phone suspends the import until the user goes on`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onFilesChosen(uris)
+            viewModel.chooseCategory(category)
+            viewModel.start()
+
+            service.suspendForSpace()
+            assertTrue(viewModel.state.value is ImportUiState.Suspended)
+
+            viewModel.control { retry() }
+            assertTrue(viewModel.state.value is ImportUiState.Running)
+        }
+
+    @Test
+    fun `leaving a preview changed by hand must be confirmed`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onFilesChosen(uris)
+            viewModel.chooseCategory(category)
+            viewModel.back()
+            assertEquals(null, (viewModel.state.value as ImportUiState.ChoosingCategory).editedCategoryId)
+
+            viewModel.chooseCategory(category)
+            viewModel.edit { it.removeDocument(0) }
+            viewModel.back()
+
+            assertEquals(category.id, (viewModel.state.value as ImportUiState.ChoosingCategory).editedCategoryId)
+        }
+
+    @Test
+    fun `a damaged draft is forgotten and old ones are deleted`() =
+        runTest {
+            folder.newFile("old.json").writeText("{}")
+            folder.newFile("damaged.json").writeText("{")
+
+            val viewModel = viewModel(SavedStateHandle(mapOf(DRAFT_KEY to "damaged")))
+
+            assertEquals(ImportUiState.ChoosingFiles, viewModel.state.value)
+            assertEquals(
+                listOf("damaged.json"),
+                folder.root
+                    .list()
+                    .orEmpty()
+                    .toList(),
+            )
         }
 }

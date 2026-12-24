@@ -16,7 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -31,9 +32,13 @@ import com.iscan.core.model.Organization
 import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.RadioRow
+import kotlinx.serialization.json.Json
 import com.iscan.core.ui.R as UiR
 
 private const val MIN_IMAGES = 2
+
+private val GROUPING_SAVER =
+    Saver<Grouping, String>({ Json.encodeToString(it) }, { Json.decodeFromString<Grouping>(it) })
 
 /** Nothing changes before the choice is applied, because it replaces the changes made by hand. */
 @Composable
@@ -43,8 +48,8 @@ internal fun GroupingDialog(
     onApply: (Grouping, pdfPagesPerDocument: Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var grouping by remember { mutableStateOf(draft.grouping) }
-    var pdfPages by remember { mutableStateOf(draft.pdfPagesPerDocument) }
+    var grouping by rememberSaveable(stateSaver = GROUPING_SAVER) { mutableStateOf(draft.grouping) }
+    var pdfPages by rememberSaveable { mutableStateOf(draft.pdfPagesPerDocument) }
     val hasFaces = settings.organization == Organization.FACES
     val hasLongPdf = hasFaces && draft.files.any { it.pageCount > settings.maxFaces }
     AlertDialog(

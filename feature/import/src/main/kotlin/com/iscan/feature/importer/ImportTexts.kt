@@ -34,6 +34,7 @@ internal val ImportError.text: Int
             ImportError.PDF_DAMAGED -> R.string.import_error_pdf_damaged
             ImportError.HEIC_UNSUPPORTED -> R.string.import_error_heic
             ImportError.NOT_ENOUGH_MEMORY -> R.string.import_error_memory
+            ImportError.NOT_ENOUGH_SPACE -> R.string.import_error_space
             ImportError.WRITE_FAILED -> R.string.import_error_write
             ImportError.CATEGORY_CHANGED -> R.string.import_error_category
             ImportError.DOCUMENT_INCOMPLETE -> R.string.import_error_document
