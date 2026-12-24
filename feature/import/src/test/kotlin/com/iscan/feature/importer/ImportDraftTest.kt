@@ -43,17 +43,124 @@ class ImportDraftTest {
         assertEquals(listOf(listOf("a.jpg0", "b.jpg0", "c.jpg0")), draft.withCategory(books).names)
     }
 
+    private val cardSides = List(6) { sampleImage("scan ${it + 1}.jpg") }
+
+    private fun pairsOf(
+        files: List<ImportFile> = cardSides,
+        failed: List<ImportFile> = emptyList(),
+        known: Set<String> = emptySet(),
+        error: ImportError = ImportError.UNREADABLE,
+    ) = ImportDraft()
+        .withFiles(files - failed.toSet(), failed.map { FailedFile(it.uri, it.name, error) }, known)
+        .withCategory(cards)
+        .withGrouping(pairs, cards.settings)
+
+    /** Numbers of the scans in each document. */
+    private val ImportDraft.scans: List<String>
+        get() =
+            preview?.documents.orEmpty().map { draft ->
+                draft.pages.joinToString("+") {
+                    it.file.name
+                        .removePrefix("scan ")
+                        .removeSuffix(".jpg")
+                }
+            }
+
+    private val ImportDraft.incomplete: List<Boolean>
+        get() = preview?.documents.orEmpty().map { it.isIncomplete }
+
     @Test
-    fun `a duplicate is left out until the user brings it back in its place`() {
-        val draft = draftOf(a, b, c, known = setOf(b.sha256)).withCategory(cards).withGrouping(pairs, cards.settings)
-        assertEquals(listOf(listOf("a.jpg0", "c.jpg0")), draft.names)
-        assertEquals(listOf(b), draft.leftOut)
-        assertEquals(DuplicateKind.ALREADY_IMPORTED, draft.duplicates[b.uri.value])
+    fun `a duplicate does not shift the next cards and comes back in its place`() {
+        val duplicate = cardSides[1]
+        val draft = pairsOf(known = setOf(duplicate.sha256))
+        assertEquals(listOf("1", "3+4", "5+6"), draft.scans)
+        assertEquals(listOf(true, false, false), draft.incomplete)
+        assertEquals(listOf(duplicate), draft.leftOut)
+        assertEquals(DuplicateKind.ALREADY_IMPORTED, draft.duplicates[duplicate.uri.value])
 
-        val restored = draft.restored(b, cards.settings)
+        val restored = draft.restored(duplicate, cards.settings)
 
-        assertEquals(listOf(listOf("a.jpg0", "b.jpg0"), listOf("c.jpg0")), restored.names)
+        assertEquals(listOf("1+2", "3+4", "5+6"), restored.scans)
+        assertEquals(listOf(false, false, false), restored.incomplete)
         assertTrue(restored.leftOut.isEmpty())
+    }
+
+    @Test
+    fun `an unreadable file does not shift the next cards`() {
+        val draft = pairsOf(failed = listOf(cardSides[2]))
+
+        assertEquals(listOf("1+2", "4", "5+6"), draft.scans)
+        assertEquals(listOf(false, true, false), draft.incomplete)
+        assertEquals(listOf("1+2", "3+4", "5"), pairsOf(failed = listOf(cardSides[5])).scans)
+    }
+
+    @Test
+    fun `an unreadable pdf is not one side of a card`() {
+        val draft = pairsOf(cardSides + sampleImage("scan 2b.pdf"), failed = listOf(sampleImage("scan 2b.pdf")))
+
+        assertEquals(listOf("1+2", "3+4", "5+6"), draft.scans)
+        assertEquals(listOf(false, false, false), draft.incomplete)
+    }
+
+    @Test
+    fun `a file that is not an image takes no place`() {
+        val notes = sampleImage("scan 2b.txt")
+        val draft = pairsOf(cardSides + notes, failed = listOf(notes), error = ImportError.UNSUPPORTED_FORMAT)
+
+        assertEquals(listOf("1+2", "3+4", "5+6"), draft.scans)
+    }
+
+    @Test
+    fun `cards with the same back stay apart`() {
+        val back = cardSides[1].sha256
+        val draft =
+            pairsOf(
+                cardSides.mapIndexed { index, file ->
+                    if (index % 2 ==
+                        1
+                    ) {
+                        file.copy(sha256 = back)
+                    } else {
+                        file
+                    }
+                },
+            )
+        assertEquals(listOf("1+2", "3", "5"), draft.scans)
+
+        val restored = draft.restored(draft.leftOut.last(), cards.settings)
+
+        assertEquals(listOf("1+2", "3", "5+6"), restored.scans)
+    }
+
+    @Test
+    fun `two files left out of the same card or of two cards`() {
+        val sameCard = pairsOf(failed = listOf(cardSides[2]), known = setOf(cardSides[3].sha256))
+        assertEquals(listOf("1+2", "5+6"), sameCard.scans)
+        assertEquals(listOf("1+2", "4", "5+6"), sameCard.restored(cardSides[3], cards.settings).scans)
+
+        val twoCards = pairsOf(failed = listOf(cardSides[0]), known = setOf(cardSides[3].sha256))
+        assertEquals(listOf("2", "3", "5+6"), twoCards.scans)
+        assertEquals(listOf(true, true, false), twoCards.incomplete)
+    }
+
+    @Test
+    fun `a duplicate comes back in its card after changes made by hand`() {
+        val draft = pairsOf(known = setOf(cardSides[2].sha256))
+        val edited = draft.edited { it.reorderDocuments(listOf(2, 1, 0)) }
+
+        val restored = edited.restored(cardSides[2], cards.settings)
+
+        assertEquals(listOf("5+6", "3+4", "1+2"), restored.scans)
+        assertEquals(listOf(false, false, false), restored.incomplete)
+    }
+
+    @Test
+    fun `a card removed by hand leaves no gap in a new grouping`() {
+        val draft = pairsOf(known = setOf(cardSides[1].sha256))
+
+        val regrouped = draft.edited { it.removeDocument(0) }.withGrouping(pairs, cards.settings)
+
+        assertEquals(listOf("3+4", "5+6"), regrouped.scans)
     }
 
     @Test

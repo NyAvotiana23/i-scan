@@ -25,6 +25,7 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 ## Import
 
 - **PDF dans un lot :** avec « un fichier » ou « N images », un PDF n'est jamais mélangé à d'autres fichiers. Il termine le groupe d'images en cours, signalé s'il est incomplet. Avec « tout », images et pages se suivent dans un seul document.
+- **Fichiers écartés :** un doublon ou un fichier illisible garde sa place dans le regroupement, puis sort de son document, marqué « incomplet ». Sinon, tous les recto-verso suivants mélangeraient deux cartes. Un fichier retiré à la main ne garde pas de place.
 - **Regroupement par défaut d'une catégorie à pages :** « tout = un document », sauf si le lot ne contient que des PDF : chacun donne alors son document (règle PDF de la section 3.2).
 - **Une seule conversion :** `ImageStore` copie et convertit toutes les images. Le module d'import n'écrit que les pages de PDF.
 - **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.

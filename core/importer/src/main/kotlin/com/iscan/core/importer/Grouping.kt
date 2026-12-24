@@ -1,6 +1,7 @@
 package com.iscan.core.importer
 
 import com.iscan.core.model.CategorySettings
+import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
 import kotlinx.serialization.Serializable
@@ -73,34 +74,47 @@ sealed interface GroupingError {
  * - [Grouping.AllInOneDocument]: images and PDF pages follow each other in a single document.
  *
  * [pdfPagesPerDocument] is only used for the PDF files that exceed the face limit.
+ *
+ * Files in [leftOut] take their place in a group, then leave it: without them, every pair of front and back
+ * that follows would mix two cards. Their group is marked incomplete, and disappears if nothing is left.
  */
 fun groupFiles(
     files: List<ImportFile>,
     settings: CategorySettings,
     grouping: Grouping,
     pdfPagesPerDocument: Int? = null,
+    leftOut: Set<ImageUri> = emptySet(),
 ): Outcome<ImportPreview, GroupingError> {
+    val imported = files.filterNot { it.uri in leftOut }
     val maxFaces = settings.maxFaces.takeIf { settings.organization == Organization.FACES }
     val error =
         when (grouping) {
             Grouping.OneFilePerDocument -> {
-                pdfSplitError(files, maxFaces, pdfPagesPerDocument)
+                pdfSplitError(imported, maxFaces, pdfPagesPerDocument)
             }
 
             is Grouping.ImagesPerDocument -> {
-                imageCountError(grouping.count, maxFaces) ?: pdfSplitError(files, maxFaces, pdfPagesPerDocument)
+                imageCountError(grouping.count, maxFaces) ?: pdfSplitError(imported, maxFaces, pdfPagesPerDocument)
             }
 
             Grouping.AllInOneDocument -> {
-                faceLimitError(files.sumOf { it.pageCount }, maxFaces)
+                faceLimitError(imported.sumOf { it.pageCount }, maxFaces)
             }
         }
     if (error != null) return Outcome.Failure(error)
     val groups =
         when (grouping) {
-            Grouping.OneFilePerDocument -> files.flatMap { splitPages(it.pages, maxFaces, pdfPagesPerDocument) }
-            is Grouping.ImagesPerDocument -> groupImages(files, grouping.count, maxFaces, pdfPagesPerDocument)
-            Grouping.AllInOneDocument -> listOf(PageGroup(files.flatMap { it.pages }))
+            Grouping.OneFilePerDocument -> {
+                imported.flatMap { splitPages(it.pages, maxFaces, pdfPagesPerDocument) }
+            }
+
+            is Grouping.ImagesPerDocument -> {
+                groupImages(files, grouping.count, leftOut) { splitPages(it.pages, maxFaces, pdfPagesPerDocument) }
+            }
+
+            Grouping.AllInOneDocument -> {
+                listOf(groupOf(files, leftOut))
+            }
         }
     return Outcome.Success(ImportPreview(emptyList(), maxFaces).plus(groups))
 }
@@ -109,7 +123,21 @@ fun groupFiles(
 internal data class PageGroup(
     val pages: List<SourcePage>,
     val isIncomplete: Boolean = false,
+    val missing: List<ImageUri> = emptyList(),
 )
+
+private fun groupOf(
+    files: List<ImportFile>,
+    leftOut: Set<ImageUri>,
+    count: Int = files.size,
+): PageGroup {
+    val (missing, present) = files.partition { it.uri in leftOut }
+    return PageGroup(
+        pages = present.flatMap { it.pages },
+        isIncomplete = missing.isNotEmpty() || files.size < count,
+        missing = missing.map { it.uri },
+    )
+}
 
 /** Cuts the pages of one file only when they exceed [maxFaces]. */
 internal fun splitPages(
@@ -155,22 +183,22 @@ private fun imageCountError(
 private fun groupImages(
     files: List<ImportFile>,
     count: Int,
-    maxFaces: Int?,
-    pdfPagesPerDocument: Int?,
+    leftOut: Set<ImageUri>,
+    groupPdf: (ImportFile) -> List<PageGroup>,
 ): List<PageGroup> {
     val groups = mutableListOf<PageGroup>()
-    var images = emptyList<SourcePage>()
+    var images = emptyList<ImportFile>()
 
     fun endGroup() {
-        if (images.isNotEmpty()) groups += PageGroup(images, isIncomplete = images.size < count)
+        if (images.isNotEmpty()) groups += groupOf(images, leftOut, count)
         images = emptyList()
     }
     for (file in files) {
         if (file.format == ImportFormat.PDF) {
             endGroup()
-            groups += splitPages(file.pages, maxFaces, pdfPagesPerDocument)
+            if (file.uri !in leftOut) groups += groupPdf(file)
         } else {
-            images = images + file.pages
+            images = images + file
             if (images.size == count) endGroup()
         }
     }

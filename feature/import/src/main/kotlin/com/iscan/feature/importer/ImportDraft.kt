@@ -11,6 +11,7 @@ import com.iscan.core.importer.SourcePage
 import com.iscan.core.importer.findDuplicates
 import com.iscan.core.importer.groupFiles
 import com.iscan.core.importer.sortedNaturally
+import com.iscan.core.importer.toPlaceholder
 import com.iscan.core.importer.toPlan
 import com.iscan.core.importer.withoutDuplicates
 import com.iscan.core.model.Category
@@ -37,6 +38,8 @@ internal data class ImportDraft(
     val duplicates: Map<String, DuplicateKind> = emptyMap(),
     /** Addresses of the files to group: neither ignored duplicates nor files removed by the user. */
     val included: Set<String> = emptySet(),
+    /** Addresses of the files removed by hand: unlike the others left out, they keep no place in a group. */
+    val removed: Set<String> = emptySet(),
     val categoryId: Long? = null,
     val isChoosingCategory: Boolean = true,
     val grouping: Grouping = Grouping.OneFilePerDocument,
@@ -94,8 +97,16 @@ internal data class ImportDraft(
     fun edited(change: (ImportPreview) -> ImportPreview): ImportDraft {
         val current = preview ?: return this
         val changed = change(current)
-        val kept = changed.pages().mapTo(mutableSetOf()) { it.file.uri.value }
-        return copy(preview = changed, included = kept, isEdited = isEdited || changed != current)
+        val pages = changed.pages()
+        val kept = pages.mapTo(mutableSetOf()) { it.file.uri.value }
+        // A document removed by hand takes with it the place of the files that it missed.
+        val gone = current.documents.filter { it.pages.none(pages::contains) }.flatMap { it.missing }
+        return copy(
+            preview = changed,
+            included = kept,
+            removed = removed + (included - kept) + gone.map { it.value } - kept,
+            isEdited = isEdited || changed != current,
+        )
     }
 
     /** Brings back a duplicate, a removed file, or its missing pages. */
@@ -104,7 +115,10 @@ internal data class ImportDraft(
         settings: CategorySettings,
     ): ImportDraft {
         val current = preview
-        if (!isEdited || current == null) return copy(included = included + file.uri.value).regrouped(settings)
+        if (!isEdited || current == null) {
+            val uri = file.uri.value
+            return copy(included = included + uri, removed = removed - uri).regrouped(settings)
+        }
         // Splitting is only asked for a whole batch: here the documents can still be cut by hand.
         val restored = current.restore(file, pdfPagesPerDocument ?: settings.maxFaces)
         return if (restored is Outcome.Success) edited { restored.value } else this
@@ -129,8 +143,11 @@ internal data class ImportDraft(
                 GZIPOutputStream(output).bufferedWriter().use { it.write(DRAFT_JSON.encodeToString(this)) }
             }.toByteArray()
 
-    private fun group(settings: CategorySettings): Outcome<ImportPreview, GroupingError> =
-        groupFiles(includedFiles, settings, grouping, pdfPagesPerDocument)
+    private fun group(settings: CategorySettings): Outcome<ImportPreview, GroupingError> {
+        val batch = (files + failedFiles.mapNotNull { it.toPlaceholder() }).filterNot { it.uri.value in removed }
+        val leftOut = batch.map { it.uri }.filterNotTo(mutableSetOf()) { it.value in included }
+        return groupFiles(batch.sortedNaturally(), settings, grouping, pdfPagesPerDocument, leftOut)
+    }
 
     private fun regrouped(settings: CategorySettings): ImportDraft =
         copy(preview = (group(settings) as? Outcome.Success)?.value)

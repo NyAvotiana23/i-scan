@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import java.net.URLConnection
 import java.time.OffsetDateTime
 
 /** Formats that can be imported. The name is saved in [ImportPlan]: never rename one. */
@@ -72,6 +73,23 @@ data class FailedFile(
     val name: String,
     val error: ImportError,
 )
+
+/**
+ * Stands for this file when grouping the others: see `leftOut` in [groupFiles].
+ *
+ * Null when its name says that it is neither an image nor a PDF: it was never one side of a card.
+ */
+fun FailedFile.toPlaceholder(): ImportFile? {
+    val type = URLConnection.guessContentTypeFromName(name)
+    val format =
+        when {
+            error == ImportError.PDF_PROTECTED || error == ImportError.PDF_DAMAGED -> ImportFormat.PDF
+            type == "application/pdf" -> ImportFormat.PDF
+            type == null || type.startsWith("image/") -> ImportFormat.JPEG
+            else -> null
+        }
+    return format?.let { ImportFile(uri, name, it, sizeBytes = 0, sha256 = "") }
+}
 
 /** One image to import: a whole image file, or one page of a PDF. */
 @Serializable

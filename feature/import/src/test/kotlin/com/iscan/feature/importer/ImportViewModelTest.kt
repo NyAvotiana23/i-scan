@@ -55,8 +55,9 @@ class ImportViewModelTest {
 
             viewModel.chooseCategory(category)
             viewModel.group(Grouping.ImagesPerDocument(2), pdfPagesPerDocument = null)
+            // The broken file comes first and keeps its place: 0, 1 and 2, then 3.
             assertEquals(
-                2,
+                3,
                 viewModel
                     .preview()
                     .draft.preview
@@ -77,8 +78,8 @@ class ImportViewModelTest {
             service.advance(doneImages = 3)
             assertEquals(3, (viewModel.state.value as ImportUiState.Running).run.doneImages)
 
-            service.finish(importedDocuments = 2)
-            assertEquals(2, (viewModel.state.value as ImportUiState.Finished).run.report.importedDocuments)
+            service.finish(importedDocuments = 3)
+            assertEquals(3, (viewModel.state.value as ImportUiState.Finished).run.report.importedDocuments)
             viewModel.finish()
             assertEquals(ImportUiState.Closed, viewModel.state.value)
             assertEquals(null, service.current.first())
