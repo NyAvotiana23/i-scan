@@ -29,6 +29,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # Sans cache, chaque PR retélécharge tout et Maven Central répond parfois 429.
+          # GitHub isole le cache d'une PR : il n'est pas lu par main ni par une release.
+          cache-read-only: false
 
       - name: ktlint et detekt
         run: ./gradlew :build-logic:ktlintCheck :build-logic:detekt ktlintCheck detekt --continue
@@ -63,6 +66,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          # Sans cache, chaque PR retélécharge tout et Maven Central répond parfois 429.
+          # GitHub isole le cache d'une PR : il n'est pas lu par main ni par une release.
+          cache-read-only: false
 
       - name: Activer KVM
         run: |
