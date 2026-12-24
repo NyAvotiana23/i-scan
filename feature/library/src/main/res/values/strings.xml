@@ -8,6 +8,12 @@
     <string name="library_scan">Scanner</string>
     <string name="library_export">Exporter</string>
     <string name="library_categories">Catégories</string>
+    <string name="library_settings">Réglages</string>
+    <string name="library_search">Rechercher un nom, un texte…</string>
+    <string name="library_search_clear">Effacer la recherche</string>
+    <string name="library_no_result_title">Aucun résultat pour « %1$s »</string>
+    <string name="library_no_result_message">Vérifiez l’orthographe, ou essayez avec moins de mots. Un document en attente de lecture n’apparaît pas encore.</string>
+    <string name="library_no_result_filtered">La recherche se limite à la catégorie choisie. Appuyez sur Tous pour chercher partout.</string>
     <string name="library_filter_all">Tous</string>
     <string name="library_open">Ouvrir</string>
     <string name="library_select">Sélectionner</string>

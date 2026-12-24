@@ -40,6 +40,7 @@ internal fun CaptureScreen(
     onClose: () -> Unit,
     onFinish: (documentId: Long) -> Unit,
     onView: (documentId: Long) -> Unit,
+    onCorrect: (documentId: Long) -> Unit,
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -51,9 +52,13 @@ internal fun CaptureScreen(
             ConfirmationScreen(
                 document = document,
                 missingImages = current.missingImages,
-                onNext = { viewModel.scanNext(document) },
-                onView = { onView(document.id) },
-                onFinish = { onFinish(document.id) },
+                actions =
+                    ConfirmationActions(
+                        onNext = { viewModel.scanNext(document) },
+                        onView = { onView(document.id) },
+                        onCorrect = { onCorrect(document.id) },
+                        onFinish = { onFinish(document.id) },
+                    ),
             )
         }
 

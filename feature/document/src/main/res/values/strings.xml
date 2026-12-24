@@ -11,7 +11,8 @@
     <string name="document_zoom_in">Agrandir</string>
     <string name="document_zoom_out">Réduire</string>
 
-    <string name="document_redo">Refaire</string>
+    <string name="document_redo_face">Refaire cette face</string>
+    <string name="document_redo_page">Refaire cette page</string>
     <string name="document_add_image">Autre image</string>
     <string name="document_add_face">Ajouter une face</string>
     <string name="document_continue_book">Continuer le livre</string>
@@ -26,4 +27,69 @@
     <string name="document_delete_part_message">Ses images seront effacées du téléphone. Les suivantes seront renumérotées.</string>
     <string name="document_delete_title">Supprimer 1 document ?</string>
     <string name="document_delete_message">%1$s et ses images seront effacés du téléphone. Son numéro ne sera pas réutilisé.</string>
+
+    <string name="document_correct">Modifier</string>
+    <string name="document_saved">Modification enregistrée</string>
+    <string name="document_undone">Modification annulée</string>
+    <string name="document_nothing_to_undo">Rien à annuler</string>
+    <string name="document_undo">Annuler la modification</string>
+    <string name="document_undo_last">Annuler la dernière modification</string>
+    <string name="document_unfinished">Saisie non enregistrée</string>
+    <string name="document_draft_lost">Le brouillon ne peut pas être gardé. Enregistrez avant de quitter.</string>
+    <string name="document_resume">Reprendre</string>
+
+    <string name="document_no_field">Aucune information repérée. Touchez une ligne du texte pour l’utiliser, ou appuyez sur Modifier.</string>
+    <string name="document_custom_field">Champ personnalisé</string>
+    <string name="document_manual">Corrigé à la main</string>
+    <string name="document_needs_review">À vérifier</string>
+    <string name="document_confirm">Confirmer</string>
+    <string name="document_doubtful">Format inhabituel</string>
+    <string name="document_doubtful_editing">Ce format semble inhabituel. Vous pouvez l’enregistrer quand même.</string>
+    <string name="document_call">Appeler %1$s</string>
+    <string name="document_write">Écrire à %1$s</string>
+    <string name="document_open">Ouvrir %1$s</string>
+    <string name="document_copy">Copier %1$s</string>
+    <string name="document_copied">Copié</string>
+    <string name="document_qr_code">QR code</string>
+    <string name="document_add_value">Ajouter : %1$s</string>
+    <string name="document_value_options">Options de %1$s</string>
+    <string name="document_restore_value">Rétablir la valeur OCR : %1$s</string>
+    <string name="document_removed_values">Valeurs supprimées</string>
+    <string name="document_removed_value">%1$s : %2$s</string>
+
+    <string name="document_add_free_field">Nouveau champ libre</string>
+    <string name="document_free_name">Nom du champ</string>
+    <string name="document_free_value">Valeur</string>
+    <string name="document_convert">Utiliser dans tous les documents</string>
+    <string name="document_convert_title">Chercher « %1$s » partout ?</string>
+    <string name="document_convert_message">Un champ personnalisé sera créé. Il contiendra le texte qui suit « %1$s » sur la même ligne. Sa règle se modifie dans les réglages.</string>
+    <string name="document_convert_confirm">Créer le champ</string>
+    <string name="document_field_created">Champ « %1$s » créé. Pour les documents existants, appliquez-le dans les réglages.</string>
+
+    <string name="document_text">Texte</string>
+    <string name="document_text_corrected">Texte corrigé</string>
+    <string name="document_text_original">Texte d’origine</string>
+    <string name="document_text_empty">Texte vide</string>
+    <string name="document_text_needs_review">Cette image a été refaite : vérifiez le texte</string>
+    <string name="document_correct_text">Corriger le texte</string>
+    <string name="document_restore_text">Rétablir le texte OCR</string>
+    <string name="document_copy_text">Copier tout le texte</string>
+    <string name="document_lines_help">Touchez une ligne, ici ou sur l’image, pour l’utiliser comme entreprise, téléphone…</string>
+    <string name="document_no_text_help">Vous pouvez écrire les informations à la main avec Modifier.</string>
+    <string name="document_rerun_ocr">Relancer l’OCR</string>
+    <string name="document_ocr_started">Nouvelle lecture lancée. Vos corrections sont conservées.</string>
+
+    <string name="document_clear_selection">Quitter la sélection</string>
+    <string name="document_use_as">Utiliser comme…</string>
+    <string name="document_use_as_title">Utiliser comme</string>
+
+    <string name="document_label">Libellé</string>
+    <string name="document_label_title">Modifier le libellé</string>
+    <string name="document_label_help">Il sert aussi à nommer les fichiers exportés.</string>
+    <string name="document_restore_label">Rétablir le libellé OCR</string>
+
+    <string name="document_correction_missing">Cet élément n’existe plus. Votre saisie n’est pas enregistrée : copiez-la avant de quitter.</string>
+    <string name="document_correction_empty_value">Écrivez une valeur. Pour la retirer, utilisez Supprimer.</string>
+    <string name="document_correction_empty_name">Donnez un nom au champ.</string>
+    <string name="document_correction_label">Le libellé suit l’entreprise. Corrigez l’entreprise.</string>
 </resources>

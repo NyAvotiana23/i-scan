@@ -10,7 +10,7 @@ import org.junit.Test
 private const val TOLERANCE = 0.01f
 
 class ZoomStateTest {
-    private val zoom = ZoomState().apply { viewport = IntSize(100, 200) }
+    private val zoom = ZoomState().apply { resize(IntSize(100, 200)) }
 
     private fun assertOffset(
         x: Float,

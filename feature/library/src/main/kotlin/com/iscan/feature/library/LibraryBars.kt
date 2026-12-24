@@ -1,5 +1,7 @@
 package com.iscan.feature.library
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +39,7 @@ import com.iscan.core.ui.R as UiR
 internal fun LibraryTopBar(
     onExport: () -> Unit,
     onCategories: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
     TopAppBar(
@@ -49,25 +52,34 @@ internal fun LibraryTopBar(
                     onClick = { isMenuOpen = true },
                 )
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_export)) },
-                        leadingIcon = { Icon(painterResource(UiR.drawable.ui_file_export), contentDescription = null) },
-                        onClick = {
-                            isMenuOpen = false
-                            onExport()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_categories)) },
-                        leadingIcon = { Icon(painterResource(UiR.drawable.ui_category), contentDescription = null) },
-                        onClick = {
-                            isMenuOpen = false
-                            onCategories()
-                        },
-                    )
+                    LibraryMenuItem(UiR.drawable.ui_file_export, R.string.library_export) {
+                        isMenuOpen = false
+                        onExport()
+                    }
+                    LibraryMenuItem(UiR.drawable.ui_category, R.string.library_categories) {
+                        isMenuOpen = false
+                        onCategories()
+                    }
+                    LibraryMenuItem(UiR.drawable.ui_settings, R.string.library_settings) {
+                        isMenuOpen = false
+                        onSettings()
+                    }
                 }
             }
         },
+    )
+}
+
+@Composable
+private fun LibraryMenuItem(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        onClick = onClick,
     )
 }
 

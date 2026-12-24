@@ -5,6 +5,7 @@ import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.ImageStore
+import com.iscan.core.model.OcrQueue
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.PendingScan
 import com.iscan.core.model.PreparedBatch
@@ -35,6 +36,8 @@ internal class ImageTransaction
     constructor(
         private val database: IScanDatabase,
         private val store: ImageStore,
+        private val rules: RulesProvider,
+        private val queue: OcrQueue,
     ) {
         /** Held from the publication to the end of the transaction, so that the cleaning sees both or none. */
         private val publishing = Mutex()
@@ -211,6 +214,7 @@ internal class ImageTransaction
 
                             is Outcome.Success -> {
                                 unusedFiles = applied.value.replacedFiles
+                                database.refreshAfter(batch.change, applied.value, rules.current())
                                 val saved = SavedScan(applied.value.documentId, prepared.missingImages)
                                 savedBatches.insert(saved.toEntity(batch.id.value, isToReport = true))
                                 savedBatches.replace(replacedBatches, saved.documentId)
@@ -220,7 +224,10 @@ internal class ImageTransaction
                     }
                 }
             // After a refusal, the new images stay where they are: the next cleaning sets them aside.
-            if (result is Outcome.Success) store.delete(unusedFiles)
+            if (result is Outcome.Success) {
+                queue.start()
+                store.delete(unusedFiles)
+            }
             return result
         }
 

@@ -10,3 +10,6 @@ sealed interface Outcome<out T, out E> {
         val error: E,
     ) : Outcome<Nothing, E>
 }
+
+/** Returns why the operation was refused, or null when it succeeded. */
+fun <E> Outcome<*, E>.errorOrNull(): E? = (this as? Outcome.Failure)?.error

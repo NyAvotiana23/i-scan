@@ -6,9 +6,17 @@ Application Android pour scanner des cartes de visite, des flyers et des livres 
 - L'OCR et la lecture des QR codes fonctionnent hors ligne.
 - Les recherches sur les entreprises se font **en dehors** de l'application, à partir de l'export.
 
-> **État :** la version 0.2.0 scanne et range les documents par catégorie. OCR, import et export arrivent dans les versions suivantes, voir [CHANGELOG.md](CHANGELOG.md).
+> **État :** la version 0.3.0 scanne les documents, lit leur texte et permet de corriger le résultat. Import et export arrivent dans les versions suivantes, voir [CHANGELOG.md](CHANGELOG.md).
 
 Android 8.0 (API 26) ou plus récent, sur un téléphone ARM.
+
+## Lecture automatique
+
+Chaque image scannée est lue en arrière-plan, sans bloquer le scan suivant. La file reprend après une fermeture ou un redémarrage.
+
+- i-Scan retient le texte, les QR codes et les champs reconnus : entreprise, téléphone, e-mail, site, SIRET, etc. Les réglages permettent d'en ajouter.
+- L'entreprise est la première ligne lisible d'une carte. Elle reste « À vérifier » jusqu'à ta confirmation, car l'OCR peut se tromper.
+- Tout se corrige. Tes corrections sont enregistrées à part : relancer l'OCR ne les remplace pas, et le texte d'origine reste consultable.
 
 ## Compiler
 
@@ -134,5 +142,6 @@ N'utilise jamais un jeton qui peut écrire : il est stocké sur le téléphone. 
 ## Données et confidentialité
 
 - Les documents sont dans le stockage privé de l'application. Ils n'en sortent que par un export ou une sauvegarde que tu demandes.
+- Le texte lu et tes corrections restent dans ce même stockage. Appeler, écrire ou ouvrir un site transmet seulement la valeur touchée à l'application qui s'ouvre.
 - La sauvegarde automatique Android et le transfert vers un nouveau téléphone sont désactivés pour l'application.
 - Les bibliothèques ML Kit de Google traitent les images **sur le téléphone**, mais envoient à Google des données techniques de diagnostic et d'usage. D'après [leur documentation](https://developers.google.com/ml-kit/android-data-disclosure) : modèle et version de l'appareil, nom et version de l'application, identifiants d'installation, performances, configuration, taille des entrées et sorties, type d'événement et codes d'erreur. Ces données sont chiffrées pendant l'envoi et ne sont pas transmises à des tiers.

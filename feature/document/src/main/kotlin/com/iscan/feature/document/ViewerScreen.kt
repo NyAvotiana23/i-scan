@@ -1,182 +1,239 @@
 package com.iscan.feature.document
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.Document
-import com.iscan.core.model.Part
-import com.iscan.core.model.ScanImage
+import com.iscan.core.ui.ActionIcon
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
-import kotlinx.coroutines.launch
 import com.iscan.core.ui.R as UiR
 
-private const val MAX_SIDE_BY_SIDE_SCALE = 1.3f
-
-/** One screen of the pager. A face or page has several when it did not fit in one photo. */
-private data class Slide(
-    val part: Part,
-    val image: ScanImage,
-)
-
-/** Faces of a document, or one page of a book, with swipe to go from one to the next. */
+/** Faces of a document, or one page of a book: the image, and under it what was read, to consult or to correct. */
 @Composable
 internal fun ViewerScreen(
     document: Document,
     /** Where to start; null starts with the first face. */
     firstPartId: Long?,
-    onBack: () -> Unit,
-    scans: DocumentScans,
-    menu: @Composable (currentPartId: Long) -> Unit,
+    isCorrecting: Boolean,
+    models: ContentModels,
+    actions: ViewerActions,
 ) {
-    val slides = remember(document) { document.parts.flatMap { part -> part.images.map { Slide(part, it) } } }
+    val slides = remember(document) { document.slides() }
     val firstSlide = slides.indexOfFirst { it.part.id == firstPartId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = firstSlide) { slides.size }
     val current = slides.getOrNull(pagerState.currentPage) ?: slides.lastOrNull() ?: return
+    val state by models.content.state.collectAsStateWithLifecycle()
+    val editor by models.editor.state.collectAsStateWithLifecycle()
+    val typing = editor?.takeIf { it.target != EditTarget.Label }
 
+    LaunchedEffect(current.image.id) { models.content.showImage(current.image.id) }
+    ShowEditedImage(typing?.target, state, slides, pagerState)
+    ViewerBackHandlers(typing != null, state.lines.selection.isNotEmpty(), models)
     Scaffold(
-        topBar = {
-            BackTopBar(
-                title = if (document.isBook) document.partName(current.part) else document.title(),
-                subtitle = if (document.isBook) document.code else document.subtitle(),
-                onBack = onBack,
-                actions = { menu(current.part.id) },
-            )
+        topBar = { ViewerTopBar(document, current, isCorrecting, models, actions) },
+        bottomBar = {
+            if (typing == null) ViewerBottomBar(state, current, isCorrecting, models, actions)
         },
-        bottomBar = { ViewerActions(document, current.part, scans) },
+        // Its « Annuler » would be confused with the one of the typing.
+        snackbarHost = { if (typing == null) MessageHost(models) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (!document.isBook) FaceTabs(document, slides, current.part, pagerState)
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f),
-                key = { slides.getOrNull(it)?.image?.id ?: -it },
-            ) { index -> slides.getOrNull(index)?.let { SlideContent(document, it) } }
-        }
+        val modifier =
+            Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
+                .fillMaxSize()
+        val layer = LineLayer(current.image, state.lines) { state.lines.refOf(it)?.let(models.content::toggle) }
+        ViewerLayout(
+            modifier = modifier,
+            tabs = {
+                // The keyboard leaves little room, and another face would not be the one being typed.
+                if (!document.isBook && typing == null) FaceTabs(document, slides, current.part, pagerState)
+            },
+            image = { SlidePager(document, slides, pagerState, layer.takeIf { typing == null }, it) },
+            panel = { ViewerPanel(document, current, isCorrecting, models, it) },
+        )
     }
 }
 
+/** Image above the panel, or beside it on a wide screen. */
 @Composable
-private fun FaceTabs(
-    document: Document,
-    slides: List<Slide>,
-    current: Part,
-    pagerState: PagerState,
+private fun ViewerLayout(
+    modifier: Modifier,
+    tabs: @Composable () -> Unit,
+    image: @Composable (Modifier) -> Unit,
+    panel: @Composable (Modifier) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    PrimaryScrollableTabRow(
-        selectedTabIndex = document.parts.indexOfFirst { it.id == current.id }.coerceAtLeast(0),
-        edgePadding = 8.dp,
-    ) {
-        document.parts.forEach { part ->
-            Tab(
-                selected = part.id == current.id,
-                onClick = {
-                    scope.launch { pagerState.animateScrollToPage(slides.indexOfFirst { it.part.id == part.id }) }
-                },
-                text = { Text(document.partName(part)) },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    // The window, not the space left: the keyboard must not change the layout.
+    val isWide = LocalWindowInfo.current.containerSize.run { width > height }
+    Column(modifier) {
+        tabs()
+        if (isWide) {
+            Row {
+                image(Modifier.weight(1f))
+                panel(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            image(Modifier.weight(1f))
+            panel(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun SlideContent(
+private fun ViewerPanel(
     document: Document,
     slide: Slide,
-) {
-    Column(Modifier.fillMaxSize()) {
-        ZoomableImage(
-            file = slide.image.file,
-            description =
-                stringResource(
-                    R.string.document_image_description,
-                    document.partName(slide.part),
-                    slide.image.position,
-                ),
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        )
-        if (slide.part.images.size > 1) {
-            Text(
-                text = stringResource(R.string.document_image_of, slide.image.position, slide.part.images.size),
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ViewerActions(
-    document: Document,
-    part: Part,
-    scans: DocumentScans,
-) {
-    BottomActions {
-        // One above the other with large fonts, which do not leave enough room for two labels.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            maxItemsInEachRow = if (LocalDensity.current.fontScale > MAX_SIDE_BY_SIDE_SCALE) 1 else 2,
-        ) {
-            PartAction(UiR.drawable.ui_refresh, R.string.document_redo, Modifier.weight(1f)) {
-                scans.replacePart(part.id)
-            }
-            PartAction(
-                icon = UiR.drawable.ui_add_photo_alternate,
-                label = R.string.document_add_image,
-                modifier = Modifier.weight(1f),
-            ) { scans.addImage(part.id) }
-        }
-        if (!document.isBook && document.scanLimit > 0) {
-            PrimaryAction(
-                text = stringResource(R.string.document_add_face),
-                onClick = { scans.addParts(document.id) },
-                icon = UiR.drawable.ui_document_scanner,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PartAction(
-    icon: Int,
-    label: Int,
+    isCorrecting: Boolean,
+    models: ContentModels,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick, modifier.heightIn(min = 48.dp)) {
-        Icon(painterResource(icon), contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(label))
+    val state by models.content.state.collectAsStateWithLifecycle()
+    val editor by models.editor.state.collectAsStateWithLifecycle()
+    val unfinished by models.editor.unfinished.collectAsStateWithLifecycle()
+    val content = state.content
+    val image = content?.images?.firstOrNull { it.imageId == slide.image.id }
+    val typing = editor?.takeIf { it.target != EditTarget.Label }
+    val actions =
+        remember(models) {
+            ContentActions(models.content::correct, { models.editor.open(it) }, models.content::toggle)
+        }
+    when {
+        typing != null -> {
+            EditorPanel(typing, content?.sheetOf(slide.part.id), models.editor, modifier)
+        }
+
+        content == null || image == null -> {
+            LoadingState(modifier)
+        }
+
+        else -> {
+            val lines = state.lines.takeIf { it.imageId == image.imageId } ?: ImageLines()
+            ContentPanel(
+                state =
+                    PanelState(content, slide.part.id, image, lines, isCorrecting, document.isBook, unfinished),
+                actions = actions,
+                modifier = modifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewerTopBar(
+    document: Document,
+    slide: Slide,
+    isCorrecting: Boolean,
+    models: ContentModels,
+    actions: ViewerActions,
+) {
+    val state by models.content.state.collectAsStateWithLifecycle()
+    val editor by models.editor.state.collectAsStateWithLifecycle()
+    val isTyping = editor != null
+    BackTopBar(
+        title = if (document.isBook) document.partName(slide.part) else document.title(),
+        subtitle = if (document.isBook) document.code else document.subtitle(),
+        onBack = actions.onBack,
+        actions = {
+            if (isCorrecting) {
+                ActionIcon(
+                    icon = UiR.drawable.ui_undo,
+                    description = stringResource(R.string.document_undo_last),
+                    onClick = { models.content.correct(Correction.Undo()) },
+                    enabled = !isTyping && state.content?.canUndo == true,
+                )
+            } else {
+                actions.menu(slide.part.id)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ViewerBottomBar(
+    state: ContentState,
+    slide: Slide,
+    isCorrecting: Boolean,
+    models: ContentModels,
+    actions: ViewerActions,
+) {
+    when {
+        state.lines.selection.isNotEmpty() -> {
+            SelectionBar(
+                lines = state.lines,
+                sheet = state.content?.sheetOf(slide.part.id),
+                onUse = models.content::useSelection,
+                onNewField = { text ->
+                    models.content.clearSelection()
+                    models.editor.open(EditTarget.NewFreeField(slide.part.id), proposed = text)
+                },
+                onClear = models.content::clearSelection,
+            )
+        }
+
+        isCorrecting -> {
+            // Every change is already saved.
+            BottomActions { PrimaryAction(stringResource(R.string.document_reorder_done), actions.onBack) }
+        }
+
+        else -> {
+            BottomActions {
+                PrimaryAction(
+                    text = stringResource(R.string.document_correct),
+                    onClick = actions.onCorrect,
+                    icon = UiR.drawable.ui_edit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ViewerBackHandlers(
+    isTyping: Boolean,
+    isSelecting: Boolean,
+    models: ContentModels,
+) {
+    BackHandler(enabled = isSelecting, onBack = models.content::clearSelection)
+    BackHandler(enabled = isTyping, onBack = models.editor::close)
+}
+
+/** An interrupted edit can be about another face than the one on screen. */
+@Composable
+private fun ShowEditedImage(
+    target: EditTarget?,
+    state: ContentState,
+    slides: List<Slide>,
+    pagerState: PagerState,
+) {
+    LaunchedEffect(target) {
+        val current = slides.getOrNull(pagerState.currentPage)
+        val index =
+            if (target is EditTarget.Text) {
+                slides.indexOfFirst { it.image.id == state.content?.imageOf(target)?.imageId }
+            } else {
+                val partId = target?.let { state.content?.partIdOf(it) }
+                if (partId == current?.part?.id) -1 else slides.indexOfFirst { it.part.id == partId }
+            }
+        if (index >= 0) pagerState.scrollToPage(index)
     }
 }

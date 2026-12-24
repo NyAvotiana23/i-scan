@@ -71,6 +71,13 @@ internal interface DocumentDao {
         number: Int,
     )
 
+    @Query("UPDATE Document SET label = :label, autoLabel = :autoLabel WHERE id = :id")
+    suspend fun setLabel(
+        id: Long,
+        label: String?,
+        autoLabel: String?,
+    )
+
     @Query("DELETE FROM Document WHERE id IN (:ids)")
     suspend fun delete(ids: Collection<Long>)
 }
@@ -109,11 +116,24 @@ internal interface ScanImageDao {
     )
     suspend fun fileNamesOf(documentIds: Collection<Long>): List<String>
 
+    @Query("SELECT * FROM ScanImage WHERE id = :id")
+    suspend fun find(id: Long): ScanImageEntity?
+
+    /** Images of a document, in reading order. */
+    @Query(
+        """
+        SELECT ScanImage.id, ScanImage.ocrStatus AS status FROM ScanImage JOIN Part ON Part.id = ScanImage.partId
+        WHERE Part.documentId = :documentId
+        ORDER BY Part.position, ScanImage.position
+        """,
+    )
+    suspend fun statesOf(documentId: Long): List<ImageStateRow>
+
     @Query("SELECT fileName FROM ScanImage")
     suspend fun allFileNames(): List<String>
 
     @Insert
-    suspend fun insert(image: ScanImageEntity)
+    suspend fun insert(image: ScanImageEntity): Long
 
     @Query("DELETE FROM ScanImage WHERE partId = :partId")
     suspend fun deleteOf(partId: Long)

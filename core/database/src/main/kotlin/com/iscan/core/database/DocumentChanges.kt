@@ -13,6 +13,8 @@ import com.iscan.core.model.StoredImage
 
 internal data class AppliedChange(
     val documentId: Long,
+    /** The part that changed, or the last one added. */
+    val partId: Long,
     /** Files that the database no longer mentions. */
     val replacedFiles: List<String> = emptyList(),
 )
@@ -60,8 +62,7 @@ private suspend fun IScanDatabase.createDocument(
                     source = new.source,
                 )
             val id = documents().insert(document)
-            insertParts(id, lastPosition = 0, new)
-            Outcome.Success(AppliedChange(id))
+            Outcome.Success(AppliedChange(id, insertParts(id, lastPosition = 0, new)))
         }
     }
 }
@@ -84,8 +85,7 @@ private suspend fun IScanDatabase.addParts(
         }
 
         else -> {
-            insertParts(documentId, lastPosition = count, new)
-            Outcome.Success(AppliedChange(documentId))
+            Outcome.Success(AppliedChange(documentId, insertParts(documentId, lastPosition = count, new)))
         }
     }
 }
@@ -96,7 +96,7 @@ private suspend fun IScanDatabase.addImage(
 ): Outcome<AppliedChange, DocumentError> {
     val part = parts().find(partId) ?: return Outcome.Failure(DocumentError.NotFound)
     insertImages(partId, lastPosition = images().imagesOf(partId).size, new)
-    return Outcome.Success(AppliedChange(part.documentId))
+    return Outcome.Success(AppliedChange(part.documentId, partId))
 }
 
 private suspend fun IScanDatabase.replacePart(
@@ -105,9 +105,11 @@ private suspend fun IScanDatabase.replacePart(
 ): Outcome<AppliedChange, DocumentError> {
     val part = parts().find(partId) ?: return Outcome.Failure(DocumentError.NotFound)
     val replaced = images().imagesOf(partId).map { it.fileName }
+    val correctedText = correctedTextOf(partId)
     images().deleteOf(partId)
-    insertImages(partId, lastPosition = 0, new)
-    return Outcome.Success(AppliedChange(part.documentId, replaced))
+    val newImageId = insertImages(partId, lastPosition = 0, new)
+    keepCorrections(part, correctedText, newImageId)
+    return Outcome.Success(AppliedChange(part.documentId, partId, replaced))
 }
 
 /** Returns those of [documentIds] that are too long for [settings], or null when all of them fit. */
@@ -130,28 +132,35 @@ internal suspend fun IScanDatabase.faceLimitExceeded(
 
 private fun CategorySettings.isExceededBy(partCount: Int) = organization == Organization.FACES && partCount > maxFaces
 
+/** Adds one part per image and returns the last one. */
 private suspend fun IScanDatabase.insertParts(
     documentId: Long,
     lastPosition: Int,
     new: NewImages,
-) = new.images.forEachIndexed { index, image ->
-    val partId = parts().insert(PartEntity(documentId = documentId, position = lastPosition + index + 1))
-    insertImages(partId, lastPosition = 0, new.copy(images = listOf(image)))
-}
+): Long =
+    new.images
+        .mapIndexed { index, image ->
+            val partId = parts().insert(PartEntity(documentId = documentId, position = lastPosition + index + 1))
+            insertImages(partId, lastPosition = 0, new.copy(images = listOf(image)))
+            partId
+        }.last()
 
+/** Adds the images to a part and returns the last one. */
 private suspend fun IScanDatabase.insertImages(
     partId: Long,
     lastPosition: Int,
     new: NewImages,
-) = new.images.forEachIndexed { index, image ->
-    images().insert(
-        ScanImageEntity(
-            partId = partId,
-            position = lastPosition + index + 1,
-            fileName = image.name,
-            widthPx = image.widthPx,
-            heightPx = image.heightPx,
-            source = new.source,
-        ),
-    )
-}
+): Long =
+    new.images
+        .mapIndexed { index, image ->
+            images().insert(
+                ScanImageEntity(
+                    partId = partId,
+                    position = lastPosition + index + 1,
+                    fileName = image.name,
+                    widthPx = image.widthPx,
+                    heightPx = image.heightPx,
+                    source = new.source,
+                ),
+            )
+        }.last()

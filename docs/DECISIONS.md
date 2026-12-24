@@ -45,6 +45,16 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Langue :** l'activité est toujours en français, comme les textes. Sans cela, le calendrier de Material s'affiche dans la langue du téléphone.
 - **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Les fichiers sont supprimés au début de l'export suivant, car l'application qui les reçoit peut encore être en train de les lire.
 
+## Extraction
+
+- **SIRET :** la clé de Luhn est contrôlée sur les 14 chiffres et sur le SIREN qu'ils contiennent. Exception de La Poste (`356 000 000`) : somme des chiffres multiple de 5. Sources, deux dépôts de l'État : [Annuaire des Entreprises](https://github.com/annuaire-entreprises-data-gouv-fr/site/blob/main/src/utils/helpers/siren-and-siret.ts) pour l'exception, [SignalConso](https://github.com/betagouv/signalconso-siret-extractor/blob/main/src/siret.ts) pour la règle.
+- **SIREN :** neuf chiffres annoncés comme un téléphone (`Tél : 732 829 320`) ne donnent pas de SIREN.
+- **TVA :** format et clé pour la France, clé en chiffres seulement. Pour les autres pays, format seul, et uniquement après un libellé comme « TVA » sur la même ligne.
+- **Sites :** un domaine sans `www.` ni `http` doit avoir une extension courante. Une extension inconnue (`.corn`) est refusée. Les réseaux sociaux vont dans leur propre champ.
+- **Ville :** elle doit commencer par une majuscule, sinon `12000 visiteurs` serait une adresse.
+- **Champ par mot-clé :** la valeur est tout le reste de la ligne après le premier mot-clé.
+- **Libellé sans lettre latine :** `sans-texte`, car il n'y a pas de translittération.
+
 ## Versions des outils et bibliothèques
 
 Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gradle.org` et `services.gradle.org`. Dernière version stable, sauf :
@@ -101,4 +111,35 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réordonner :** la poignée se glisse, et s'ouvre aussi en menu (monter, descendre, premier, dernier) pour ceux qui ne peuvent pas glisser. TalkBack reçoit les mêmes actions.
 - **Options avancées d'une catégorie :** un seul bouton rétablit les valeurs par défaut, sauf le préfixe et le dossier, dont dépendent les exports.
 - **Faux dépôts des tests :** dans les `testFixtures` de `:core:ui`, partagés par les modules d'écran.
+- **Détail et correction :** un seul écran, avec l'image au-dessus et le contenu dessous (côte à côte en paysage). « Modifier » ajoute les actions de correction sans déplacer l'image. Toucher une ligne marche dans les deux cas, d'où les trois appuis.
+- **Lignes sur l'image :** chacune réagit sur au moins 48 dp ; entre deux lignes proches, la plus proche du doigt gagne. La liste du texte propose les mêmes lignes, pour TalkBack et les grandes polices.
+- **Saisie en cours :** écrite en base à chaque frappe. « Retour » la garde et le détail propose de la reprendre ; « Annuler » l'efface.
+- **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
+- **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
+- **Réglages :** ils n'affichent que ce qui existe. Prompts, modèles d'export, sauvegarde et licences viendront avec leurs étapes.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
+
+## Lecture et corrections
+
+- **Une seule table pour les corrections :** chaque ligne est une décision de l'utilisateur (texte, libellé, valeur ajoutée, changée ou supprimée). Rien d'automatique n'y écrit. Les valeurs trouvées par les règles sont dans une autre table, et la fusion se fait à la lecture (`mergeValues`).
+- **Valeur supprimée ou remplacée :** elle est reconnue par sa forme comparable et par sa forme écrite, car la première change avec la région des téléphones.
+- **Rétablir une valeur que l'OCR ne trouve plus :** elle revient comme valeur manuelle, sinon elle disparaîtrait.
+- **Annuler :** historique de 50 modifications par document. Il est vidé quand une face est refaite ou supprimée, et quand la catégorie change.
+- **Texte corrigé d'une face refaite :** il reste en place, « à vérifier », et les règles continuent de le lire. Si la face avait plusieurs photos, leurs textes sont réunis.
+- **Libellé pendant l'attente :** tant qu'une image non lue précède la première ligne lisible, l'ancien libellé reste.
+- **Faces vers pages :** le nom corrigé de l'entreprise devient aussi le libellé manuel, sinon le nom des fichiers exportés reviendrait au texte mal lu. Les champs libres vont sur la page de leur source, sinon sur la page 1.
+- **Champ désactivé pour une catégorie :** l'effet est immédiat, car les valeurs sont filtrées à l'affichage. Une valeur manuelle reste visible.
+- **Champ personnalisé supprimé :** ses valeurs manuelles deviennent des champs libres.
+- **Ordre de la file :** document le plus récent d'abord, pour qu'une carte n'attende pas la fin d'un livre. Une image en échec passe après les autres ; après 3 essais, elle attend une relance manuelle.
+- **Réduction impossible** (mémoire ou place) : l'image reste à sa taille d'origine, sans nouvel essai.
+- **Recherche :** FTS4 avec contenu externe, entretenu par les déclencheurs de Room. Une entrée par document en mode faces, une par page en mode pages, pour ne pas indexer tout un livre à chaque page lue.
+- **`OcrWorker` sans `HiltWorkerFactory` :** il prend ses dépendances par un `EntryPoint`, ce qui évite de remplacer l'initialisation de WorkManager.
+- **Règle R8 pour ML Kit** (`core/ocr/consumer-rules.pro`) : sans elle, R8 retire les constructeurs que ML Kit appelle par réflexion, et la lecture échoue seulement dans l'APK publié.
+- **Erreur imprévue de ML Kit :** elle compte comme un essai raté de l'image et la file continue. Seul le type de l'erreur est journalisé.
+- **Téléphone plein :** toutes les écritures des corrections, champs et brouillons renvoient une erreur au lieu de fermer l'application.
+- **Décision prise pendant une nouvelle lecture :** elle s'applique à la valeur que l'utilisateur avait sous les yeux, même si le texte a changé entre-temps.
+- **Pages vers faces, valeur supprimée d'une seule page :** elle reste visible si une autre page l'affiche encore.
+- **Pages vers faces, libellé manuel :** en mode faces, le libellé suit l'entreprise. Le libellé tapé reste en base et revient si le document repasse en pages.
+- **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
+- **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
+- **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.

@@ -7,6 +7,7 @@ import com.iscan.core.model.PendingScan
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
 import com.iscan.core.ui.testing.FakeScanRecovery
+import com.iscan.core.ui.testing.FakeSearchRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
@@ -39,7 +40,13 @@ class LibraryViewModelTest {
             PendingScan(BatchId("b"), DocumentError.CategoryNotFound),
         )
     private val viewModel by lazy {
-        LibraryViewModel(SavedStateHandle(), documents, FakeCategoryRepository(card, flyer, empty), recovery)
+        LibraryViewModel(
+            SavedStateHandle(),
+            documents,
+            FakeCategoryRepository(card, flyer, empty),
+            recovery,
+            FakeSearchRepository(documents),
+        )
     }
 
     private suspend fun stateWhen(condition: (LibraryState) -> Boolean) =
@@ -60,6 +67,19 @@ class LibraryViewModelTest {
             viewModel.filterBy(flyer.id)
 
             assertEquals(listOf(3L), stateWhen { it.documents.size == 1 }.documents.map { it.id })
+        }
+
+    @Test
+    fun searchesInsideTheChosenCategory() =
+        runTest {
+            viewModel.search("carte-002")
+            assertEquals(listOf(2L), stateWhen { it.query == "carte-002" }.documents.map { it.id })
+
+            viewModel.filterBy(flyer.id)
+            assertEquals(emptyList<Long>(), stateWhen { it.filter == flyer.id }.documents.map { it.id })
+
+            viewModel.search("")
+            assertEquals(listOf(3L), stateWhen { it.query.isEmpty() }.documents.map { it.id })
         }
 
     @Test
