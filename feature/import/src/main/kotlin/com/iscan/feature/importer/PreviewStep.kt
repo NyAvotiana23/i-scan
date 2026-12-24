@@ -87,29 +87,11 @@ private fun PreviewList(
     onLeftOut: () -> Unit,
 ) {
     var isGrouping by rememberSaveable { mutableStateOf(false) }
-    val count =
-        state.draft.preview
-            ?.documents
-            .orEmpty()
-            .size
     Scaffold(
         topBar = {
             BackTopBar(stringResource(R.string.import_preview_title), viewModel::back, state.category.settings.name)
         },
-        bottomBar = {
-            BottomActions {
-                PrimaryAction(
-                    text =
-                        if (count == 0) {
-                            stringResource(R.string.import_start_none)
-                        } else {
-                            pluralStringResource(R.plurals.import_start, count, count)
-                        },
-                    onClick = viewModel::start,
-                    enabled = count > 0,
-                )
-            }
-        },
+        bottomBar = { StartAction(state.draft, viewModel::start) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             PreviewSummary(state.draft, onGrouping = { isGrouping = true }, onLeftOut)
@@ -128,6 +110,25 @@ private fun PreviewList(
             onDismiss = { isGrouping = false },
         )
     }
+}
+
+@Composable
+private fun StartAction(
+    draft: ImportDraft,
+    onStart: () -> Unit,
+) {
+    val count =
+        draft.preview
+            ?.documents
+            .orEmpty()
+            .size
+    val text =
+        if (count == 0) {
+            stringResource(R.string.import_start_none)
+        } else {
+            pluralStringResource(R.plurals.import_start, count, count)
+        }
+    BottomActions { PrimaryAction(text, onStart, enabled = count > 0) }
 }
 
 @Composable

@@ -111,12 +111,12 @@ internal data class ImportDraft(
     }
 
     fun toPlan(id: String): ImportPlan? {
-        val category = categoryId ?: return null
-        val confirmed = preview?.takeIf { it.documents.isNotEmpty() } ?: return null
+        val confirmed = preview?.takeIf { it.documents.isNotEmpty() }
+        if (categoryId == null || confirmed == null) return null
         val used = confirmed.pages().mapTo(mutableSetOf()) { it.file.uri }
         return confirmed.toPlan(
             id = id,
-            categoryId = category,
+            categoryId = categoryId,
             ignoredFiles = files.filter { it.uri !in used }.map { it.name },
             failedFiles = failedFiles,
         )

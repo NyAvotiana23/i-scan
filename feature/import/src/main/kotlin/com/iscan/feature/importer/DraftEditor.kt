@@ -45,7 +45,7 @@ internal fun DraftEditor(
 ) {
     // Keys must follow a page when it moves, so they come from the first order seen.
     val keys = remember(document.id) { mutableMapOf<SourcePage, Long>() }
-    document.pages.forEach { page -> keys.getOrPut(page) { keys.size.toLong() } }
+    document.pages.filter { it !in keys }.forEach { keys[it] = keys.size.toLong() }
 
     BackHandler(onBack = onDone)
     Scaffold(
