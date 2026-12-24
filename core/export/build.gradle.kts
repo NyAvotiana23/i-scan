@@ -1,5 +1,6 @@
 plugins {
     id("iscan.android.library")
+    id("iscan.hilt")
 }
 
 android {
@@ -12,6 +13,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    api(project(":core:model"))
     // Flow is part of the public API.
     api(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
