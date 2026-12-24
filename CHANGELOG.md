@@ -4,6 +4,15 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [Non publié]
+
+### Ajouté
+
+- Lecture du texte et des QR codes sur le téléphone, sans réseau, dans une file qui reprend après une fermeture ou un redémarrage.
+- Champs repérés dans le texte et les QR codes, champs personnalisés, et libellé tiré de la première ligne lisible.
+- Corrections manuelles conservées après une nouvelle lecture, une face refaite ou un changement de catégorie, avec annulation et retour à la valeur lue.
+- Recherche dans les textes et les valeurs corrigés, sans tenir compte des accents ni des majuscules.
+
 ## [0.2.0]
 
 Première version qui scanne. Les documents affichent « Lecture en attente » : l'OCR arrive dans la version 0.3.0, qui lira aussi ceux scannés d'ici là.

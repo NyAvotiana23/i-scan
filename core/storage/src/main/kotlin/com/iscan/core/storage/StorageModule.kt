@@ -2,6 +2,7 @@ package com.iscan.core.storage
 
 import android.content.Context
 import com.iscan.core.model.ImageStore
+import com.iscan.core.model.SettingsRepository
 import com.iscan.core.model.StorageMonitor
 import dagger.Module
 import dagger.Provides
@@ -18,6 +19,12 @@ internal object StorageModule {
     fun imageStore(
         @ApplicationContext context: Context,
     ): ImageStore = openImageStore(context)
+
+    @Provides
+    @Singleton
+    fun settings(
+        @ApplicationContext context: Context,
+    ): SettingsRepository = DataStoreSettings(context)
 
     @Provides
     fun storageMonitor(
