@@ -12,14 +12,6 @@ import com.iscan.core.model.ImageUri
 import com.iscan.core.model.ScanResult
 import java.io.File
 
-/** What a drawn page looks like. The companies are invented. */
-class SamplePage(
-    val title: String,
-    val lines: List<String> = emptyList(),
-    val paper: Int = Color.WHITE,
-    val ink: Int = Color.rgb(0x17, 0x38, 0x4A),
-)
-
 private const val MARGIN = 0.08f
 private const val TITLE_SIZE = 0.075f
 private const val LINE_SIZE = 0.045f
@@ -65,3 +57,11 @@ private fun draw(
     }
     return bitmap
 }
+
+/** What a drawn page looks like. The companies are invented. */
+class SamplePage(
+    val title: String,
+    val lines: List<String> = emptyList(),
+    val paper: Int = Color.WHITE,
+    val ink: Int = Color.rgb(0x17, 0x38, 0x4A),
+)

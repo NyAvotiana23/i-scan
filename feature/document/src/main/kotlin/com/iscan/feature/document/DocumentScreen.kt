@@ -74,6 +74,10 @@ private fun DocumentContent(
     val document = state.document
     val isBook = document.isBook
 
+    val menu: @Composable (Long?) -> Unit = { partId ->
+        DocumentMenu(document, partId, onReorder = { view = DocumentView.REORDER }, onDialog = { dialog = it })
+    }
+
     BackHandler(enabled = view != DocumentView.MAIN) { view = DocumentView.MAIN }
     when {
         view == DocumentView.REORDER -> {
@@ -89,7 +93,7 @@ private fun DocumentContent(
                     view = DocumentView.PAGE
                 },
                 onContinue = { scans.addParts(document.id) },
-                menu = { DocumentMenu(document, null, onReorder = { view = DocumentView.REORDER }) { dialog = it } },
+                menu = { menu(null) },
             )
         }
 
@@ -99,8 +103,7 @@ private fun DocumentContent(
                 firstPartId = openedPage.takeIf { isBook },
                 onBack = { if (isBook) view = DocumentView.MAIN else onBack() },
                 scans = scans,
-                onDialog = { dialog = it },
-                onReorder = { view = DocumentView.REORDER },
+                menu = { partId -> menu(partId) },
             )
         }
     }

@@ -69,17 +69,26 @@ internal fun CategoryEditScreen(
         }
     }
     if (isDeleting) {
-        DeleteDialog(
-            title = stringResource(R.string.category_delete_title, state.form.name),
-            message = stringResource(R.string.category_delete_message),
-            onConfirm = {
-                isDeleting = false
-                viewModel.delete()
-            },
-            onDismiss = { isDeleting = false },
-        )
+        DeleteCategoryDialog(state.form.name, viewModel::delete, onDismiss = { isDeleting = false })
     }
     EditRefusal(state, viewModel::dismissError, onBack)
+}
+
+@Composable
+private fun DeleteCategoryDialog(
+    name: String,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DeleteDialog(
+        title = stringResource(R.string.category_delete_title, name),
+        message = stringResource(R.string.category_delete_message),
+        onConfirm = {
+            onDismiss()
+            onDelete()
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

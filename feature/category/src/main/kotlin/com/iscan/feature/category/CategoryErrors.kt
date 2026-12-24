@@ -6,9 +6,6 @@ import androidx.compose.ui.res.stringResource
 import com.iscan.core.model.CategoryError
 import com.iscan.core.ui.documentCodes
 
-/** Text fields that can show an error of their own. */
-internal enum class CategoryField { NAME, PREFIX, FOLDER }
-
 /** Field to correct, or null when the refusal is not about a text field. */
 internal val CategoryError.field: CategoryField?
     get() =
@@ -61,3 +58,6 @@ private fun faceLimitMessage(error: CategoryError.FaceLimitExceeded): String =
         error.limit,
         documentCodes(error.documents.map { it.code }),
     )
+
+/** Text fields that can show an error of their own. */
+internal enum class CategoryField { NAME, PREFIX, FOLDER }

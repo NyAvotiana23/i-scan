@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.Document
+import com.iscan.core.model.Part
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction
@@ -61,24 +62,29 @@ internal fun PageListScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(document.parts, key = { it.id }) { part ->
-                Column(
-                    modifier =
-                        Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(onClickLabel = stringResource(R.string.document_open_page)) { onPage(part.id) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Thumbnail(
-                        file = part.images.firstOrNull()?.thumbnail,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(PAGE_RATIO),
-                    )
-                    Text(
-                        text = document.partName(part),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                PageCell(part, document.partName(part)) { onPage(part.id) }
             }
         }
+    }
+}
+
+@Composable
+private fun PageCell(
+    part: Part,
+    name: String,
+    onOpen: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = stringResource(R.string.document_open_page), onClick = onOpen),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Thumbnail(
+            file = part.images.firstOrNull()?.thumbnail,
+            modifier = Modifier.fillMaxWidth().aspectRatio(PAGE_RATIO),
+        )
+        Text(name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
