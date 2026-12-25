@@ -16,6 +16,7 @@ private val OUTLINE_WIDTH = 1.dp
 private val SELECTED_WIDTH = 2.5.dp
 private val CORNER = 3.dp
 private val MARGIN = 3.dp
+private const val SIDE_RATIO = 0.5f
 private const val OUTLINE_ALPHA = 0.7f
 private val LINE_COLOR = Color(0xFF2B7BA6)
 private const val HALO_RATIO = 3
@@ -83,7 +84,10 @@ internal fun Modifier.drawLines(
         drawContent()
         layer?.boxes(size)?.forEach { (line, textBox) ->
             // Around the text, not over the first and last letters.
-            val box = textBox.inflate(MARGIN.toPx() / zoom.scale)
+            val margin = MARGIN.toPx() / zoom.scale
+            // ML Kit often starts a box in the middle of the first letter, the more so as the text is tall.
+            val side = maxOf(margin, textBox.height * SIDE_RATIO)
+            val box = Rect(textBox.left - side, textBox.top - margin, textBox.right + side, textBox.bottom + margin)
             val isSelected = layer.isSelected(line)
             val corner = CornerRadius(CORNER.toPx())
             val width = (if (isSelected) SELECTED_WIDTH else OUTLINE_WIDTH).toPx() / zoom.scale
