@@ -1,6 +1,7 @@
 package com.iscan.feature.library
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,8 @@ internal fun LibraryScreen(
     var dialog by rememberSaveable { mutableStateOf<LibraryDialog?>(null) }
     val isSelecting = state?.isSelecting == true
 
+    // Tells Android when the start is really over: with the documents, not with an empty frame.
+    ReportDrawnWhen { state != null }
     BackHandler(enabled = isSelecting, onBack = viewModel::clearSelection)
     Scaffold(
         topBar = {

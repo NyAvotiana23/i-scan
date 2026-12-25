@@ -39,12 +39,16 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
 
+    // Fills the library before the measures.
+    "minifiedImplementation"(libs.androidx.sqlite.bundled)
+
     androidTestImplementation(testFixtures(project(":core:export")))
     androidTestImplementation(testFixtures(project(":core:scanner")))
     androidTestImplementation(libs.androidx.core.ktx)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.compose.ui.test.accessibility)
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.hilt.android.testing)
     kspAndroidTest(libs.hilt.compiler)
