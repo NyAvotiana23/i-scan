@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -112,17 +111,11 @@ class ExporterTest {
     }
 
     @Test
-    fun `deletes every file after a failure, even in a later lot`() {
+    fun `keeps only the finished lots after a failure`() {
         val broken = image("broken", "x").copy(open = { throw IOException("unreadable") })
         val documents = flowOf(flyer(1), flyer(2).copy(parts = listOf(ExportPart(1, listOf(broken)))))
         assertThrows(IOException::class.java) { export(request(documentsPerLot = 1), summary(2), documents) }
-        assertEquals(
-            emptyList<File>(),
-            folder.root
-                .listFiles()
-                .orEmpty()
-                .toList(),
-        )
+        assertEquals(listOf("export_20261205_143210_tout_lot-001.zip"), names())
     }
 
     @Test
@@ -178,33 +171,42 @@ class ExporterTest {
             )
         }
 
-    @Test(timeout = TIMEOUT_MILLIS)
-    fun `deletes published lots when cancelled before returning`() =
-        runBlocking {
-            val documents = flowOf(flyer(1), flyer(2))
-            val job = launch { Exporter(folder.root).export(request(documentsPerLot = 1), summary(2), documents) }
-            yield()
-            // This thread never lets the export return: it can only finish its work on the other dispatcher.
-            val lots = (1..2).map { "export_20261205_143210_tout_lot-00$it.zip" }
-            while (names() != lots) Thread.sleep(POLL_MILLIS)
-            job.cancelAndJoin()
-            assertEquals(emptyList<String>(), names())
-        }
+    @Test
+    fun `goes on after the lots of an earlier attempt`() {
+        val split = request(documentsPerLot = 1)
+        val first = File(folder.root, split.fileName(1)).apply { writeText("finished") }
+        val progress = mutableListOf<ExportProgress>()
+
+        val files =
+            export(
+                split,
+                summary(2, imageCount = 2),
+                flowOf(flyer(2)),
+                FinishedLots(listOf(first), 1),
+            ) { progress += it }
+
+        assertEquals((1..2).map { "export_20261205_143210_tout_lot-00$it.zip" }, files.map { it.name })
+        assertEquals("finished", first.readText())
+        assertEquals(1, unzip(files.last()).keys.count { it.endsWith(".jpg") })
+        assertEquals(listOf(ExportProgress(2, 2)), progress)
+        // Killed just before saying that it was over: there is nothing left to write.
+        assertEquals(files, export(split, summary(2), emptyFlow(), FinishedLots(files, 2)))
+    }
 
     @Test
-    fun `deletes published lots when a later one cannot be published`() {
+    fun `fails when a lot cannot be published`() {
         // A folder that is not empty cannot be replaced by a file.
         val obstacle = File(folder.root, "export_20261205_143210_tout_lot-002.zip")
         assertTrue(File(obstacle, "x").mkdirs())
         assertThrows(IOException::class.java) {
             export(request(documentsPerLot = 1), summary(2), flowOf(flyer(1), flyer(2)))
         }
-        assertEquals(listOf(obstacle.name), names())
+        assertEquals(listOf("export_20261205_143210_tout_lot-001.zip", obstacle.name), names())
     }
 
     @Test
     fun `deletes what a killed export left`() {
-        assertTrue(File(folder.root, "export_20250101_000000_tout.part/lot").mkdirs())
+        assertTrue(File(folder.root, "export_20261205_143210_tout.part/lot").mkdirs())
         val files = export(request(), summary(1), flowOf(flyer(1)))
         assertEquals(files.map { it.name }, names())
     }
@@ -266,8 +268,9 @@ class ExporterTest {
         request: ExportRequest,
         summary: ExportSummary,
         documents: Flow<ExportDocument>,
+        finished: FinishedLots = FinishedLots(),
         onProgress: (ExportProgress) -> Unit = {},
-    ): List<File> = runBlocking { Exporter(folder.root).export(request, summary, documents, onProgress) }
+    ): List<File> = runBlocking { Exporter(folder.root).export(request, summary, documents, finished, onProgress) }
 
     private fun names(): List<String> =
         folder.root
@@ -283,6 +286,5 @@ class ExporterTest {
     private companion object {
         const val TIMEOUT_MILLIS = 30_000L
         const val MANY_DOCUMENTS = 500
-        const val POLL_MILLIS = 5L
     }
 }

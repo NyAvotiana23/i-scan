@@ -45,8 +45,8 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 ## Export
 
 - **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
-- **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots.
-- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois : chacun commence par supprimer les dossiers `.part` abandonnés.
+- **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots, mais une interruption les garde.
+- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier.
 - **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
 - **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
 - **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
@@ -63,9 +63,10 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Rétablir l'original** remplit le champ sans enregistrer : on peut encore revenir en arrière.
 - **Plusieurs lots** s'enregistrent dans un dossier choisi, un fichier seul sous un nom choisi.
 - **Langue :** l'activité est toujours en français, comme les textes. Sans cela, le calendrier de Material s'affiche dans la langue du téléphone.
-- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Un export enregistré ou abandonné est supprimé du cache à la fermeture de son résultat. Un export partagé l'est une heure plus tard, ou au début de l'export suivant : l'application qui le reçoit peut encore être en train de le lire.
-- **Reprise :** la demande est gardée dans `export.json`, avec sa date. Une tentative interrompue recommence du début, sous les mêmes noms de fichiers. Si un document change pendant l'export, il recommence une seule fois.
-- **Enregistrement :** la taille copiée est vérifiée, et un fichier incomplet est supprimé de l'emplacement choisi.
+- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Un export enregistré ou abandonné est supprimé du cache à la fermeture de son résultat. Un export partagé l'est au plus tôt une heure plus tard, même si un autre export le remplace : l'application qui le reçoit peut encore être en train de le lire. Le partage est noté quand une application est choisie, pas à l'ouverture de la liste.
+- **Reprise :** la demande est gardée dans `export.json`, avec sa date. Une tentative interrompue garde les lots déjà terminés, si les documents choisis et les options n'ont pas changé, et reprend au suivant. Une valeur corrigée entre-temps n'apparaît pas dans un lot déjà terminé. Sans découpage, elle recommence du début. Ouvrir l'application la relance tout de suite. Si un document change pendant l'export, il recommence une seule fois.
+- **Enregistrement :** la taille copiée est vérifiée, et un fichier incomplet est supprimé de l'emplacement choisi. Les adresses sont notées avant la copie, avec une permission persistante rendue à la fin : si l'application est fermée au milieu, le démarrage suivant supprime ces fichiers et l'écran le dit.
+- **Champ désactivé :** un champ personnalisé désactivé dans toutes les catégories exportées n'a ni colonne ni clé, sauf si l'utilisateur y a saisi une valeur.
 - **`champs` du JSON :** ce sont les valeurs lues sur la face ou la page. Une face photographiée en plusieurs images les répète dans le JSON de chacune.
 - **Position des blocs :** le moteur donne la position des lignes. Un bloc prend le rectangle qui les entoure et la moyenne de leurs confiances.
 - **Prompt fourni :** son texte n'est écrit en base que si l'utilisateur le change. Sinon, il suit les mises à jour de l'application.

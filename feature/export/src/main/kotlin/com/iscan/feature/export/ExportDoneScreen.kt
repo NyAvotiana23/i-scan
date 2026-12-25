@@ -43,35 +43,56 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.ExportDestination
 import com.iscan.core.model.ExportResult
+import com.iscan.core.model.ExportState
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.DeleteDialog
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
 import kotlinx.coroutines.launch
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import com.iscan.core.ui.R as UiR
+
+private val EXPORT_TIME =
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.LONG, FormatStyle.SHORT).withLocale(Locale.FRENCH)
 
 @Composable
 internal fun ExportDoneScreen(
-    result: ExportResult,
+    done: ExportState.Done,
     run: ExportRunViewModel,
     onBack: () -> Unit,
 ) {
-    val isDelivered by run.isDelivered.collectAsStateWithLifecycle()
+    val result = done.result
     val saving by run.saving.collectAsStateWithLifecycle()
     var isLeaving by rememberSaveable { mutableStateOf(false) }
     var isCopied by rememberSaveable { mutableStateOf(false) }
     val finish = {
-        onBack()
+        // After an earlier export, the choices take the place of its result.
+        if (!run.isEarlier(result)) onBack()
         run.dismiss()
     }
-    val leave = { if (isDelivered) finish() else isLeaving = true }
+    val leave = { if (done.isDelivered) finish() else isLeaving = true }
+    val save = { destination: ExportDestination ->
+        isCopied = false
+        run.save(destination)
+    }
 
     BackHandler(onBack = leave)
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.export_title), leave) },
-        bottomBar = { DoneActions(result, run, saving, onCopied = { isCopied = true }, onFinish = leave) },
-    ) { padding -> DoneContent(result, statusText(saving, isCopied), Modifier.padding(padding)) }
+        bottomBar = {
+            DoneActions(
+                result = result,
+                onCopied = { isCopied = true },
+                onSave = save.takeIf { saving != SaveState.Saving },
+                onFinish = leave,
+            )
+        },
+    ) { padding ->
+        DoneContent(result, statusText(saving, isCopied, done.isSaveInterrupted), Modifier.padding(padding))
+    }
     if (isLeaving) {
         DeleteDialog(
             title = stringResource(R.string.export_leave_title),
@@ -88,12 +109,14 @@ internal fun ExportDoneScreen(
 private fun statusText(
     saving: SaveState,
     isCopied: Boolean,
+    isInterrupted: Boolean,
 ): String? =
     when {
         saving is SaveState.Failed -> stringResource(saving.error.message)
         saving == SaveState.Saving -> stringResource(R.string.export_saving)
         isCopied -> stringResource(R.string.export_prompt_copied)
         saving == SaveState.Saved -> stringResource(R.string.export_saved)
+        isInterrupted -> stringResource(R.string.export_save_interrupted)
         else -> null
     }
 
@@ -127,11 +150,9 @@ private fun DoneContent(
                 },
             style = MaterialTheme.typography.titleLarge,
         )
-        Text(
-            text = countText(result.documentCount, result.files.size, result.totalBytes, isEstimate = false),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
+        // The result may be the one of an earlier export.
+        CenteredText("${stringResource(result.content.title)} · ${EXPORT_TIME.format(result.exportedAt)}")
+        CenteredText(countText(result.documentCount, result.files.size, result.totalBytes, isEstimate = false))
         Text(
             text = status.orEmpty(),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -144,11 +165,15 @@ private fun DoneContent(
 }
 
 @Composable
+private fun CenteredText(text: String) =
+    Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+
+@Composable
 private fun DoneActions(
     result: ExportResult,
-    run: ExportRunViewModel,
-    saving: SaveState,
     onCopied: () -> Unit,
+    /** Null while the files are being saved. */
+    onSave: ((ExportDestination) -> Unit)?,
     onFinish: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -165,14 +190,11 @@ private fun DoneActions(
                 }
             },
         )
-        SaveAction(result, enabled = saving != SaveState.Saving, onSave = run::save)
+        SaveAction(result, onSave)
         SecondaryAction(
             text = stringResource(R.string.export_share_files),
             icon = R.drawable.export_share,
-            onClick = {
-                context.startActivity(context.shareIntent(result))
-                run.markShared()
-            },
+            onClick = { context.startActivity(context.shareIntent(result)) },
         )
         TextButton(onFinish, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.export_finish))
@@ -184,22 +206,21 @@ private fun DoneActions(
 @Composable
 private fun SaveAction(
     result: ExportResult,
-    enabled: Boolean,
-    onSave: (ExportDestination) -> Unit,
+    onSave: ((ExportDestination) -> Unit)?,
 ) {
     var hasNoPicker by rememberSaveable { mutableStateOf(false) }
     val document =
         rememberLauncherForActivityResult(CreateDocument(result.content.mimeType)) { uri: Uri? ->
-            uri?.let { onSave(ExportDestination.Document(it.toString())) }
+            uri?.let { onSave?.invoke(ExportDestination.Document(it.toString())) }
         }
     val folder =
         rememberLauncherForActivityResult(OpenDocumentTree()) { uri: Uri? ->
-            uri?.let { onSave(ExportDestination.Folder(it.toString())) }
+            uri?.let { onSave?.invoke(ExportDestination.Folder(it.toString())) }
         }
     SecondaryAction(
         text = stringResource(R.string.export_save_files),
         icon = R.drawable.export_save,
-        enabled = enabled,
+        enabled = onSave != null,
         onClick = {
             try {
                 result.files.singleOrNull()?.let { document.launch(it.name) } ?: folder.launch(null)

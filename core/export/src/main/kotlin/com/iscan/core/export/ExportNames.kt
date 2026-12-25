@@ -13,6 +13,9 @@ internal const val VALUE_SEPARATOR = " | "
 
 internal fun List<String>.joinValues() = joinToString(VALUE_SEPARATOR)
 
+internal val ExportContent.isZip: Boolean
+    get() = this == ExportContent.FULL_ZIP || this == ExportContent.ZIP_WITHOUT_IMAGES
+
 internal val ExportContent.extension: String
     get() =
         when (this) {

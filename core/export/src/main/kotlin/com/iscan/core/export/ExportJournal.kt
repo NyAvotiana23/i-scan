@@ -17,6 +17,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.time.OffsetDateTime
 
 private const val TAG = "ExportJournal"
 
@@ -73,21 +74,33 @@ internal class ExportJournal(
         state: ExportState,
     ) = entry.update { if (it?.export?.id == id) it.copy(state = state) else it }
 
-    /** Null when Android emptied the cache: there is no file left to give. */
-    private fun entryOf(export: StoredExport): Entry? {
+    /** Back to the choices when Android emptied the cache: there is no file left to give. */
+    private fun entryOf(export: StoredExport): Entry {
         val result = export.result
         val state =
             when {
                 export.error != null -> ExportState.Failed(export.error)
-                result != null -> ExportState.Done(result.toModel(export))
+                result != null -> export.toDone(result)
                 else -> ExportState.Running(imagesDone = 0, imageCount = 0)
             }
         val isMissing = state is ExportState.Done && state.result.files.any { !it.exists() }
-        return Entry(export, state).takeUnless { isMissing }
+        return Entry(export, if (isMissing) ExportState.Idle else state)
     }
 
-    private fun StoredResult.toModel(export: StoredExport) =
-        ExportResult(files.map { File(folder.directory, it) }, export.content, documentCount, totalBytes, prompt)
+    private fun StoredExport.toDone(result: StoredResult) =
+        ExportState.Done(
+            result =
+                ExportResult(
+                    files = result.files.map { File(folder.of(id), it) },
+                    content = content,
+                    documentCount = result.documentCount,
+                    totalBytes = result.totalBytes,
+                    prompt = result.prompt,
+                    exportedAt = OffsetDateTime.parse(exportedAt),
+                ),
+            isDelivered = isSaved || isShared,
+            isSaveInterrupted = isSaveInterrupted,
+        )
 
     private fun read(): StoredExport? =
         try {

@@ -57,6 +57,7 @@
     <string name="export_split_help">Plusieurs ZIP plus petits. Un document n’est jamais coupé.</string>
     <string name="export_per_lot">Documents par lot</string>
     <string name="export_per_lot_help">Dans chaque ZIP.</string>
+    <string name="export_per_lot_restore">Rétablir\u00A0: %1$d</string>
     <string name="export_prompt">Prompt</string>
     <string name="export_columns">Colonnes du CSV</string>
     <string name="export_columns_default">Toutes</string>
@@ -104,6 +105,7 @@
     <string name="export_finish">Terminer</string>
     <string name="export_saving">Enregistrement en cours…</string>
     <string name="export_saved">Export enregistré.</string>
+    <string name="export_save_interrupted">L’enregistrement a été interrompu par la fermeture de l’application. Enregistrez de nouveau, et supprimez le fichier incomplet s’il en reste un.</string>
     <string name="export_no_picker">Aucune application ne peut enregistrer un fichier sur ce téléphone. Utilisez Partager.</string>
     <string name="export_leave_title">Quitter sans enregistrer ?</string>
     <string name="export_leave_message">L’export n’a été ni enregistré ni partagé. Il faudra le refaire. Vos documents ne changent pas.</string>
@@ -114,6 +116,7 @@
     <string name="export_error_no_document">Les documents choisis n’existent plus. Changez la sélection.</string>
     <string name="export_error_space">Espace insuffisant. Libérez de la place sur le téléphone, ou exportez sans les images.</string>
     <string name="export_error_write">Le fichier n’a pas pu être écrit. Réessayez.</string>
+    <string name="export_error_lost">Les fichiers de cet export ont été effacés du téléphone. Quittez ce résultat, puis refaites l’export.</string>
 
     <string name="export_columns_title">Colonnes</string>
     <string name="export_columns_reset">Rétablir</string>

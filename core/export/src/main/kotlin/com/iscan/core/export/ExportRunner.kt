@@ -1,10 +1,10 @@
 package com.iscan.core.export
 
-import android.database.SQLException
 import android.util.Log
 import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ExportContents
 import com.iscan.core.model.ExportError
+import com.iscan.core.model.ExportScope
 import com.iscan.core.model.ExportState
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.Outcome
@@ -37,7 +37,7 @@ internal class ExportRunner
         /** A cancelled export may still be deleting its files when the next one starts. */
         private val running = Mutex()
 
-        /** Does nothing without a request. Safe to call again after an interruption: it starts from the beginning. */
+        /** Does nothing without a request. After an interruption, it goes on after the last finished lot. */
         suspend fun run() =
             running.withLock {
                 val export = journal.current()?.takeIf { it.isActive } ?: return@withLock
@@ -46,6 +46,8 @@ internal class ExportRunner
                         if (export.waitsForOcr) waitForTexts(export)
                         writeAgainIfChanged(export)
                     }
+                // Nothing will continue it: its finished lots only take space.
+                if (outcome is Outcome.Failure) folder.of(export.id).deleteRecursively()
                 journal.change(export.id) {
                     when (outcome) {
                         is Outcome.Success -> it.copy(result = outcome.value)
@@ -55,7 +57,7 @@ internal class ExportRunner
             }
 
         /** Deletes the files that no export needs any more. */
-        suspend fun clean() = running.withLock { if (journal.current() == null) folder.clear() }
+        suspend fun clean() = running.withLock { folder.clean(journal.current()?.id) }
 
         private suspend fun waitForTexts(export: StoredExport) {
             store.observeContents(export.scope.toModel()).first { contents ->
@@ -86,39 +88,45 @@ internal class ExportRunner
         }
 
         private suspend fun write(export: StoredExport): Outcome<StoredResult, ExportError> {
-            folder.clear()
+            folder.clean(export.id)
             val contents = store.observeContents(export.scope.toModel()).first()
-            val summary = store.summaryOf(contents, export.content)
-            val neededBytes = summary.estimateSize(export.content)
-            return when {
-                contents.documentIds.isEmpty() -> Outcome.Failure(ExportError.NO_DOCUMENT)
-                storage.freeBytes() < neededBytes -> Outcome.Failure(ExportError.NOT_ENOUGH_SPACE)
-                else -> Outcome.Success(write(export, contents, summary))
-            }
+            if (contents.documentIds.isEmpty()) return Outcome.Failure(ExportError.NO_DOCUMENT)
+            return writeDocuments(export, contents)
         }
 
-        private suspend fun write(
+        private suspend fun writeDocuments(
             export: StoredExport,
             contents: ExportContents,
-            summary: ExportSummary,
-        ): StoredResult {
-            journal.show(export.id, ExportState.Running(0, summary.imageCount))
+        ): Outcome<StoredResult, ExportError> {
+            val ids = contents.documentIds
+            val summary = store.summaryOf(contents, export.content)
             val reading = settings.reading.first()
-            val request = requests.of(export, reading)
+            val request = requests.of(export, reading, contents, store.manualFields(ids))
+            val directory = folder.of(export.id)
+            val finished =
+                request.finishedLots(directory, summary, "$request ${summary.maxFaces} ${reading.labelLength} $ids")
+            val missingBytes = summary.estimateSize(export.content) - finished.sumOf { it.length() }
+            if (storage.freeBytes() < missingBytes) return Outcome.Failure(ExportError.NOT_ENOUGH_SPACE)
+
+            val doneIds = ids.take(finished.size * (request.documentsPerLot ?: 0))
+            val lots = FinishedLots(finished, imageCountOf(doneIds))
+            journal.show(export.id, ExportState.Running(lots.imageCount, summary.imageCount))
+            val documents = store.documents(ids.drop(doneIds.size)).map { it.toExport(reading.labelLength) }
             val files =
-                Exporter(folder.directory).export(
-                    request = request,
-                    summary = summary,
-                    documents = store.documents(contents.documentIds).map { it.toExport(reading.labelLength) },
-                    onProgress = { journal.show(export.id, ExportState.Running(it.imagesDone, it.imageCount)) },
-                )
-            return StoredResult(
-                files.map { it.name },
-                summary.documentCount,
-                files.sumOf { it.length() },
-                request.prompt,
-            )
+                Exporter(directory).export(request, summary, documents, lots) {
+                    journal.show(export.id, ExportState.Running(it.imagesDone, it.imageCount))
+                }
+            val totalBytes = files.sumOf { it.length() }
+            val names = files.map { it.name }
+            return Outcome.Success(StoredResult(names, summary.documentCount, totalBytes, request.prompt))
         }
+
+        private suspend fun imageCountOf(documentIds: List<Long>): Int =
+            if (documentIds.isEmpty()) {
+                0
+            } else {
+                store.observeContents(ExportScope.Selection(documentIds.toSet())).first().imageCount
+            }
     }
 
 /** Counts what an export will hold. The size of the images only matters when they are part of it. */
@@ -141,12 +149,9 @@ private inline fun attempt(block: () -> Outcome<StoredResult, ExportError>): Out
         throw e
     } catch (e: IOException) {
         failure(e, e.toExportError())
-    } catch (e: SQLException) {
-        failure(e, ExportError.WRITE_FAILED)
-    } catch (e: IllegalStateException) {
-        failure(e, ExportError.WRITE_FAILED)
-    } catch (e: IllegalArgumentException) {
-        failure(e, ExportError.WRITE_FAILED)
+    } catch (expected: RuntimeException) {
+        // The database or the system: without this, WorkManager would forget the export and its screen would wait.
+        failure(expected, ExportError.WRITE_FAILED)
     }
 
 private fun failure(

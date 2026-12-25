@@ -35,6 +35,8 @@ data class ExportRequest(
 
     internal val baseName get() = "export_${exportedAt.format(FILE_TIMESTAMP)}_${filters.scope}"
 
+    internal fun isSplit(summary: ExportSummary) = content.isZip && lotCount(summary.documentCount, documentsPerLot) > 1
+
     /** @param lot number of the lot from 1, or null when the export is not split. */
     internal fun fileName(lot: Int?): String {
         val suffix = lot?.let { "_lot-${it.toString().padStart(LOT_DIGITS, '0')}" }.orEmpty()

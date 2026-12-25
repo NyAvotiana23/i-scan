@@ -186,7 +186,7 @@ class BackgroundExportTest {
         }
 
     @Test
-    fun aSharedExportStaysForTheOtherApplicationUntilTheNextOne() =
+    fun aSharedExportStaysForTheOtherApplicationDuringTheNextOne() =
         runBlocking {
             create("flyer", "Un")
             val shared = export(ExportContent.TXT).files.single()
@@ -197,7 +197,18 @@ class BackgroundExportTest {
             assertTrue(shared.exists())
             service.state.first { it == ExportState.Idle }
             export(ExportContent.CSV)
-            assertFalse(shared.exists())
+            assertTrue(shared.exists())
+        }
+
+    @Test
+    fun aResultErasedByAndroidSaysSo() =
+        runBlocking {
+            create("flyer", "Un")
+            assertTrue(export(ExportContent.CSV).files.single().delete())
+
+            val saved = service.save(ExportDestination.Document("content://com.iscan.nowhere/1"))
+
+            assertEquals(Outcome.Failure(ExportError.FILES_LOST), saved)
         }
 
     private suspend fun export(content: ExportContent): ExportResult {

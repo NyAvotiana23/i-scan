@@ -11,6 +11,9 @@ interface ExportStore {
     /** Returns the size of the image files, in bytes. */
     suspend fun imageBytes(documentIds: List<Long>): Long
 
+    /** Returns the fields where the user gave a value in one of these documents. */
+    suspend fun manualFields(documentIds: List<Long>): Set<FieldRef>
+
     /**
      * Reads the documents one by one, never the whole library, in the order of [documentIds].
      *

@@ -9,7 +9,7 @@
     <string name="settings_region_help">Pays supposé d’un numéro écrit sans indicatif, comme 01\u00A023\u00A045\u00A067\u00A089.</string>
     <string name="settings_region_search">Chercher un pays</string>
     <string name="settings_label_length">Longueur du libellé</string>
-    <string name="settings_label_length_help">Nombre maximum de caractères du libellé dans les noms des fichiers exportés.</string>
+    <string name="settings_label_length_help">Nombre maximum de caractères du libellé dans les noms des fichiers exportés. Sous Windows, un chemin trop long bloque la décompression\u00A0: raccourcissez le libellé.</string>
     <string name="settings_prompts">Prompts</string>
     <string name="settings_prompts_help">Texte de recherche joint aux exports, pour tous les documents ou par catégorie.</string>
     <string name="settings_presets">Modèles d’export</string>

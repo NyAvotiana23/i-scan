@@ -13,10 +13,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import com.iscan.core.ui.FormTextField
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.leaveAction
 import kotlinx.coroutines.launch
 import com.iscan.core.ui.R as UiR
 
@@ -47,24 +51,16 @@ internal fun PromptEditScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val close by rememberUpdatedState(onBack)
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val leave = leaveAction(isChanged = state.isChanged, onLeave = onBack)
+    val messages = remember { SnackbarHostState() }
 
     LaunchedEffect(state.isDone) { if (state.isDone) close() }
     Scaffold(
         topBar = {
             val title = if (state.prompt == null) R.string.export_prompt_new else R.string.export_prompt_edit_title
-            BackTopBar(if (state.isLoading) "" else stringResource(title), onBack) {
-                ActionIcon(
-                    icon = UiR.drawable.ui_content_copy,
-                    description = stringResource(R.string.export_copy_prompt),
-                    onClick = {
-                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, state.text))) }
-                    },
-                    enabled = state.text.isNotBlank(),
-                )
-            }
+            BackTopBar(if (state.isLoading) "" else stringResource(title), leave) { CopyAction(state.text, messages) }
         },
+        snackbarHost = { SnackbarHost(messages) },
         bottomBar = {
             BottomActions(Modifier.imePadding()) {
                 PrimaryAction(stringResource(R.string.export_save), viewModel::save, enabled = !state.isLoading)
@@ -79,6 +75,27 @@ internal fun PromptEditScreen(
         val dismiss = if (error == PromptError.NOT_FOUND) onBack else viewModel::dismissError
         RefusalDialog(stringResource(error.message), dismiss)
     }
+}
+
+@Composable
+private fun CopyAction(
+    text: String,
+    messages: SnackbarHostState,
+) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copied = stringResource(R.string.export_prompt_copied)
+    ActionIcon(
+        icon = UiR.drawable.ui_content_copy,
+        description = stringResource(R.string.export_copy_prompt),
+        onClick = {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
+                messages.showSnackbar(copied)
+            }
+        },
+        enabled = text.isNotBlank(),
+    )
 }
 
 /** Shown under their field. */

@@ -101,6 +101,7 @@ internal class ExportViewModel
         private val mutableDialog = MutableStateFlow<ExportDialog?>(null)
         val dialog = mutableDialog.asStateFlow()
         private var request: Job? = null
+        private var savingPreset: Job? = null
 
         fun edit(change: (ExportDraft) -> ExportDraft) {
             savedState[DRAFT] = change(draft.value)
@@ -134,10 +135,13 @@ internal class ExportViewModel
 
         fun savePreset(name: String) {
             val options = state.value?.presetOptions ?: return
-            viewModelScope.launch {
-                val outcome = presets.create(name, options)
-                mutableDialog.value = (outcome as? Outcome.Failure)?.let { ExportDialog.NamePreset(it.error) }
-            }
+            // A second tap would be told that the name it has just saved is taken.
+            if (savingPreset?.isActive == true || mutableDialog.value !is ExportDialog.NamePreset) return
+            savingPreset =
+                viewModelScope.launch {
+                    val outcome = presets.create(name, options)
+                    mutableDialog.value = (outcome as? Outcome.Failure)?.let { ExportDialog.NamePreset(it.error) }
+                }
         }
 
         fun dismissDialog() {
