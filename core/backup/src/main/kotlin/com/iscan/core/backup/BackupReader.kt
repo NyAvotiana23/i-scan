@@ -137,7 +137,9 @@ internal class BackupReader(
         if (manifest.format > FORMAT_VERSION) refuse(BackupError.TOO_RECENT)
         val described = manifest.files.associateBy { it.path }
         val isComplete = DATABASE_ENTRY in extracted && described.size == manifest.files.size && described == extracted
-        if (!isComplete) refuse(BackupError.DAMAGED)
+        // The database may mention these names, which later become paths to read or to delete.
+        val hasSafeNames = manifest.missingImages.all { IMAGE_ENTRY.matches("$IMAGES/$it") }
+        if (!isComplete || !hasSafeNames) refuse(BackupError.DAMAGED)
         // The list of files of each folder must survive a power cut too.
         folder.walk().filter { it.isDirectory }.forEach { it.sync() }
         return manifest

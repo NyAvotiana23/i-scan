@@ -192,6 +192,7 @@ class LibraryDatabaseTest {
                     "UPDATE ScanImage SET ocrStatus = 'EVIL'",
                     "UPDATE Category SET quality = 'EVIL'",
                     "UPDATE Document SET zoneId = 'Nowhere/Evil'",
+                    "UPDATE Counter SET folder = '../evil' WHERE folder = 'livres'",
                     "UPDATE ScanImage SET partId = 9999",
                     "UPDATE room_master_table SET identity_hash = 'evil'",
                     "PRAGMA user_version = 0",

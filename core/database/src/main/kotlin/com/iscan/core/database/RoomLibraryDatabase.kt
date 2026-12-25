@@ -9,6 +9,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.iscan.core.model.BackupError
+import com.iscan.core.model.CategoryRules
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.LibraryContents
 import com.iscan.core.model.LibraryDatabase
@@ -103,6 +104,9 @@ internal class RoomLibraryDatabase
                     // This import read files with a permission that the phone, or another one, has forgotten.
                     connection.executeSQL("DELETE FROM ImportBatch")
                 }
+                // Their identifiers start the path of every exported file.
+                val categories = restored.categories().observeAll().first()
+                check(categories.all { CategoryRules.validate(it.toModel().settings) == null }) { "Invalid category" }
                 val ids =
                     restored
                         .exports()

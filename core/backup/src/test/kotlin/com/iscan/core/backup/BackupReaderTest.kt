@@ -212,6 +212,22 @@ class BackupReaderTest {
         assertEquals(null, errorOf(zip(DATABASE_ENTRY to database, image, manifest = manifest(files))))
     }
 
+    /** The database is accepted with these names: deleting the document would delete the file. */
+    @Test
+    fun `a lost image cannot have the path of another file`() {
+        val described = manifest(listOf(describe(DATABASE_ENTRY, database)))
+
+        val error =
+            errorOf(
+                zip(
+                    DATABASE_ENTRY to database,
+                    manifest = described.copy(missingImages = listOf("../../databases/i-scan.db")),
+                ),
+            )
+
+        assertEquals(BackupError.DAMAGED, error)
+    }
+
     @Test
     fun `nothing can follow the manifest`() {
         val manifest = MANIFEST_ENTRY to manifest(listOf(describe(DATABASE_ENTRY, database))).toBytes()
