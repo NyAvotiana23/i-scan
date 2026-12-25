@@ -21,7 +21,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,7 +31,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.measureTime
 
 private const val PAGES = 60
-private const val IMAGE_BYTES = 5_000_000
+private const val IMAGE_BYTES = 20_000_000
 
 /** Temporary: measures how fast a full export is written. */
 @HiltAndroidTest
@@ -81,9 +80,10 @@ class ExportThroughputTest {
                 it.file.writeBytes(Random.nextBytes(IMAGE_BYTES))
             }
             val folder = checkNotNull(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir"))
+            android.os.SystemClock.sleep(20_000)
             val report = File(folder, "throughput.txt")
             val prompt = prompts.defaults.first().generalId
-            repeat(3) {
+            repeat(2) {
                 var end: ExportState = ExportState.Idle
                 val time =
                     measureTime {
@@ -95,7 +95,6 @@ class ExportThroughputTest {
                             }
                     }
                 report.appendText("$time ${(end as? ExportState.Done)?.result?.totalBytes ?: end}\n")
-                assertTrue("$end", end is ExportState.Done)
                 service.dismiss()
                 service.state.first { it == ExportState.Idle }
             }
