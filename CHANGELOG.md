@@ -4,6 +4,18 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [Non publié]
+
+### Ajouté
+
+- Réglages : espace utilisé par les images, les textes et les fichiers temporaires, données techniques envoyées par ML Kit, et licences des bibliothèques.
+
+### Corrigé
+
+- En paysage ou avec une très grande police, les boutons du bas ne cachent plus le contenu, et l'appareil photo du téléphone ne cache plus rien.
+- TalkBack annonce la fin d'un export, les erreurs et les listes vides.
+- Les cadres des lignes ne coupent plus la première lettre.
+
 ## [0.5.0]
 
 i-Scan exporte tes documents dans un dossier clair, avec les données et un prompt prêts pour rechercher les entreprises.

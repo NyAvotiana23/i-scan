@@ -105,6 +105,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
+- **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Elles sont publiées avec les captures et ne font rien échouer : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
 - **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
 - **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.
@@ -143,7 +144,10 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Renommer un champ libre :** toutes ses valeurs changent ensemble, avec la valeur saisie, et s'annulent ensemble. Une valeur modifiée depuis garde sa modification et reprend seulement l'ancien nom.
 - **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
-- **Réglages :** ils n'affichent que ce qui existe. Sauvegarde et licences viendront avec leurs étapes.
+- **Licences :** la liste vient du plugin Gradle de Google `oss-licenses-plugin`, à partir des bibliothèques réellement placées dans l'APK, y compris celles que contiennent ML Kit et les services Google Play. Seule une version release la contient ; un build debug affiche un texte de remplacement. Le plugin ne lit pas les POM parents : `libphonenumber` et `listenablefuture` sont ajoutés à la main dans `Licenses.kt`, comme les icônes Material Symbols. Son écran tout prêt n'est pas utilisé : il ajouterait une bibliothèque et un autre style.
+- **Espace utilisé :** les images mises de côté, le travail en cours et le dernier export comptent comme fichiers temporaires, car ils s'effacent tout seuls.
+- **Accessibilité :** les visites en images passent chaque écran aux contrôles du scanner d'accessibilité de Google (noms, cibles, contrastes), en clair, en sombre, en police 200 % et en paysage. Une erreur fait échouer la CI. Les avertissements sont dans les captures publiées.
+- **Actions du bas :** elles prennent au plus la moitié de la fenêtre, puis défilent. En paysage, elles cacheraient sinon le contenu.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
 
 ## Lecture et corrections
