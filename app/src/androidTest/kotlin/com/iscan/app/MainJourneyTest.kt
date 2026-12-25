@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -151,7 +152,8 @@ class MainJourneyTest {
             compose.tap("Créer la catégorie")
 
             scanner.result = context.scanOf(front, back)
-            compose.tap("Catalogue")
+            // Not the name still typed in the form, which may be closing.
+            compose.await(hasText("Catalogue") and !hasSetTextAction()).performClick()
             compose.awaitText("catalogue-001 · 2 pages", substring = true).assertIsDisplayed()
             compose.tap("Continuer le livre")
             compose.awaitText("catalogue-001 · 4 pages", substring = true).assertIsDisplayed()
