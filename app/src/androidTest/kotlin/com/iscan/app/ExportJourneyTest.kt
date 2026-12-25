@@ -97,9 +97,9 @@ class ExportJourneyTest {
             compose.waitUntil { opened.size == 2 }
             checkShared(opened.last())
             // What Android does once the user has chosen an application.
-            checkNotNull(
-                IntentCompat.getParcelableExtra(opened.last(), CHOSEN_SENDER, IntentSender::class.java),
-            ).sendIntent(context, 0, null, null, null)
+            CHOSEN_SENDERS
+                .firstNotNullOf { IntentCompat.getParcelableExtra(opened.last(), it, IntentSender::class.java) }
+                .sendIntent(context, 0, null, null, null)
             compose.waitUntil(EXPORT_TIMEOUT_MS) {
                 File(context.cacheDir, "exports").list().orEmpty().any { it.endsWith(".shared") }
             }
@@ -127,7 +127,12 @@ class ExportJourneyTest {
     private fun ComposeTestRule.isShown(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     private companion object {
-        const val CHOSEN_SENDER = "android.intent.extra.CHOSEN_COMPONENT_INTENT_SENDER"
+        /** The name depends on the version of Android. */
+        val CHOSEN_SENDERS =
+            listOf(
+                "android.intent.extra.CHOSEN_COMPONENT_INTENT_SENDER",
+                "android.intent.extra.CHOOSER_RESULT_INTENT_SENDER",
+            )
         const val EXPORT_TIMEOUT_MS = 60_000L
         const val GRANTS =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or
