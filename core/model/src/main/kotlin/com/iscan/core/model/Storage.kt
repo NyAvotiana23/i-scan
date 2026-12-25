@@ -34,13 +34,22 @@ data class StoredImage(
     val heightPx: Int,
 )
 
+/** Space taken by the application, in bytes. */
+data class StorageUsage(
+    /** Images and thumbnails of the documents. */
+    val images: Long,
+    /** Texts, values and corrections. */
+    val database: Long,
+    /** Work in progress, last export and images set aside: deleted by itself. */
+    val temporary: Long,
+)
+
 /** Space used and left on the phone. */
 interface StorageMonitor {
     /** Tells whether enough space is left to start a scan safely. */
     suspend fun hasSpaceForScan(): Boolean
 
-    /** Returns the space taken by images and thumbnails, in bytes. */
-    suspend fun usedBytes(): Long
+    suspend fun usage(): StorageUsage
 
     /** Returns the space left for the application, in bytes. */
     suspend fun freeBytes(): Long

@@ -10,6 +10,9 @@ data object SettingsRoute
 @Serializable
 internal data object FieldListRoute
 
+@Serializable
+internal data object LicensesRoute
+
 /** [type] is the constant name of a `FieldType`. It is read back by [FieldCategoriesViewModel]. */
 @Serializable
 internal data class BuiltInFieldRoute(
@@ -40,8 +43,17 @@ fun NavGraphBuilder.settingsScreens(
     onOpen: (route: Any) -> Unit,
     onSaved: () -> Unit,
     links: SettingsLinks,
+    licenses: LicenseFiles,
 ) {
-    composable<SettingsRoute> { SettingsScreen(onBack, onFields = { onOpen(FieldListRoute) }, links) }
+    composable<SettingsRoute> {
+        SettingsScreen(
+            onBack = onBack,
+            onFields = { onOpen(FieldListRoute) },
+            onLicenses = { onOpen(LicensesRoute) },
+            links = links,
+        )
+    }
+    composable<LicensesRoute> { LicensesScreen(licenses, onBack) }
     composable<FieldListRoute> {
         FieldListScreen(
             onBack = onBack,

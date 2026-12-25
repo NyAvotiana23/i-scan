@@ -25,6 +25,7 @@ import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.formatSize
 import com.iscan.core.ui.R as UiR
 
 /** Choices, progress, then result: there is only one export at a time, whatever opened the screen. */

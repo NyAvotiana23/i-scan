@@ -30,6 +30,7 @@ import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
 import com.iscan.feature.settings.CustomFieldRoute
+import com.iscan.feature.settings.LicenseFiles
 import com.iscan.feature.settings.SettingsLinks
 import com.iscan.feature.settings.SettingsRoute
 import com.iscan.feature.settings.settingsScreens
@@ -93,6 +94,7 @@ private fun NavGraphBuilder.managementScreens(
                 onPresets = { onOpen(PresetListRoute) },
                 onColumns = { onOpen(ExportColumnsRoute) },
             ),
+        licenses = LicenseFiles(R.raw.third_party_license_metadata, R.raw.third_party_licenses),
     )
     exportScreens(navController, onOpen, onBack)
 }

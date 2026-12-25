@@ -1,6 +1,5 @@
 package com.iscan.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,21 +14,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.ReadingSettings
 import com.iscan.core.ui.BackTopBar
-import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.LoadingState
-import com.iscan.core.ui.SectionTitle
 import com.iscan.core.ui.Stepper
 import com.iscan.core.ui.R as UiR
 
@@ -40,6 +35,7 @@ private const val LABEL_STEP = 5
 internal fun SettingsScreen(
     onBack: () -> Unit,
     onFields: () -> Unit,
+    onLicenses: () -> Unit,
     links: SettingsLinks,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -69,7 +65,7 @@ internal fun SettingsScreen(
                 HorizontalDivider()
                 ExportRows(links)
                 HorizontalDivider()
-                VersionRow()
+                AboutRows(onLicenses)
             }
         }
     }
@@ -162,21 +158,5 @@ private fun RestoreButton(
         TextButton(onRestore, Modifier.padding(end = 8.dp).heightIn(min = 48.dp)) {
             Text(stringResource(R.string.settings_restore_value, defaultValue))
         }
-    }
-}
-
-@Composable
-private fun VersionRow() {
-    val context = LocalContext.current
-    val version =
-        remember {
-            context.packageManager
-                .getPackageInfo(context.packageName, 0)
-                .versionName
-                .orEmpty()
-        }
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionTitle(stringResource(R.string.settings_version))
-        HelpText(version)
     }
 }

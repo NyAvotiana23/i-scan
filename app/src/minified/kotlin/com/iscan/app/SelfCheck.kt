@@ -112,6 +112,7 @@ class SelfCheck : Instrumentation() {
         val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
         return runBlocking {
             withTimeout(5.minutes) {
+                checkLicenses()
                 val card = drawCard(targetContext)
                 dependencies.checkReading(card)
                 dependencies.checkImport(card)
@@ -119,6 +120,13 @@ class SelfCheck : Instrumentation() {
                 dependencies.checkScanner(activity)
             }
         }
+    }
+
+    /** Only an optimized build has the real list. */
+    private fun checkLicenses() {
+        val index = targetContext.resources.openRawResource(R.raw.third_party_license_metadata)
+        val names = index.use { it.readBytes().decodeToString() }
+        check("text-recognition" in names && "play-services-mlkit-document-scanner" in names) { "Licenses $names" }
     }
 
     private suspend fun Dependencies.checkReading(card: File) {

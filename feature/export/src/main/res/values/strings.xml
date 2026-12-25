@@ -14,9 +14,6 @@
         <item quantity="other">%1$d fichiers</item>
     </plurals>
     <string name="export_estimated_size">environ %1$s</string>
-    <string name="export_size_kb">%1$s\u00A0Ko</string>
-    <string name="export_size_mb">%1$s\u00A0Mo</string>
-    <string name="export_size_gb">%1$s\u00A0Go</string>
     <plurals name="export_unread">
         <item quantity="one">Le texte de %1$d document n’est pas encore lu.</item>
         <item quantity="other">Le texte de %1$d documents n’est pas encore lu.</item>

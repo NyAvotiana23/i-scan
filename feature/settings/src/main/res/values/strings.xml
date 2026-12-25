@@ -17,6 +17,15 @@
     <string name="settings_columns">Colonnes du CSV</string>
     <string name="settings_columns_help">Colonnes à garder et leur ordre.</string>
     <string name="settings_restore_value">Rétablir : %1$s</string>
+    <string name="settings_storage">Espace utilisé</string>
+    <string name="settings_storage_images">Images : %1$s</string>
+    <string name="settings_storage_database">Textes et corrections : %1$s</string>
+    <string name="settings_storage_temporary">Fichiers temporaires : %1$s</string>
+    <string name="settings_storage_help">Les fichiers temporaires s’effacent tout seuls.</string>
+    <string name="settings_privacy">Confidentialité</string>
+    <string name="settings_privacy_help">Vos images et vos textes restent sur le téléphone. Les outils de lecture de Google (ML Kit) lui envoient seulement des mesures techniques : modèle du téléphone, version de l’application, performances et erreurs.</string>
+    <string name="settings_licenses">Licences</string>
+    <string name="settings_licenses_help">Bibliothèques contenues dans l’application.</string>
     <string name="settings_version">Version</string>
 
     <string name="settings_reapply">Documents existants</string>

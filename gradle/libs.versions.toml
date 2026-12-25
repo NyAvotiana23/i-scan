@@ -7,6 +7,7 @@ ksp = "2.3.16"
 ktlint = "1.8.0"
 ktlintGradle = "15.0.1"
 detekt = "1.23.8"
+ossLicenses = "0.13.0"
 
 # AndroidX et Compose
 activity = "1.13.1"
@@ -54,6 +55,7 @@ kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", ve
 kotlin-serialization-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
 ksp-gradlePlugin = { module = "com.google.devtools.ksp:symbol-processing-gradle-plugin", version.ref = "ksp" }
 ktlint-gradlePlugin = { module = "org.jlleitschuh.gradle:ktlint-gradle", version.ref = "ktlintGradle" }
+oss-licenses-gradlePlugin = { module = "com.google.android.gms:oss-licenses-plugin", version.ref = "ossLicenses" }
 room-gradlePlugin = { module = "androidx.room3:room3-gradle-plugin", version.ref = "room" }
 
 # AndroidX et Compose
@@ -74,6 +76,7 @@ androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-ui = { module = "androidx.compose.ui:ui" }
+compose-ui-test-accessibility = { module = "androidx.compose.ui:ui-test-junit4-accessibility" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }

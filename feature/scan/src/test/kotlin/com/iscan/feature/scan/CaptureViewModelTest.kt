@@ -10,6 +10,7 @@ import com.iscan.core.model.ScanPreparation
 import com.iscan.core.model.ScanResult
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StorageMonitor
+import com.iscan.core.model.StorageUsage
 import com.iscan.core.scanner.FakeDocumentScanner
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
@@ -278,7 +279,7 @@ class CaptureViewModelTest {
 
         override suspend fun hasSpaceForScan() = hasSpace
 
-        override suspend fun usedBytes() = 0L
+        override suspend fun usage() = StorageUsage(0, 0, 0)
 
         override suspend fun freeBytes() = 0L
     }
