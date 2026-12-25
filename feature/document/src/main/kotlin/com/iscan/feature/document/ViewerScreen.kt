@@ -27,6 +27,7 @@ import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.isShortWindow
 import com.iscan.core.ui.R as UiR
 
 /** Faces of a document, or one page of a book: the image, and under it what was read, to consult or to correct. */
@@ -52,13 +53,11 @@ internal fun ViewerScreen(
     val onBack = backAction(typing != null, state.lines.selection.isNotEmpty(), models, actions.onBack)
     Scaffold(
         topBar = {
-            ViewerTopBar(
-                document,
-                current,
-                isCorrecting,
-                models,
-                ViewerActions(onBack, actions.onCorrect, actions.menu),
-            )
+            // In a short window, its room goes to the field: « Annuler » is there to go back.
+            if (typing == null || !isShortWindow()) {
+                val own = ViewerActions(onBack, actions.onCorrect, actions.menu)
+                ViewerTopBar(document, current, isCorrecting, models, own)
+            }
         },
         bottomBar = {
             if (typing == null) ViewerBottomBar(state, current, isCorrecting, models, actions)
