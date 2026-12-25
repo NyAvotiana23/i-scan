@@ -57,6 +57,8 @@ class ExportTour(
         compose.awaitText("Identifiant du document")
         compose.tap("Numéro")
         capture("export-colonnes")
+        // The settings outlive a test: a column left out would be at the end of the list next time, out of sight.
+        compose.tap("Rétablir")
         Espresso.pressBack()
     }
 
