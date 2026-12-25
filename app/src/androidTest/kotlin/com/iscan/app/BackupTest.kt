@@ -19,7 +19,6 @@ import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.DocumentRepository
-import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ScanResult
 import com.iscan.core.model.isActive
@@ -100,10 +99,6 @@ class BackupTest {
         val page = context.scanOf(SamplePage("Menuiserie Dupont")) as ScanResult.Scanned
         val result = documents.create(category.id, page.images)
         assertTrue("$result", result is Outcome.Success)
-        // Otherwise the reading goes on during the next test, whose own work would be ignored.
-        withTimeout(1.minutes) {
-            documents.observeSummaries().first { all -> all.all { it.ocrStatus == OcrStatus.DONE } }
-        }
     }
 
     private suspend fun end(): BackupState =
