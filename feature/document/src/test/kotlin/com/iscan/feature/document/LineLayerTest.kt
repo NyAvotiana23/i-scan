@@ -22,6 +22,13 @@ class LineLayerTest {
     fun aSmallLineReactsAroundIt() = assertEquals(lines[0], lineAt(150f, 85f))
 
     @Test
+    fun aLineReactsOnItsWholeOutline() {
+        val tall = listOf(lines[0] to Rect(100f, 100f, 400f, 160f))
+        assertEquals(lines[0], nearestLine(tall, Offset(75f, 130f), minSize = 48f))
+        assertNull(nearestLine(tall, Offset(65f, 130f), minSize = 48f))
+    }
+
+    @Test
     fun theNearestLineWinsWhenTwoAreClose() {
         assertEquals(lines[0], lineAt(150f, 113f))
         assertEquals(lines[1], lineAt(150f, 117f))

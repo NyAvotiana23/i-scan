@@ -53,7 +53,7 @@ internal class LineLayer(
 
 /**
  * Line under [position]. Each one reacts on at least [minSize] in both directions; between close lines,
- * the nearest wins.
+ * the nearest wins. The sides follow the outline, wider than the box.
  */
 internal fun nearestLine(
     boxes: List<Pair<TextLine, Rect>>,
@@ -62,7 +62,7 @@ internal fun nearestLine(
 ): TextLine? =
     boxes
         .filter { (_, box) ->
-            val extraX = ((minSize - box.width) / 2).coerceAtLeast(0f)
+            val extraX = maxOf((minSize - box.width) / 2, box.height * SIDE_RATIO)
             val extraY = ((minSize - box.height) / 2).coerceAtLeast(0f)
             position.x in (box.left - extraX)..(box.right + extraX) &&
                 position.y in (box.top - extraY)..(box.bottom + extraY)
