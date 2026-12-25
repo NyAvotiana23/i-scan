@@ -97,7 +97,7 @@ fun BottomActions(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (isShortWindow() && WindowInsets.ime.getBottom(LocalDensity.current) > 0) {
+    if (isTypingInShortWindow()) {
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         return
     }
@@ -120,6 +120,10 @@ fun BottomActions(
 /** A phone in landscape: the keyboard leaves room for one field. */
 @Composable
 fun isShortWindow(): Boolean = LocalWindowInfo.current.containerDpSize.height < SHORT_WINDOW
+
+/** What is not the field gives it its place. */
+@Composable
+fun isTypingInShortWindow(): Boolean = isShortWindow() && WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
 /** The single main action of a screen. */
 @Composable

@@ -33,6 +33,7 @@ import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.documentErrorMessage
+import com.iscan.core.ui.isTypingInShortWindow
 import com.iscan.core.ui.R as UiR
 
 private const val HEIGHT_BELOW_NOTICES = 0.6f
@@ -63,7 +64,7 @@ internal fun LibraryScreen(
                     onMove = { dialog = LibraryDialog.MOVE },
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
-            } else {
+            } else if (!isTypingInShortWindow()) {
                 LibraryTopBar(links)
             }
         },
