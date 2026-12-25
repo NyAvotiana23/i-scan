@@ -2,6 +2,7 @@ package com.iscan.app
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -91,6 +92,11 @@ class ExportJourneyTest {
             val name = checkNotNull(opened.single().getStringExtra(Intent.EXTRA_TITLE))
             assertTrue(name, name.startsWith("export_") && name.endsWith("_selection.csv"))
             assertTrue("carte-001;Carte de visite;1;" in saved.readText())
+
+            compose.tap("Copier le prompt")
+            compose.awaitText("Prompt copié", substring = true)
+            val copied = context.getSystemService(ClipboardManager::class.java).primaryClip
+            assertTrue("$copied", "corrigées manuellement" in "${copied?.getItemAt(0)?.text}")
 
             compose.tap("Partager")
             compose.waitUntil { opened.size == 2 }
