@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.BackupSummary
+import com.iscan.core.model.isRestoreResult
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.DeleteDialog
 import com.iscan.core.ui.HelpText
@@ -78,23 +79,46 @@ internal fun BackupScreen(
                     ReadyToRestore(current.summary, viewModel)
                 }
 
-                is BackupState.Saved, BackupState.Restored -> {
-                    Result(current, viewModel::dismiss)
+                is BackupState.Saved -> {
+                    SavedResult(current.summary, viewModel::dismiss)
                 }
 
-                is BackupState.Failed, BackupState.Idle -> {
+                is BackupState.Failed, BackupState.Restored, BackupState.Idle -> {
                     Choices(viewModel)
                 }
             }
         }
     }
-    (state as? BackupState.Failed)?.let {
+    // [RestoreResult] shows the others, on any screen.
+    (state as? BackupState.Failed)?.takeUnless { it.isRestoreResult }?.let {
         RefusalDialog(stringResource(backupErrorText(it.error)), viewModel::dismiss)
+    }
+}
+
+/** Says how a restoration ended. To be placed above the screens: the application has just started again. */
+@Composable
+fun RestoreResult() {
+    val viewModel: BackupViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    if (!state.isRestoreResult) return
+    when (val result = state) {
+        is BackupState.Failed -> {
+            RefusalDialog(stringResource(backupErrorText(result.error)), viewModel::dismiss)
+        }
+
+        else -> {
+            RefusalDialog(
+                message = stringResource(R.string.settings_backup_restored),
+                onDismiss = viewModel::dismiss,
+                title = stringResource(R.string.settings_backup_restored_title),
+            )
+        }
     }
 }
 
 @Composable
 private fun Choices(viewModel: BackupViewModel) {
+    val hasPendingScans by viewModel.hasPendingScans.collectAsStateWithLifecycle()
     var hasNoPicker by rememberSaveable { mutableStateOf(false) }
     val target =
         rememberLauncherForActivityResult(CreateDocument(ZIP_TYPE)) { uri: Uri? ->
@@ -113,6 +137,7 @@ private fun Choices(viewModel: BackupViewModel) {
     SectionTitle(stringResource(R.string.settings_backup_save_title))
     HelpText(stringResource(R.string.settings_backup_save_help))
     Text(stringResource(R.string.settings_backup_clear_text))
+    if (hasPendingScans) Text(stringResource(R.string.settings_backup_pending_scans))
     Button(onClick = { open { target.launch(name) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(stringResource(R.string.settings_backup_save))
     }
@@ -184,16 +209,16 @@ private fun ReadyToRestore(
 }
 
 @Composable
-private fun Result(
-    state: BackupState,
+private fun SavedResult(
+    summary: BackupSummary,
     onDismiss: () -> Unit,
 ) {
-    val text = if (state is BackupState.Saved) R.string.settings_backup_saved else R.string.settings_backup_restored
-    Text(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (state is BackupState.Saved) {
-        Summary(state.summary)
-        Text(stringResource(R.string.settings_backup_clear_text))
-    }
+    Text(
+        stringResource(R.string.settings_backup_saved),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    Summary(summary)
+    Text(stringResource(R.string.settings_backup_clear_text))
     Button(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(stringResource(R.string.settings_backup_done))
     }

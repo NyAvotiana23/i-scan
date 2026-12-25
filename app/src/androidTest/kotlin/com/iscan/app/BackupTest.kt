@@ -134,6 +134,27 @@ class BackupTest {
         assertEquals(1, runBlocking { documents.observeSummaries().first() }.size)
     }
 
+    /** After the restart, the user is on the home screen: the result must be there. */
+    @Test
+    fun theHomeScreenSaysHowARestorationEnded() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            restartAfter("OPENED")
+            compose.awaitText("Vos documents ont été restaurés.")
+            compose.tap("Compris")
+            restartAfter("REVERTED")
+            compose.awaitText("Vos documents d’avant sont de retour.", substring = true)
+            compose.tap("Compris")
+            compose.waitUntil { service.state.value == BackupState.Idle }
+        }
+    }
+
+    /** What the replacement leaves on the phone for the start of the application. */
+    private fun restartAfter(step: String) {
+        val folder = File(context.filesDir, "restore").apply { mkdirs() }
+        assertTrue(File(folder, "step-$step").createNewFile())
+        runBlocking { service.resume() }
+    }
+
     @Test
     fun aHostileFileLeavesTheLibraryIntact() =
         runBlocking {

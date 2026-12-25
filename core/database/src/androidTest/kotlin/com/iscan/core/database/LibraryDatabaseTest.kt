@@ -114,7 +114,7 @@ class LibraryDatabaseTest {
             val live = File(folder, "live.db")
             db.library.copyTo(live)
 
-            val saved = db.library.copyTo(copy)
+            val saved = db.library.copyTo(copy).value()
             val adopted = adopt().value()
 
             assertEquals(2, adopted.documentCount)
@@ -186,6 +186,7 @@ class LibraryDatabaseTest {
             val attacks =
                 listOf(
                     "DROP TABLE Prompt",
+                    "DROP INDEX index_Counter_prefix",
                     "ALTER TABLE Document ADD COLUMN extra TEXT",
                     "CREATE TRIGGER evil AFTER INSERT ON Document BEGIN DELETE FROM Document; END",
                     "CREATE VIEW evil AS SELECT * FROM Document",
@@ -200,12 +201,18 @@ class LibraryDatabaseTest {
                 )
             attacks.forEach { attack ->
                 copy.delete()
-                db.library.copyTo(copy)
+                db.library.copyTo(copy).value()
                 change("PRAGMA foreign_keys = OFF")
                 change(attack)
                 assertEquals(attack, BackupError.DAMAGED, adopt().errorOrNull())
             }
-            assertEquals(2, db.library.copyTo(File(folder, "after.db")).documentCount)
+            assertEquals(
+                2,
+                db.library
+                    .copyTo(File(folder, "after.db"))
+                    .value()
+                    .documentCount,
+            )
         }
 
     @Test

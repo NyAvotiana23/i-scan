@@ -1,22 +1,28 @@
 package com.iscan.core.backup
 
 import android.content.Context
+import android.util.Log
+import com.iscan.core.storage.children
 import com.iscan.core.storage.createFolder
 import com.iscan.core.storage.deleteOrLog
 import com.iscan.core.storage.moveTo
 import com.iscan.core.storage.sync
 import com.iscan.core.storage.writeAtomically
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 /** Where DataStore keeps its file, from the folder of the application as in a prepared library. */
 internal const val SETTINGS_FILE = "datastore/$SETTINGS_ENTRY"
+
+private const val STEP_PREFIX = "step-"
 
 /**
  * Replaces the library of the application with the one of [prepared].
  *
  * It happens while the application starts, before anything has opened a file: no reading, import, export or cleaning
  * can be running. The files are moved, never copied, and [Step] is written after each group of moves. Whatever the
- * moment of an interruption, the next start goes on from there, and nothing uses the library before [advance] ends.
+ * moment of an interruption, the next start goes on from there, and nothing uses the library before [finish] ends.
  * The former library is only deleted by [clear].
  */
 internal class LibrarySwap(
@@ -51,27 +57,38 @@ internal class LibrarySwap(
         REVERTED,
     }
 
-    private val file = File(root, "step")
     private val former = File(root, "former")
     private val rejected = File(root, "rejected")
+
+    /** Space for the first steps of the replacement, even if the phone fills up after the confirmation. */
+    private val reserve = File(root, "reserve")
 
     /** Filled before [request]. Its files have the names of [live]. */
     val prepared = File(root, "new")
 
-    fun step(): Step? = if (file.exists()) Step.valueOf(file.readText()) else null
+    /** The step is the name of an empty file: changing it needs no free space. */
+    fun step(): Step? = root.stepFile()?.let { Step.valueOf(it.name.removePrefix(STEP_PREFIX)) }
+
+    /** False when nothing was prepared, or when it has disappeared since. */
+    val isPrepared: Boolean
+        get() = File(prepared, DATABASE_ENTRY).exists()
 
     /** From now on, the next start replaces the library. */
     fun request() {
         check(step() == null) { "Another library is being replaced" }
         listOf(former, rejected).forEach { it.deleteRecursively() }
-        check(File(prepared, DATABASE_ENTRY).exists()) { "Nothing to restore" }
+        check(isPrepared) { "Nothing to restore" }
         prepared.sync()
+        beforeChange()
+        reserve.writeAtomically { it.write(ByteArray(SWAP_RESERVE_BYTES)) }
         mark(Step.REQUESTED)
     }
 
     fun mark(step: Step) {
         beforeChange()
-        file.writeAtomically { it.write(step.name.toByteArray()) }
+        val next = File(root, STEP_PREFIX + step.name)
+        val current = root.stepFile()
+        if (current == null) Files.createFile(next.toPath()) else current.moveTo(next)
         root.sync()
     }
 
@@ -92,15 +109,60 @@ internal class LibrarySwap(
         }
     }
 
+    /**
+     * [advance], and a way out when the phone refuses a change: the former library comes back.
+     *
+     * An exception means that it could not, and that no library is whole yet: the application must stop, and the
+     * next start tries again.
+     */
+    fun finish() {
+        reserve.deleteOrLog()
+        try {
+            if (step() == Step.REQUESTED && !isPrepared) {
+                // What was confirmed has disappeared: moving the current library aside would only lose it.
+                move(inside(former), live)
+                abandon()
+            }
+            advance()
+        } catch (e: IOException) {
+            Log.e(TAG, "Library not replaced: ${e.javaClass.simpleName}")
+            when (step()) {
+                // The step stays: the application then says that nothing was replaced, and calls [abandon].
+                Step.REQUESTED -> {
+                    move(inside(former), live)
+                }
+
+                Step.FORMER_ASIDE -> {
+                    mark(Step.REJECTED)
+                    advance()
+                }
+
+                else -> {
+                    throw e
+                }
+            }
+        }
+    }
+
+    /** Forgets a request that moved nothing. The step goes first: without the rest, it would empty the library. */
+    fun abandon() {
+        beforeChange()
+        root.stepFile()?.let { Files.delete(it.toPath()) }
+        root.sync()
+        clear()
+    }
+
     /** Deletes what the replacement left, or a library that was prepared for nothing. */
     fun clear() {
-        listOf(former, rejected, prepared).forEach {
+        if (!root.exists()) return
+        listOf(former, rejected, prepared, reserve).forEach {
             beforeChange()
-            it.deleteRecursively()
+            it.deleteOrLog()
         }
         // Last: until then, the next start deletes the rest.
         beforeChange()
-        file.deleteOrLog()
+        root.stepFile()?.deleteOrLog()
+        root.sync()
     }
 
     private fun inside(folder: File) = live.mapValues { (name, _) -> File(folder, name) }
@@ -110,6 +172,14 @@ internal class LibrarySwap(
         from: Map<String, File>,
         to: Map<String, File>,
         next: Step,
+    ) {
+        move(from, to)
+        mark(next)
+    }
+
+    private fun move(
+        from: Map<String, File>,
+        to: Map<String, File>,
     ) {
         from.forEach { (name, source) ->
             if (source.exists()) {
@@ -124,10 +194,12 @@ internal class LibrarySwap(
             .distinct()
             .filter { it.exists() }
             .forEach { it.sync() }
-        mark(next)
     }
 
     companion object {
+        private const val TAG = "LibrarySwap"
+        private const val SWAP_RESERVE_BYTES = 1024 * 1024
+
         fun of(context: Context) = LibrarySwap(filesOf(context), File(context.filesDir, "restore"))
 
         /**
@@ -144,19 +216,20 @@ internal class LibrarySwap(
     }
 }
 
+private fun File.stepFile(): File? = children().firstOrNull { it.name.startsWith(STEP_PREFIX) }
+
 /**
  * Ends the replacement of the library, if one was requested. Call it before anything else can open a file: before
  * the content providers, therefore before WorkManager.
  */
 fun finishRestore(context: Context) {
     val swap = LibrarySwap.of(context)
-    val isReplacing = swap.step() in setOf(LibrarySwap.Step.REQUESTED, LibrarySwap.Step.FORMER_ASIDE)
-    swap.advance()
-    // Exports, thumbnails and imported files of the former library.
-    if (isReplacing) {
+    // Exports, thumbnails and imported files of the former library. First, to leave more space for the replacement.
+    if (swap.step() in setOf(LibrarySwap.Step.REQUESTED, LibrarySwap.Step.FORMER_ASIDE)) {
         context.cacheDir
             .listFiles()
             .orEmpty()
             .forEach { it.deleteOrLog() }
     }
+    swap.finish()
 }

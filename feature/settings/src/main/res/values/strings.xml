@@ -115,5 +115,9 @@
     <string name="settings_backup_error_damaged">Cette sauvegarde est incomplète ou abîmée. Vos documents n’ont pas changé.</string>
     <string name="settings_backup_error_recent">Cette sauvegarde vient d’une version plus récente de i-Scan. Mettez i-Scan à jour, puis réessayez. Vos documents n’ont pas changé.</string>
     <string name="settings_backup_error_interrupted">Android a interrompu l’opération plusieurs fois. Gardez i-Scan ouvert et réessayez. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_not_replaced">La restauration n’a pas pu commencer. Libérez de la place sur le téléphone, puis réessayez. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_copy_lost">La copie vérifiée n’est plus sur le téléphone. Choisissez de nouveau le fichier. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_pending_scans">Des scans attendent encore d’être enregistrés : ils ne seront pas dans la sauvegarde. Terminez-les d’abord sur l’accueil.</string>
+    <string name="settings_backup_restored_title">Restauration terminée</string>
     <string name="settings_backup_error_reverted">La sauvegarde n’a pas pu être ouverte. Vos documents d’avant sont de retour.</string>
 </resources>

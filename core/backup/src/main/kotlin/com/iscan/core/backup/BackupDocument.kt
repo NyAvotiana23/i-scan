@@ -7,10 +7,12 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.FileNotFoundException
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -30,9 +32,20 @@ internal class BackupDocument
         /** The permission given by the picker otherwise ends with the application. */
         fun keepAccess(uri: String) = change { resolver.takePersistableUriPermission(uri.toUri(), GRANTS) }
 
-        /** Truncated: a file with the same name may have been longer. */
-        fun write(uri: String): OutputStream =
-            resolver.openOutputStream(uri.toUri(), "wt") ?: throw IOException("Cannot open the destination")
+        /**
+         * Gives the file to [block], then waits until the disk has it: the user may remove a memory card at once.
+         *
+         * Truncated: a file with the same name may have been longer.
+         */
+        suspend fun <T> write(
+            uri: String,
+            block: suspend (OutputStream) -> T,
+        ): T {
+            val file = resolver.openAssetFileDescriptor(uri.toUri(), "wt")
+            return (file ?: throw IOException("Cannot open the destination")).createOutputStream().use { output ->
+                block(output).also { output.sync() }
+            }
+        }
 
         fun read(uri: String): InputStream =
             resolver.openInputStream(uri.toUri()) ?: throw IOException("Cannot open the backup")
@@ -41,10 +54,14 @@ internal class BackupDocument
         fun size(uri: String): Long? =
             resolver.openAssetFileDescriptor(uri.toUri(), "r")?.use { file -> file.length.takeIf { it >= 0 } }
 
-        /** Free space where the file is. Null when it is not on a disk of the phone. */
+        /**
+         * Free space where the file is. Null when it is not on a disk of the phone.
+         *
+         * Opened to be read: opening it to be written would empty it.
+         */
         fun freeBytes(uri: String): Long? =
             try {
-                resolver.openFileDescriptor(uri.toUri(), "w")?.use { file ->
+                resolver.openFileDescriptor(uri.toUri(), "r")?.use { file ->
                     val disk = Os.fstatvfs(file.fileDescriptor)
                     (disk.f_bavail * disk.f_frsize).takeIf { disk.f_blocks > 0 }
                 }
@@ -53,20 +70,37 @@ internal class BackupDocument
                 null
             }
 
-        /** An incomplete file would look like a backup. */
-        fun delete(uri: String) {
+        /**
+         * Deletes the file of a request that failed: incomplete, it would look like a backup.
+         *
+         * If nothing was written, the user may have chosen to replace an older backup, which must stay. Only the
+         * empty file that the picker has just created is then deleted.
+         */
+        fun discard(request: BackupRequest) {
+            if (request.isWriting || isEmpty(request.uri)) delete(request.uri)
+        }
+
+        /** The size that the other application announces cannot be trusted. */
+        private fun isEmpty(uri: String): Boolean =
+            try {
+                read(uri).use { it.read() } < 0
+            } catch (e: IOException) {
+                notDeleted(e)
+                false
+            } catch (expected: RuntimeException) {
+                notDeleted(expected)
+                false
+            }
+
+        private fun delete(uri: String) {
             val target = uri.toUri()
             try {
                 if (DocumentsContract.isDocumentUri(context, target)) DocumentsContract.deleteDocument(resolver, target)
             } catch (e: FileNotFoundException) {
                 notDeleted(e)
-            } catch (e: SecurityException) {
-                notDeleted(e)
-            } catch (e: UnsupportedOperationException) {
-                notDeleted(e)
-            } catch (e: IllegalArgumentException) {
-                // The file no longer exists.
-                notDeleted(e)
+            } catch (expected: RuntimeException) {
+                // The permission or the file is gone, or the application that keeps it failed.
+                notDeleted(expected)
             }
         }
 
@@ -77,14 +111,6 @@ internal class BackupDocument
             }
 
         fun forget(uri: String) = change { resolver.releasePersistableUriPermission(uri.toUri(), GRANTS) }
-
-        private inline fun change(block: () -> Unit) =
-            try {
-                block()
-            } catch (e: SecurityException) {
-                // Some applications do not offer it: the file stays accessible while this application is open.
-                Log.i(TAG, "No lasting permission: ${e.javaClass.simpleName}")
-            }
     }
 
 private fun UriPermission.flags(): Int =
@@ -94,3 +120,21 @@ private fun UriPermission.flags(): Int =
 private fun notDeleted(cause: Exception) {
     Log.w(TAG, "Incomplete file not deleted: ${cause.javaClass.simpleName}")
 }
+
+/** A pipe leads to another application: it cannot be synchronized, and that is not a failure. */
+private fun FileOutputStream.sync() {
+    try {
+        Os.fsync(fd)
+    } catch (e: ErrnoException) {
+        if (e.errno == OsConstants.EINVAL || e.errno == OsConstants.EROFS) return
+        throw IOException("Could not synchronize the backup", e)
+    }
+}
+
+private inline fun change(block: () -> Unit) =
+    try {
+        block()
+    } catch (e: SecurityException) {
+        // Some applications do not offer it: the file stays accessible while this application is open.
+        Log.i(TAG, "No lasting permission: ${e.javaClass.simpleName}")
+    }

@@ -5,7 +5,9 @@ import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.BackupSummary
 import com.iscan.core.ui.testing.FakeDocumentRepository
+import com.iscan.core.ui.testing.FakeScanRecovery
 import com.iscan.core.ui.testing.MainDispatcherRule
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,6 +29,8 @@ class BackupViewModelTest {
 
             override suspend fun restore() {
                 restorations++
+                // The application is closed.
+                awaitCancellation()
             }
 
             override suspend fun cancel() = Unit
@@ -38,7 +42,7 @@ class BackupViewModelTest {
 
     @Test
     fun `a second tap does not restore twice`() {
-        val model = BackupViewModel(service, FakeDocumentRepository())
+        val model = BackupViewModel(service, FakeDocumentRepository(), FakeScanRecovery())
 
         model.restore()
         model.restore()

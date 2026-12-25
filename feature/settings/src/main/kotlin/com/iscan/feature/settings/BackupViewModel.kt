@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.ScanRecovery
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ internal class BackupViewModel
     constructor(
         private val backups: BackupService,
         documents: DocumentRepository,
+        recovery: ScanRecovery,
     ) : ViewModel() {
         val state: StateFlow<BackupState> = backups.state
 
@@ -31,6 +33,12 @@ internal class BackupViewModel
                 .observeSummaries()
                 .map { it.size }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
+
+        /** Their images are not in the library yet, so not in a backup either. */
+        val hasPendingScans: StateFlow<Boolean> =
+            recovery.pending
+                .map { it.isNotEmpty() }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), false)
 
         private val mutableIsRestoring = MutableStateFlow(false)
 
@@ -46,7 +54,12 @@ internal class BackupViewModel
         fun dismiss() = run { backups.dismiss() }
 
         fun restore() {
-            if (mutableIsRestoring.compareAndSet(expect = false, update = true)) run { backups.restore() }
+            if (!mutableIsRestoring.compareAndSet(expect = false, update = true)) return
+            run {
+                backups.restore()
+                // The application did not restart: there was nothing left to restore.
+                mutableIsRestoring.value = false
+            }
         }
 
         private fun run(action: suspend () -> Unit) {

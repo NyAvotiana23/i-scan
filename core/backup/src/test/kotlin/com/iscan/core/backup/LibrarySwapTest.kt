@@ -1,12 +1,15 @@
 package com.iscan.core.backup
 
 import com.iscan.core.backup.LibrarySwap.Step
+import com.iscan.core.model.LibraryDatabase
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 /** Stands for the end of the process: nothing after it runs. */
 private class Killed : Error("Killed")
@@ -62,7 +65,14 @@ class LibrarySwapTest {
             block: LibrarySwap.() -> Unit,
         ): Boolean {
             var changes = 0
-            val swap = LibrarySwap(live, File(files, "restore")) { if (changes++ == cut) throw Killed() }
+            return run({ if (changes++ == cut) throw Killed() }, block)
+        }
+
+        private fun run(
+            beforeChange: () -> Unit,
+            block: LibrarySwap.() -> Unit,
+        ): Boolean {
+            val swap = LibrarySwap(live, File(files, "restore"), beforeChange)
             return try {
                 swap.block()
                 true
@@ -70,6 +80,22 @@ class LibrarySwapTest {
                 false
             }
         }
+
+        /** The phone refuses [refused] changes, after having accepted [accepted]. Returns false if it stopped. */
+        fun runFull(
+            accepted: Int,
+            refused: Int,
+            block: LibrarySwap.() -> Unit,
+        ): Boolean {
+            var changes = 0
+            return try {
+                run({ if (changes++ in accepted until accepted + refused) throw IOException("Full") }, block)
+            } catch (_: IOException) {
+                false
+            }
+        }
+
+        fun delete(path: String) = assertTrue(File(root, path).deleteRecursively())
 
         /** Every file, without those of the replacement. */
         fun library(): Map<String, String> =
@@ -82,16 +108,38 @@ class LibrarySwapTest {
         fun leftovers(): List<File> = File(files, "restore").walk().filter { it.isFile }.toList()
     }
 
-    /** What the application does when it starts. */
-    private fun LibrarySwap.start(opens: Boolean) {
-        advance()
-        if (step() == Step.IN_PLACE) {
-            mark(Step.OPENING)
-            mark(if (opens) Step.OPENED else Step.REJECTED)
-            // The application restarts when the library is refused.
-            advance()
+    /** Opens the library, or fails as it would with one that does not work. */
+    private class FakeLibrary(
+        private val opens: Boolean,
+    ) : LibraryDatabase {
+        override val schemaVersion = 1
+
+        override suspend fun copyTo(target: File) = error("Not expected")
+
+        override suspend fun adopt(
+            file: File,
+            version: Int,
+        ) = error("Not expected")
+
+        override suspend fun checkOpening() = check(opens) { "Not a library" }
+    }
+
+    /** What the application does when it starts, until [onUse] when the screens can use the library. */
+    private fun LibrarySwap.start(
+        opens: Boolean,
+        onUse: () -> Unit = {},
+    ) {
+        finish()
+        var isRestarted = false
+        val opening = RestoredLibraryOpening(FakeLibrary(opens), this) { isRestarted = true }
+        runBlocking { opening.open() }
+        if (isRestarted) return start(opens, onUse)
+        onUse()
+        when (step()) {
+            Step.OPENED, Step.REVERTED -> clear()
+            Step.REQUESTED -> abandon()
+            else -> Unit
         }
-        if (step() == Step.OPENED || step() == Step.REVERTED) clear()
     }
 
     @Test
@@ -179,13 +227,81 @@ class LibrarySwapTest {
         }
     }
 
+    @Test
+    fun `a phone that refuses a change never opens a part of a library`() {
+        listOf(true, false).forEach { opens ->
+            // Once, or until the user makes some space.
+            listOf(1, NEVER / 2).forEach { refused ->
+                var accepted = 0
+                var isFinished = false
+                while (!isFinished) {
+                    val phone = Phone("$opens-$refused-$accepted")
+                    val message = "$refused refusals after $accepted changes, opens $opens"
+                    isFinished = phone.confirmOnFullPhone(accepted, refused, opens, message)
+                    phone.checkNextStart(opens, message)
+                    accepted++
+                }
+            }
+        }
+    }
+
+    /** Returns true if the replacement needed no more than [accepted] changes. */
+    private fun Phone.confirmOnFullPhone(
+        accepted: Int,
+        refused: Int,
+        opens: Boolean,
+        message: String,
+    ): Boolean {
+        var isOpened = false
+        val isFinished =
+            runFull(accepted, refused) {
+                request()
+                start(opens) {
+                    isOpened = true
+                    assertWhole(opens, message)
+                }
+            }
+        assertTrue(message, isOpened || !isFinished)
+        return isFinished && library() == if (opens) restored else former
+    }
+
+    @Test
+    fun `the current library stays when the first change is refused`() {
+        val phone = Phone("phone")
+        phone.run(NEVER) { request() }
+
+        assertTrue(phone.runFull(accepted = 0, refused = 1) { start(opens = true) })
+
+        assertEquals(former, phone.library())
+        assertEquals(emptyList<File>(), phone.leftovers())
+    }
+
+    @Test
+    fun `the current library stays when the checked copy has disappeared`() {
+        val phone = Phone("phone")
+        phone.run(NEVER) { request() }
+        phone.delete("files/restore/new")
+
+        assertTrue(phone.run(NEVER) { start(opens = true) })
+
+        assertEquals(former, phone.library())
+        assertEquals(emptyList<File>(), phone.leftovers())
+    }
+
+    private fun Phone.assertWhole(
+        opens: Boolean,
+        message: String,
+    ) {
+        val library = library()
+        assertTrue("$message: $library", library == former || (opens && library == restored))
+    }
+
     private fun Phone.checkNextStart(
         opens: Boolean,
         message: String,
     ) {
         assertTrue(message, run(NEVER) { start(opens) })
-        val library = library()
-        assertTrue("$message: $library", library == former || (opens && library == restored))
+        assertWhole(opens, message)
         // Before the request, the prepared library is deleted by the service.
         val leftovers = leftovers()
         assertTrue("$message: $leftovers", leftovers.isEmpty() || leftovers.all { "restored" in it.readText() })

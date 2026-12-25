@@ -2,6 +2,7 @@ package com.iscan.core.backup
 
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.OutputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
@@ -31,6 +32,8 @@ internal class BackupWriter(
     private var total = 1L
 
     suspend fun write(source: BackupSource): BackupManifest {
+        // Never write a file that could not be read again.
+        if (source.images.size + source.thumbnails.size + 2 > MAX_ENTRIES) throw IOException("Too many files")
         total = source.totalBytes.coerceAtLeast(1)
         add(DATABASE_ENTRY, source.database)
         if (source.settings.exists()) add(SETTINGS_ENTRY, source.settings)

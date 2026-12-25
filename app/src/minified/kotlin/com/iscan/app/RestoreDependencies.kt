@@ -1,7 +1,10 @@
 package com.iscan.app
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
+import com.iscan.core.model.BackupError
 import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.CategoryRepository
@@ -20,9 +23,13 @@ import com.iscan.core.model.isActive
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private const val SAVED_LABEL_LENGTH = 25
 private const val OTHER_LABEL_LENGTH = 50
@@ -64,6 +71,7 @@ suspend fun RestoreDependencies.requestRestore(
 ) {
     fillLibrary(card)
     expectation(context).writeText(describeLibrary())
+    checkForeground(context)
     val file = File(context.filesDir, "self-check.zip")
     backups().save(file.toUri().toString())
     val saved = end()
@@ -93,6 +101,34 @@ suspend fun RestoreDependencies.requestRestore(
     onReady()
     backups().restore()
 }
+
+/** Android stops ordinary work after ten minutes. */
+private suspend fun RestoreDependencies.checkForeground(context: Context) {
+    // Nothing comes out of this file until its other end is closed.
+    val (output, input) = ParcelFileDescriptor.createPipe()
+    backups().check("file:///proc/self/fd/${output.fd}")
+    val isReached =
+        try {
+            withTimeoutOrNull(20.seconds) {
+                while (!isInForeground(context)) delay(50.milliseconds)
+                true
+            }
+        } finally {
+            input.close()
+        }
+    val end = end()
+    output.close()
+    check(isReached == true) { "The backup is not in the foreground" }
+    check(end == BackupState.Failed(BackupError.NOT_A_BACKUP)) { "Empty backup: $end" }
+    backups().dismiss()
+}
+
+@Suppress("DEPRECATION") // Still answers for the services of the application itself.
+private fun isInForeground(context: Context) =
+    context
+        .getSystemService(ActivityManager::class.java)
+        .getRunningServices(Int.MAX_VALUE)
+        .any { it.foreground }
 
 /** Runs in the process that opened the restored library. */
 suspend fun RestoreDependencies.checkRestored(context: Context) {

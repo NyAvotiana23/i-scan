@@ -27,6 +27,8 @@ internal data class BackupRequest(
     /** The file to write or to read. */
     val uri: String,
     val state: BackupState,
+    /** The file holds a part of this backup. Until then, it may hold another one that the user keeps. */
+    val isWriting: Boolean = false,
 )
 
 /** Remembers the request in [file], so that it goes on after the application was closed. */
@@ -48,11 +50,23 @@ internal class BackupJournal(
             request.value
         }
 
-    suspend fun replace(next: BackupRequest?) =
+    /** Returns the former request, if it was already read. */
+    suspend fun replace(next: BackupRequest?): BackupRequest? =
         writing.withLock {
             isLoaded = true
+            val former = request.value
             request.value = next
             withContext(Dispatchers.IO) { write(next) }
+            former
+        }
+
+    /** Notes that the file of the request [id] is being written. Returns false if it was cancelled. */
+    suspend fun markWriting(id: String): Boolean =
+        writing.withLock {
+            val marked = request.value?.takeIf { it.id == id }?.copy(isWriting = true) ?: return@withLock false
+            request.value = marked
+            withContext(Dispatchers.IO) { write(marked) }
+            true
         }
 
     /** Ends the request [id]. Returns false if it was cancelled in the meantime. */

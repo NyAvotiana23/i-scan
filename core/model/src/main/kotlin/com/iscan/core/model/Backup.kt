@@ -34,6 +34,12 @@ enum class BackupError {
 
     /** The restored documents could not be opened: the former ones are back. */
     REVERTED,
+
+    /** The replacement could not start: nothing changed. */
+    NOT_REPLACED,
+
+    /** The copy that had been checked is no longer on the phone. */
+    COPY_LOST,
 }
 
 /** Written to disk: never rename a [SerialName]. */
@@ -82,6 +88,12 @@ sealed interface BackupState {
 val BackupState.isActive: Boolean
     get() = this is BackupState.Saving || this is BackupState.Checking
 
+/** The outcome of a restoration, only known once the application has started again. */
+val BackupState.isRestoreResult: Boolean
+    get() =
+        this is BackupState.Restored ||
+            (this is BackupState.Failed && (error == BackupError.REVERTED || error == BackupError.NOT_REPLACED))
+
 /** Saves the whole library in a file, and replaces it with such a file. One request at a time. */
 interface BackupService {
     /** Follows the only request, even after the application was closed. */
@@ -128,7 +140,7 @@ interface LibraryDatabase {
     val schemaVersion: Int
 
     /** Writes a consistent copy in [target], even while documents are being saved. */
-    suspend fun copyTo(target: File): LibraryContents
+    suspend fun copyTo(target: File): Outcome<LibraryContents, BackupError>
 
     /**
      * Checks a database of unknown origin and brings it to the current version, in place.

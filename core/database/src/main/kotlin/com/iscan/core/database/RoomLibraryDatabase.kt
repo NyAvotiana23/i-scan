@@ -26,11 +26,20 @@ import javax.inject.Inject
 
 private const val TAG = "LibraryDatabase"
 
-/** Columns, triggers and views, whatever way they were created. */
+/** Columns, indexes, foreign keys, triggers and views, whatever way they were created. */
 private const val STRUCTURE =
     """
     SELECT m.name || '.' || c.name || ' ' || c.type || ' ' || c."notnull" || ' ' || c.pk
     FROM sqlite_master AS m JOIN pragma_table_xinfo(m.name) AS c WHERE m.type = 'table'
+    UNION ALL
+    SELECT 'index ' || m.name || '.' || i.name || ' ' || i."unique" || ' ' || i.partial || ' ' || c.seqno || ' ' ||
+        COALESCE(c.name, '')
+    FROM sqlite_master AS m JOIN pragma_index_list(m.name) AS i JOIN pragma_index_info(i.name) AS c
+    WHERE m.type = 'table'
+    UNION ALL
+    SELECT 'key ' || m.name || '.' || k."from" || ' ' || k."table" || '.' || COALESCE(k."to", '') || ' ' || k.seq ||
+        ' ' || k.on_update || ' ' || k.on_delete
+    FROM sqlite_master AS m JOIN pragma_foreign_key_list(m.name) AS k WHERE m.type = 'table'
     UNION ALL
     SELECT m.type || ' ' || m.name || ' ' || m.sql FROM sqlite_master AS m WHERE m.type IN ('trigger', 'view')
     ORDER BY 1
@@ -46,18 +55,22 @@ internal class RoomLibraryDatabase
     ) : LibraryDatabase {
         override val schemaVersion = IScanDatabase.VERSION
 
-        override suspend fun copyTo(target: File): LibraryContents {
-            // SQLite makes this copy in one transaction, and leaves out what was deleted.
-            database.useWriterConnection { connection ->
-                connection.usePrepared("VACUUM INTO ?") {
-                    it.bindText(1, target.path)
-                    it.step()
+        override suspend fun copyTo(target: File): Outcome<LibraryContents, BackupError> =
+            try {
+                // SQLite makes this copy in one transaction, and leaves out what was deleted.
+                database.useWriterConnection { connection ->
+                    connection.usePrepared("VACUUM INTO ?") {
+                        it.bindText(1, target.path)
+                        it.step()
+                    }
                 }
+                withContext(Dispatchers.IO) {
+                    Outcome.Success(BundledSQLiteDriver().open(target.path).use { it.contents() })
+                }
+            } catch (e: SQLException) {
+                Log.w(TAG, "Database not copied: ${e.javaClass.simpleName}")
+                Outcome.Failure(if (e.isFullPhone()) BackupError.NOT_ENOUGH_SPACE else BackupError.WRITE_FAILED)
             }
-            return withContext(Dispatchers.IO) {
-                BundledSQLiteDriver().open(target.path).use { it.contents() }
-            }
-        }
 
         override suspend fun adopt(
             file: File,

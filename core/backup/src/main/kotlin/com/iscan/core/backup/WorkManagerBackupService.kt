@@ -69,12 +69,16 @@ class WorkManagerBackupService
         override suspend fun restore() =
             request {
                 if (journal.current()?.state !is BackupState.Ready) return@request
+                if (!swap.isPrepared) {
+                    journal.fail(BackupError.COPY_LOST)
+                    return@request
+                }
                 closer.stopWork()
                 try {
                     withContext(Dispatchers.IO) { swap.request() }
                 } catch (e: IOException) {
                     Log.w(TAG, "Library not replaced: ${e.javaClass.simpleName}")
-                    journal.fail(BackupError.WRITE_FAILED)
+                    journal.fail(BackupError.NOT_REPLACED)
                 }
                 closer.restart()
             }
@@ -83,11 +87,11 @@ class WorkManagerBackupService
             request {
                 val current = journal.current() ?: return@request
                 if (current.state.isActive || current.state is BackupState.Ready) {
-                    journal.replace(null)
+                    val cancelled = journal.replace(null) ?: current
                     work.cancelUniqueWork(WORK_NAME)
                     // Waits for the end of the work, which could otherwise still write.
                     runner.clean()
-                    if (current.state is BackupState.Saving) document.delete(current.uri)
+                    if (cancelled.state is BackupState.Saving) document.discard(cancelled)
                     document.forget(current.uri)
                 }
             }
@@ -108,17 +112,24 @@ class WorkManagerBackupService
                         // Only now: the import and the export of the former library need them if it comes back.
                         document.forgetAll()
                         journal.replace(BackupRequest(id = "", uri = "", BackupState.Restored))
+                        withContext(Dispatchers.IO) { swap.clear() }
                     }
 
                     Step.REVERTED -> {
                         journal.fail(BackupError.REVERTED)
+                        withContext(Dispatchers.IO) { swap.clear() }
+                    }
+
+                    // The start of the application could not replace anything.
+                    Step.REQUESTED -> {
+                        journal.fail(BackupError.NOT_REPLACED)
+                        withContext(Dispatchers.IO) { swap.abandon() }
                     }
 
                     else -> {
                         Unit
                     }
                 }
-                if (swap.step() != null) withContext(Dispatchers.IO) { swap.clear() }
                 if (journal.current()?.state?.isActive == true) enqueue(ExistingWorkPolicy.KEEP) else runner.clean()
             }
 

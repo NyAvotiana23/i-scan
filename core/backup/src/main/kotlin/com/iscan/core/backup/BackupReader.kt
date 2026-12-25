@@ -18,8 +18,12 @@ private val IMAGE_ENTRY = Regex("($IMAGES|$THUMBNAILS)/[A-Za-z0-9_-]{1,64}\\.jpg
 /** What must stay free, for the application and for the phone. */
 internal const val RESERVED_BYTES = 100L * 1024 * 1024
 private const val SPACE_CHECK_BYTES = 8L * 1024 * 1024
-private const val MAX_ENTRIES = 400_000
-private const val MAX_MANIFEST_BYTES = 128L * 1024 * 1024
+
+/** About 170 bytes of manifest for each: 75,000 images with their thumbnails fit in [MAX_MANIFEST_BYTES]. */
+internal const val MAX_ENTRIES = 150_000
+
+/** The manifest is read in memory. */
+private const val MAX_MANIFEST_BYTES = 32L * 1024 * 1024
 private const val MAX_SETTINGS_BYTES = 1024L * 1024
 
 /**

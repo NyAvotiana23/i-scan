@@ -22,15 +22,12 @@ internal class BackupChecker
         private val document: BackupDocument,
         private val swap: LibrarySwap,
     ) {
-        suspend fun check(
-            uri: String,
-            show: (BackupState) -> Unit,
-        ): BackupState {
+        suspend fun check(task: BackupTask): BackupState {
             swap.clear()
             swap.prepared.createFolder()
-            val size = document.size(uri)
+            val size = document.size(task.uri)
             if (storage.freeBytes() < (size ?: 0) + RESERVED_BYTES) refuse(BackupError.NOT_ENOUGH_SPACE)
-            val progress = ProgressFilter { show(BackupState.Checking(it)) }
+            val progress = ProgressFilter { task.show(BackupState.Checking(it)) }
             val reader =
                 BackupReader(
                     folder = swap.prepared,
@@ -38,7 +35,7 @@ internal class BackupChecker
                     freeBytes = { runBlocking { storage.freeBytes() } },
                     onRead = { read -> if (size != null && size > 0) progress.report(read.toFloat() / size) },
                 )
-            val manifest = document.read(uri).buffered().use { reader.extract(it) }
+            val manifest = document.read(task.uri).buffered().use { reader.extract(it) }
             checkContents(manifest)
             return BackupState.Ready(manifest.toSummary())
         }

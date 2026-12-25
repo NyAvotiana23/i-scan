@@ -1,6 +1,5 @@
 package com.iscan.core.backup
 
-import android.database.SQLException
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
@@ -34,6 +33,14 @@ internal class BackupRunner
         /** A cancelled request may still be deleting its files when the next one starts. */
         private val running = Mutex()
 
+        /** Null without a request to run. */
+        suspend fun isSaving(): Boolean? =
+            journal
+                .current()
+                ?.state
+                ?.takeIf { it.isActive }
+                ?.let { it is BackupState.Saving }
+
         /** Does nothing without a request. Safe to call again after an interruption: it starts from the beginning. */
         suspend fun run() =
             running.withLock {
@@ -42,8 +49,8 @@ internal class BackupRunner
                     val isSaving = request.state is BackupState.Saving
                     val end =
                         attempt(isSaving) {
-                            val show = { state: BackupState -> journal.show(request.id, state) }
-                            if (isSaving) saver.save(request.uri, show) else checker.check(request.uri, show)
+                            val task = BackupTask(request, journal)
+                            if (isSaving) saver.save(task) else checker.check(task)
                         }
                     end(request, end)
                 }
@@ -61,7 +68,9 @@ internal class BackupRunner
             end: BackupState,
         ) {
             if (end is BackupState.Failed) {
-                if (request.state is BackupState.Saving) document.delete(request.uri)
+                // The request may have started to write since it was read.
+                val current = journal.current()?.takeIf { it.id == request.id }
+                if (current?.state is BackupState.Saving) document.discard(current)
                 discard()
             }
             document.forget(request.uri)
@@ -97,21 +106,19 @@ private inline fun attempt(
     } catch (e: IOException) {
         val error = if (isSaving) BackupError.WRITE_FAILED else BackupError.READ_FAILED
         failure(e, if (e.isFullPhone()) BackupError.NOT_ENOUGH_SPACE else error)
-    } catch (e: SQLException) {
-        failure(e, BackupError.WRITE_FAILED)
-    } catch (e: SecurityException) {
-        // The permission given by the picker is gone.
-        failure(e, if (isSaving) BackupError.WRITE_FAILED else BackupError.READ_FAILED)
-    } catch (e: IllegalArgumentException) {
-        // The address no longer leads to a document.
-        failure(e, if (isSaving) BackupError.WRITE_FAILED else BackupError.READ_FAILED)
+    } catch (expected: RuntimeException) {
+        // The permission or the document is gone, or the application that keeps it failed. Whatever happened, the
+        // user must be able to leave this request.
+        failure(expected, if (isSaving) BackupError.WRITE_FAILED else BackupError.READ_FAILED)
+    } catch (e: OutOfMemoryError) {
+        failure(e, if (isSaving) BackupError.WRITE_FAILED else BackupError.DAMAGED)
     }
 
 private fun IOException.isFullPhone(): Boolean =
     generateSequence<Throwable>(this) { it.cause }.any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
 
 private fun failure(
-    cause: Exception,
+    cause: Throwable,
     error: BackupError,
 ): BackupState {
     // Only the kind of failure: its message could contain the address of the file.

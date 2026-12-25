@@ -15,4 +15,6 @@ internal fun backupErrorText(error: BackupError): Int =
         BackupError.TOO_RECENT -> R.string.settings_backup_error_recent
         BackupError.INTERRUPTED -> R.string.settings_backup_error_interrupted
         BackupError.REVERTED -> R.string.settings_backup_error_reverted
+        BackupError.NOT_REPLACED -> R.string.settings_backup_error_not_replaced
+        BackupError.COPY_LOST -> R.string.settings_backup_error_copy_lost
     }
