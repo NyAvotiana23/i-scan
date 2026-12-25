@@ -11,6 +11,7 @@ import com.iscan.core.model.Outcome
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.errorOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -37,6 +39,8 @@ private const val TYPING_PAUSE_MS = 150L
 internal data class CustomFieldState(
     val isLoading: Boolean = false,
     val form: CustomFieldForm = CustomFieldForm(),
+    /** Before any change. */
+    val initial: CustomFieldForm = CustomFieldForm(),
     val error: CustomFieldError? = null,
     val step: Step = Step.EDITING,
 ) {
@@ -87,7 +91,9 @@ internal class CustomFieldViewModel
                     is Outcome.Success -> FieldPreview(document, outcome.value, error = null)
                     is Outcome.Failure -> FieldPreview(document, emptyList(), outcome.error)
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
+                // A personal expression can take long on a long text.
+            }.flowOn(Dispatchers.Default)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
         init {
             val typed: CustomFieldForm? = savedState[FORM]
@@ -161,7 +167,7 @@ internal class CustomFieldViewModel
             mutableState.value =
                 when {
                     field == null -> CustomFieldState(error = CustomFieldError.NotFound)
-                    else -> CustomFieldState(form = typed ?: CustomFieldForm.of(field))
+                    else -> CustomFieldForm.of(field).let { CustomFieldState(form = typed ?: it, initial = it) }
                 }
         }
     }

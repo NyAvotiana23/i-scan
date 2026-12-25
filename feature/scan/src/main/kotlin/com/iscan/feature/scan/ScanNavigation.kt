@@ -52,7 +52,7 @@ fun NavGraphBuilder.captureScreen(
     onClose: () -> Unit,
     onFinish: (documentId: Long) -> Unit,
     onView: (documentId: Long) -> Unit,
-    onCorrect: (documentId: Long) -> Unit,
+    onCorrect: (documentId: Long, partId: Long?) -> Unit,
 ) {
     composable<CaptureRoute> { CaptureScreen(onClose, onFinish, onView, onCorrect) }
 }

@@ -2,7 +2,9 @@ package com.iscan.feature.document
 
 import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.CustomFieldError
+import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 
 /** A change made in one tap, without typing anything. */
@@ -47,7 +49,11 @@ internal sealed interface Correction {
 /** Said to the user once, at the bottom of the screen. */
 internal sealed interface ContentMessage {
     /** The change can be cancelled from the message. */
-    data object Saved : ContentMessage
+    data class Saved(
+        val action: CorrectedElement.Action,
+    ) : ContentMessage
+
+    data object Unchanged : ContentMessage
 
     data object Undone : ContentMessage
 
@@ -67,3 +73,9 @@ internal sealed interface ContentMessage {
         val error: CustomFieldError,
     ) : ContentMessage
 }
+
+internal fun CorrectionOutcome.toMessage(): ContentMessage =
+    when (this) {
+        is Outcome.Success -> value?.let(ContentMessage::Saved) ?: ContentMessage.Unchanged
+        is Outcome.Failure -> ContentMessage.Refused(error)
+    }

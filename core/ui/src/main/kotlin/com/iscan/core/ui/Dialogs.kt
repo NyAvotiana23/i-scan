@@ -1,5 +1,6 @@
 package com.iscan.core.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -60,6 +65,30 @@ fun DiscardScanDialog(
         onDismiss = onDismiss,
         confirmLabel = stringResource(R.string.ui_discard),
     )
+}
+
+/** « Back », from the system or from the arrow of a form: asks first when something would be lost. */
+@Composable
+fun leaveAction(
+    isChanged: Boolean,
+    onLeave: () -> Unit,
+): () -> Unit {
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    val ask = { isAsking = true }
+    BackHandler(enabled = isChanged, onBack = ask)
+    if (isAsking) {
+        DeleteDialog(
+            title = stringResource(R.string.ui_leave_title),
+            message = stringResource(R.string.ui_leave_message),
+            onConfirm = {
+                isAsking = false
+                onLeave()
+            },
+            onDismiss = { isAsking = false },
+            confirmLabel = stringResource(R.string.ui_leave),
+        )
+    }
+    return if (isChanged) ask else onLeave
 }
 
 /** Explains why an action was refused. */

@@ -11,8 +11,10 @@ import com.iscan.core.ui.testing.sampleContent
 import com.iscan.core.ui.testing.sampleDocument
 import com.iscan.core.ui.testing.sampleLines
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -43,7 +45,7 @@ class ContentViewModelTest {
 
             viewModel.useSelection(FieldRef.Company)
 
-            assertEquals(ContentMessage.Saved, viewModel.messages.first())
+            assertTrue(viewModel.messages.first() is ContentMessage.Saved)
             assertEquals("Menuiserie Dupont", stateWhen { it.lines.selection.isEmpty() }.content?.label)
         }
 
@@ -69,6 +71,19 @@ class ContentViewModelTest {
             viewModel.showImage(IMAGE + 1)
 
             assertEquals(emptySet<LineRef>(), stateWhen { it.lines.imageId == IMAGE + 1 }.lines.selection)
+        }
+
+    @Test
+    fun forgetsTheSelectionWhenTheImageIsReadAgain() =
+        runTest {
+            viewModel.showImage(IMAGE)
+            viewModel.toggle(LineRef(IMAGE, 0, 1))
+            stateWhen { it.lines.lines.size == 3 && it.lines.selection.size == 1 }
+
+            contents.lines.update { mapOf(IMAGE to sampleLines("Autre", "Texte")) }
+
+            // Lines and selection come from two flows: they do not always change in the same state.
+            stateWhen { it.lines.lines.size == 2 && it.lines.selection.isEmpty() }
         }
 
     @Test

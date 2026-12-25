@@ -165,6 +165,8 @@ class CorrectionTest {
             val book = book()
             reading.values.addValue(book.id, book.parts.last().id, FieldRef.Company, "Alpha SARL").value()
             assertEquals("Salon 2026", db.document(book.id).label)
+            assertNull(reading.contents.setLabel(book.id, "Salon 2026 ").value())
+            assertFalse(reading.content(book.id).isLabelManual)
 
             reading.contents.setLabel(book.id, "Salon de l'habitat").value()
             reading.read(book.firstImage, "Autre")
@@ -237,9 +239,12 @@ class CorrectionTest {
             reading.values.addValue(card.id, null, hall, "5").value()
             val id = reading.firstId(card.id, hall) as ValueId.Corrected
 
-            reading.values.renameFreeField(card.id, id, "Pavillon", "40").value()
+            val renamed = reading.values.renameFreeField(card.id, id, "Pavillon", "40").value()
             assertEquals(listOf("40", "5"), reading.shown(card.id, FieldRef.Free("Pavillon")))
-            assertTrue(reading.contents.undo(card.id).value())
+            // Something else was done since: only the announced action is cancelled.
+            reading.values.addValue(card.id, null, FieldRef.Company, "Martin").value()
+            assertTrue(reading.contents.undo(card.id, renamed).value())
+            assertEquals(listOf("Martin"), reading.shown(card.id, FieldRef.Company))
 
             assertEquals(listOf("4", "5"), reading.shown(card.id, hall))
         }

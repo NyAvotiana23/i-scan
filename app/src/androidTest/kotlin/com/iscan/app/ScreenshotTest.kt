@@ -2,7 +2,6 @@ package com.iscan.app
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
@@ -17,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -110,13 +110,13 @@ class ScreenshotTest {
     }
 
     private fun scanSamples() {
-        scan("Flyer", context.scanOf(FLYER, width = 1_200, height = 1_700))
+        scan("Flyer", context.scanOf(Samples.FLYER, width = 1_200, height = 1_700))
         compose.tap("Terminer")
-        val pages = Array(6) { SamplePage("Exposants ${it + 1}", EXHIBITORS) }
+        val pages = Array(6) { SamplePage("Exposants ${it + 1}", Samples.EXHIBITORS) }
         scan("Livre de salon", context.scanOf(*pages, width = 1_200, height = 1_700))
         capture("confirmation-livre")
         compose.tap("Terminer")
-        scan("Carte de visite", context.scanOf(CARD_FRONT, CARD_BACK))
+        scan("Carte de visite", context.scanOf(Samples.CARD_FRONT, Samples.CARD_BACK))
         compose.awaitText("Modifier")
         capture("confirmation")
         compose.tap("Terminer")
@@ -146,7 +146,7 @@ class ScreenshotTest {
     }
 
     private fun pendingScans() {
-        runBlocking { recovery.leaveTwoPending(store, context.scanOf(CARD_FRONT)) }
+        runBlocking { recovery.leaveTwoPending(store, context.scanOf(Samples.CARD_FRONT)) }
         compose.awaitText("Scan en attente 1/2.", substring = true)
         capture("scans-en-attente")
         compose.onAllNodesWithText("Abandonner").onFirst().performClick()
@@ -228,7 +228,11 @@ class ScreenshotTest {
         compose.onAllNodes(hasSetTextAction())[1].performTextInput("Devis")
         Espresso.closeSoftKeyboard()
         capture("champ-creation")
-        repeat(3) { Espresso.pressBack() }
+        leaveForm()
+        compose.awaitText("Champs fournis")
+        Espresso.pressBack()
+        compose.awaitText("Pays des téléphones")
+        Espresso.pressBack()
     }
 
     private fun categories() {
@@ -246,8 +250,20 @@ class ScreenshotTest {
         compose.tap("Options avancées")
         compose.onRoot().performTouchInput { swipeUp() }
         capture("categorie-options")
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Brochure")
+        Espresso.closeSoftKeyboard()
+        leaveForm()
+        compose.awaitText("Livre de salon")
         Espresso.pressBack()
+    }
+
+    /** What was typed is not saved: leaving asks first. */
+    private fun leaveForm() {
         Espresso.pressBack()
+        compose.awaitText("Quitter sans enregistrer ?")
+        capture("quitter")
+        compose.tap("Quitter")
     }
 
     private fun problem() {
@@ -274,19 +290,5 @@ class ScreenshotTest {
         automation.executeShellCommand(command).use { output ->
             ParcelFileDescriptor.AutoCloseInputStream(output).readBytes()
         }
-    }
-
-    private companion object {
-        val CARD_FRONT =
-            SamplePage(
-                "Menuiserie Dupont",
-                listOf("Portes, fenêtres, escaliers", "01 23 45 67 89", "contact@exemple.fr"),
-            )
-        val CARD_BACK =
-            SamplePage("Devis gratuit", listOf("12 rue des Lilas", "69000 Lyon"), Color.rgb(23, 56, 74), Color.WHITE)
-        val FLYER =
-            SamplePage("Boulangerie Martin", listOf("Pain au levain", "Ouvert le dimanche"), Color.rgb(255, 222, 168))
-        val EXHIBITORS =
-            listOf("A12  Atelier du Bois", "A14  Cuisines Leroy", "B02  Toitures Bernard", "B07  Jardins Clairs")
     }
 }

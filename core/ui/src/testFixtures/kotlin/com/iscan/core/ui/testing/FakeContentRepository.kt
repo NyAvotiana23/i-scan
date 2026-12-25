@@ -3,6 +3,7 @@ package com.iscan.core.ui.testing
 import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.CustomFieldError
 import com.iscan.core.model.DocumentContent
@@ -17,7 +18,7 @@ import com.iscan.core.model.ValueOrigin
 import com.iscan.core.model.ValueRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 /**
@@ -26,11 +27,15 @@ import kotlinx.coroutines.flow.update
  */
 class FakeContentRepository(
     content: DocumentContent? = null,
-    private val lines: Map<Long, List<TextLine>> = emptyMap(),
+    lines: Map<Long, List<TextLine>> = emptyMap(),
 ) : ContentRepository,
     ValueRepository {
     val content = MutableStateFlow(content)
+    val lines = MutableStateFlow(lines)
     var refusal: CorrectionError? = null
+
+    /** False when saving finds nothing to change. */
+    var hasEffect = true
     var doubtfulValues = emptySet<String>()
 
     /** Changes received, such as `remove Corrected(correctionId=1)`. */
@@ -38,22 +43,22 @@ class FakeContentRepository(
 
     override fun observe(documentId: Long): Flow<DocumentContent?> = content
 
-    override fun observeLines(imageId: Long): Flow<List<TextLine>> = flowOf(lines[imageId].orEmpty())
+    override fun observeLines(imageId: Long): Flow<List<TextLine>> = lines.map { it[imageId].orEmpty() }
 
     override suspend fun correctText(
         imageId: Long,
         text: String,
-    ): Outcome<Unit, CorrectionError> = record("correctText $imageId $text") { setText(imageId, text) }
+    ): CorrectionOutcome = record("correctText $imageId $text") { setText(imageId, text) }
 
-    override suspend fun restoreText(imageId: Long): Outcome<Unit, CorrectionError> =
+    override suspend fun restoreText(imageId: Long): CorrectionOutcome =
         record("restoreText $imageId") { setText(imageId, null) }
 
-    override suspend fun confirmText(imageId: Long): Outcome<Unit, CorrectionError> = record("confirmText $imageId")
+    override suspend fun confirmText(imageId: Long): CorrectionOutcome = record("confirmText $imageId")
 
     override suspend fun setLabel(
         documentId: Long,
         label: String?,
-    ): Outcome<Unit, CorrectionError> =
+    ): CorrectionOutcome =
         record("setLabel $label") { content.update { it?.copy(label = label, isLabelManual = label != null) } }
 
     override suspend fun undo(
@@ -65,42 +70,52 @@ class FakeContentRepository(
         return Outcome.Success(content.value?.canUndo == true)
     }
 
-    override suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError> = record("rerunOcr $imageIds")
+    override suspend fun rerunOcr(imageIds: Set<Long>): Outcome<Unit, CorrectionError> {
+        refusal?.let { return Outcome.Failure(it) }
+        calls += "rerunOcr $imageIds"
+        return Outcome.Success(Unit)
+    }
 
     override suspend fun addValue(
         documentId: Long,
         partId: Long?,
         field: FieldRef,
         value: String,
-    ): Outcome<Unit, CorrectionError> = record("add $partId $field $value") { setCompany(field, value) }
+    ): CorrectionOutcome = record("add $partId $field $value") { setCompany(field, value) }
 
     override suspend fun changeValue(
         documentId: Long,
         id: ValueId,
         value: String,
-    ): Outcome<Unit, CorrectionError> = record("change $id $value")
+    ): CorrectionOutcome = record("change $id $value")
 
     override suspend fun removeValue(
         documentId: Long,
         id: ValueId,
-    ): Outcome<Unit, CorrectionError> = record("remove $id")
+    ): CorrectionOutcome = record("remove $id")
 
     override suspend fun restoreValue(
         documentId: Long,
         id: ValueId.Corrected,
-    ): Outcome<Unit, CorrectionError> = record("restore $id")
+    ): CorrectionOutcome = record("restore $id")
 
     override suspend fun confirmValue(
         documentId: Long,
         id: ValueId,
-    ): Outcome<Unit, CorrectionError> = record("confirm $id")
+    ): CorrectionOutcome = record("confirm $id")
 
     override suspend fun useLines(
         documentId: Long,
         lines: Set<LineRef>,
         field: FieldRef,
-    ): Outcome<Unit, CorrectionError> {
-        val all = this.lines.flatMap { (imageId, read) -> read.map { LineRef(imageId, it.block, it.line) to it.text } }
+    ): CorrectionOutcome {
+        val all =
+            this.lines.value.flatMap { (imageId, read) ->
+                read.map {
+                    LineRef(imageId, it.block, it.line) to
+                        it.text
+                }
+            }
         val text = all.filter { it.first in lines }.joinToString(" ") { it.second }
         return record("use $field $text") { setCompany(field, text) }
     }
@@ -110,7 +125,7 @@ class FakeContentRepository(
         id: ValueId.Corrected,
         name: String,
         value: String,
-    ): Outcome<Unit, CorrectionError> = record("rename $id $name $value")
+    ): CorrectionOutcome = record("rename $id $name $value")
 
     override suspend fun convertFreeField(
         documentId: Long,
@@ -129,11 +144,11 @@ class FakeContentRepository(
     private fun record(
         call: String,
         change: () -> Unit = {},
-    ): Outcome<Unit, CorrectionError> {
+    ): CorrectionOutcome {
         refusal?.let { return Outcome.Failure(it) }
         calls += call
         change()
-        return Outcome.Success(Unit)
+        return Outcome.Success(CorrectedElement.Action(call).takeIf { hasEffect })
     }
 
     private fun setText(
