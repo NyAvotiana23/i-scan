@@ -56,6 +56,19 @@ export_20261205_143210_tout.zip
 - Le CSV s'ouvre d'un double-clic dans Excel en français. Une apostrophe précède une cellule que le tableur prendrait pour une formule.
 - L'export continue en arrière-plan. Si Android l'interrompt, il reprend après le dernier lot terminé.
 
+## Sauvegarder et restaurer
+
+**Réglages**, puis **Sauvegarde et restauration**. La sauvegarde est un seul fichier ZIP avec toute la bibliothèque : documents, images, textes, corrections, catégories, champs, prompts, modèles d'export, réglages et numéros. L'export, lui, sert à travailler avec les documents : il ne se restaure pas.
+
+- **Le fichier n'est pas chiffré.** Il contient tous les documents en clair : garde-le dans un endroit sûr, hors du téléphone.
+- Les scans encore en attente n'y sont pas. L'écran le signale : termine-les d'abord sur l'accueil.
+- Une image déjà introuvable n'empêche pas la sauvegarde. Elle est comptée et signalée.
+- Si tu choisis le fichier d'une ancienne sauvegarde, elle est perdue dès que l'écriture commence, même en cas d'échec ensuite. Choisis plutôt un nouveau nom.
+- La restauration vérifie d'abord tout le fichier, puis demande ton accord. Elle **remplace** toute la bibliothèque, sans fusion. Les scans en attente et un import ou un export en cours sont perdus.
+- i-Scan redémarre pour restaurer. Si la nouvelle bibliothèque ne s'ouvre pas, l'ancienne revient. Prévois assez de place pour les deux.
+- Une sauvegarde faite par une version plus récente de i-Scan est refusée : mets d'abord l'application à jour.
+- La sauvegarde et la vérification continuent en arrière-plan. Android peut montrer une notification pendant ce temps : c'est l'usage de l'autorisation `FOREGROUND_SERVICE_DATA_SYNC`. i-Scan ne demande pas le droit de notifier ; sans lui, le travail se fait quand même.
+
 ## Compiler
 
 Il faut un JDK 21 et le SDK Android avec `platforms;android-37.0` et `build-tools;36.0.0`. Indique le chemin du SDK dans `ANDROID_HOME` ou dans `local.properties`.
@@ -81,7 +94,7 @@ Contrôles lancés par la CI :
 | Dossier | Contenu |
 |---|---|
 | `app` | Assemblage, navigation, thème |
-| `core/*` | Modèles, base, stockage, scanner, OCR, extraction, import, export, composants partagés |
+| `core/*` | Modèles, base, stockage, scanner, OCR, extraction, import, export, sauvegarde, composants partagés |
 | `feature/*` | Un module par écran ou parcours |
 | `build-logic` | Configuration Gradle commune et calcul de la version |
 | `docs` | [Décisions](docs/DECISIONS.md) |

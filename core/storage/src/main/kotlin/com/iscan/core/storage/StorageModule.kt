@@ -4,6 +4,7 @@ import android.content.Context
 import com.iscan.core.model.ExportSettingsRepository
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ImageStore
+import com.iscan.core.model.SettingsFile
 import com.iscan.core.model.SettingsRepository
 import com.iscan.core.model.StorageMonitor
 import dagger.Module
@@ -34,6 +35,11 @@ internal object StorageModule {
         @ApplicationContext context: Context,
         fields: FieldRepository,
     ): ExportSettingsRepository = DataStoreExportSettings(context.settings, fields.observeCustomFields())
+
+    @Provides
+    fun settingsFile(
+        @ApplicationContext context: Context,
+    ): SettingsFile = DataStoreSettingsFile(context)
 
     @Provides
     fun storageMonitor(

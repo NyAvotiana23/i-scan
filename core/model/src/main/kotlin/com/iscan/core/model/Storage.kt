@@ -40,7 +40,7 @@ data class StorageUsage(
     val images: Long,
     /** Texts, values and corrections. */
     val database: Long,
-    /** Work in progress, last export and images set aside: deleted by itself. */
+    /** Work in progress, last export, backup being checked or restored, images set aside: deleted by itself. */
     val temporary: Long,
 )
 
@@ -55,11 +55,20 @@ interface StorageMonitor {
     suspend fun freeBytes(): Long
 }
 
+/** Where the images of the documents are. */
+interface ImageFiles {
+    /** Returns the file of a published image. */
+    fun imageFile(name: String): File
+
+    /** Returns the file of a published thumbnail. */
+    fun thumbnailFile(name: String): File
+}
+
 /** Receives the number of steps done, and whether the last one is new: after an interruption, some already exist. */
 typealias StepListener = suspend (done: Int, isNew: Boolean) -> Unit
 
 /** Image files, used by the repositories. The interface reads files through [ScanImage]. */
-interface ImageStore {
+interface ImageStore : ImageFiles {
     /**
      * Copies every image, then makes them upright and without location.
      *
@@ -102,15 +111,12 @@ interface ImageStore {
         isActive: (BatchId) -> Boolean,
     )
 
+    /** Keeps the files of the images on the phone during [block], even those of the documents being deleted. */
+    suspend fun <T> withoutDeletions(block: suspend () -> T): T
+
     /** Reduces a published image; must only be called once its text has been read. */
     suspend fun reduce(
         name: String,
         quality: ImageQuality,
     ): Outcome<StoredImage, StorageError>
-
-    /** Returns the file of a published image. */
-    fun imageFile(name: String): File
-
-    /** Returns the file of a published thumbnail. */
-    fun thumbnailFile(name: String): File
 }

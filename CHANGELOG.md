@@ -6,8 +6,12 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 ## [1.0.0]
 
+i-Scan sauvegarde et restaure toute ta bibliothèque, et devient plus confortable en paysage et avec TalkBack.
+
 ### Ajouté
 
+- Sauvegarde complète dans un fichier ZIP : documents, images, corrections, champs, réglages, prompts, modèles et numéros.
+- Restauration après vérification complète du fichier. La bibliothèque actuelle reste en place tant que la nouvelle n'est pas ouverte, même si le téléphone s'éteint.
 - Réglages : espace utilisé par les images, les textes et les fichiers temporaires, données techniques envoyées par ML Kit, et licences des bibliothèques.
 
 ### Corrigé

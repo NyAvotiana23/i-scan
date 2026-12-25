@@ -21,6 +21,7 @@ android {
 
 dependencies {
     // Their Hilt modules are only found if the application sees them.
+    implementation(project(":core:backup"))
     implementation(project(":core:database"))
     implementation(project(":core:export"))
     implementation(project(":core:importer"))

@@ -156,7 +156,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
 - **Licences :** la liste vient du plugin Gradle de Google `oss-licenses-plugin`, à partir des bibliothèques réellement placées dans l'APK, y compris celles que contiennent ML Kit et les services Google Play. Seule une version release la contient ; un build debug affiche un texte de remplacement. Le plugin ne lit pas les POM parents : `libphonenumber` et `listenablefuture` sont ajoutés à la main dans `Licenses.kt`, comme les icônes Material Symbols. Son écran tout prêt n'est pas utilisé : il ajouterait une bibliothèque et un autre style.
-- **Espace utilisé :** les images mises de côté, le travail en cours et le dernier export comptent comme fichiers temporaires, car ils s'effacent tout seuls.
+- **Espace utilisé :** les images mises de côté, le travail en cours, le dernier export et une sauvegarde en cours de vérification ou de restauration comptent comme fichiers temporaires.
 - **Accessibilité :** les visites en images passent les écrans principaux aux contrôles du scanner d'accessibilité de Google (noms, cibles, contrastes), en clair, en sombre, en police 200 % et en paysage. Une erreur fait échouer la CI. Les avertissements sont dans les captures publiées.
 - **Actions du bas :** elles prennent au plus la moitié de la fenêtre, puis défilent. En paysage, elles cacheraient sinon le contenu ; elles laissent même leur place au champ tant que le clavier est ouvert.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
@@ -185,3 +185,19 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
 - **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
 - **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.
+
+## Sauvegarde et restauration
+
+- **Un module `:core:backup`** en plus de ceux du PRD : il ne connaît la base, les images et les réglages que par des interfaces.
+- **Bascule au démarrage :** après la confirmation, i-Scan écrit une demande, se ferme et se rouvre. Les fichiers sont déplacés avant que quoi que ce soit ait ouvert la base. Aucune lecture, aucun import, export ou nettoyage ne peut donc tourner pendant le remplacement.
+- **Coupure :** chaque groupe de déplacements est suivi d'une étape écrite sur le disque, et le démarrage suivant reprend là. L'ancienne bibliothèque n'est supprimée qu'après l'ouverture de la nouvelle. Si l'application s'arrête pendant cette ouverture, l'ancienne revient.
+- **Accès aux fichiers de l'utilisateur :** les permissions durables de l'ancienne bibliothèque sont rendues après l'ouverture de la nouvelle. Un export en cours d'enregistrement se termine avant la fermeture : son journal part avec l'ancienne bibliothèque, donc plus rien n'effacerait un fichier coupé.
+- **Ce qui part avec l'ancienne bibliothèque :** les scans en attente, l'import préparé ou en cours, l'export en cours, les travaux de WorkManager et le cache. Un import commencé dans la bibliothèque sauvegardée n'est pas repris : ses fichiers ne sont plus lisibles.
+- **Copie de la base :** `VACUUM INTO`, donc une seule transaction. Les images supprimées pendant la sauvegarde ne quittent le disque qu'à la fin.
+- **Manifeste en dernier :** le ZIP s'écrit d'une traite, même vers un stockage en ligne, et un fichier coupé n'a pas de manifeste.
+- **Fichier non fiable :** seuls les noms attendus sont écrits, tout est mesuré et comparé au manifeste, et la base doit avoir exactement les tables et les déclencheurs de l'application. Chaque document est relu avant la confirmation.
+- **Image déjà perdue :** elle n'empêche pas la sauvegarde. Elle est comptée et signalée.
+- **Durée :** Android arrête un travail ordinaire après environ 10 minutes, et chaque essai repart du début. La sauvegarde et la vérification passent donc au premier plan (type `dataSync`, notification discrète). L'autorisation de notifier n'est pas demandée : le service tourne sans elle. Si Android refuse le premier plan, le travail continue comme avant, avec 3 essais. L'export reste un travail ordinaire.
+- **Remplacer une ancienne sauvegarde :** le journal note le début de l'écriture. Avant, un échec ou une annulation laisse le fichier choisi intact.
+- **Téléphone plein pendant la bascule :** l'étape est le nom d'un fichier vide, donc la changer ne demande pas de place, et 1 Mo est réservé à la confirmation. Si un déplacement échoue malgré tout, l'ancienne bibliothèque revient et l'accueil l'annonce. Si même ce retour échoue, l'application s'arrête au lieu d'ouvrir une bibliothèque incomplète, et réessaie au prochain démarrage.
+- **Limites du fichier :** 150 000 fichiers et un manifeste de 32 Mo, soit 75 000 images avec leurs miniatures.

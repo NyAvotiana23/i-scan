@@ -31,6 +31,7 @@ import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
 import com.iscan.feature.settings.CustomFieldRoute
 import com.iscan.feature.settings.LicenseFiles
+import com.iscan.feature.settings.RestoreResult
 import com.iscan.feature.settings.SettingsLinks
 import com.iscan.feature.settings.SettingsRoute
 import com.iscan.feature.settings.settingsScreens
@@ -70,6 +71,7 @@ fun IScanNavHost() {
         )
         managementScreens(navController, back, open)
     }
+    RestoreResult()
 }
 
 private fun NavGraphBuilder.managementScreens(

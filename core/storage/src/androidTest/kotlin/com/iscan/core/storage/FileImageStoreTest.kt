@@ -188,6 +188,26 @@ class FileImageStoreTest {
             }
         }
 
+    /** The backup being written still needs the images of the documents deleted in the meantime. */
+    @Test
+    fun aDeletionWaitsForTheEndOfTheBackup() =
+        runTest {
+            val batch = batch(jpeg("a.jpg", 100, 50))
+            assertTrue(store.publish(prepare(batch)))
+            store.forget(batch.id, keepImages = false)
+            val name = batch.images.single().name
+
+            store.withoutDeletions {
+                store.delete(listOf(name))
+                store.clean(emptySet()) { false }
+                assertTrue(store.imageFile(name).exists())
+                assertTrue(store.thumbnailFile(name).exists())
+            }
+
+            assertFalse(store.imageFile(name).exists())
+            assertFalse(store.thumbnailFile(name).exists())
+        }
+
     @Test
     fun aGoodImageThatCannotBeDecodedIsTriedAgainThenSetAside() =
         runTest {
@@ -311,7 +331,10 @@ class FileImageStoreTest {
             val before = monitor.usage()
             File(context.cacheDir, "left-over").writeBytes(ByteArray(500))
             context.getDatabasePath("test.db").apply { parentFile?.mkdirs() }.writeBytes(ByteArray(300))
-            assertEquals(before.temporary + 500, monitor.usage().temporary)
+            val restored = File(context.filesDir, "restore").apply { mkdirs() }
+            File(restored, "library").writeBytes(ByteArray(200))
+            assertEquals(before.temporary + 700, monitor.usage().temporary)
+            restored.deleteRecursively()
             assertEquals(before.database + 300, monitor.usage().database)
             assertTrue(monitor.freeBytes() > 0)
         }

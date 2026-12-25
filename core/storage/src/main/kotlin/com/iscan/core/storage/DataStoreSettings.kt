@@ -20,9 +20,11 @@ import java.io.IOException
 private val PHONE_REGION = stringPreferencesKey("phone_region")
 private val LABEL_LENGTH = intPreferencesKey("label_length")
 
+internal const val SETTINGS_NAME = "settings"
+
 /** A damaged file gives the default settings: they must never prevent from opening the documents. */
 internal val Context.settings by preferencesDataStore(
-    name = "settings",
+    name = SETTINGS_NAME,
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
@@ -38,12 +40,8 @@ internal class DataStoreSettings(
     override val reading: Flow<ReadingSettings> =
         store
             .readSafely()
-            .map { saved ->
-                ReadingSettings(
-                    phoneRegion = saved[PHONE_REGION] ?: ReadingSettings.DEFAULT_PHONE_REGION,
-                    labelLength = saved[LABEL_LENGTH] ?: ReadingSettings.DEFAULT_LABEL_LENGTH,
-                )
-            }.distinctUntilChanged()
+            .map { it.toReadingSettings() }
+            .distinctUntilChanged()
 
     override suspend fun setPhoneRegion(region: String) {
         store.edit { it[PHONE_REGION] = region.uppercase() }
@@ -53,3 +51,9 @@ internal class DataStoreSettings(
         store.edit { it[LABEL_LENGTH] = length.coerceIn(ReadingSettings.LABEL_LENGTHS) }
     }
 }
+
+internal fun Preferences.toReadingSettings() =
+    ReadingSettings(
+        phoneRegion = this[PHONE_REGION] ?: ReadingSettings.DEFAULT_PHONE_REGION,
+        labelLength = this[LABEL_LENGTH] ?: ReadingSettings.DEFAULT_LABEL_LENGTH,
+    )

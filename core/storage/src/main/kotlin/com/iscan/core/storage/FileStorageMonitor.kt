@@ -12,6 +12,11 @@ internal class FileStorageMonitor(
 ) : StorageMonitor {
     private val folders = ImageFolders(context)
 
+    /** The last two are those of `:core:backup`: a whole library, checked or being replaced, can be in « restore ». */
+    private val temporaryFolders =
+        listOf(folders.staging, folders.quarantine, context.cacheDir) +
+            listOf("backup", "restore").map { File(context.filesDir, it) }
+
     override suspend fun hasSpaceForScan(): Boolean =
         withContext(Dispatchers.IO) {
             folders.purgeQuarantine()
@@ -24,7 +29,7 @@ internal class FileStorageMonitor(
                 images = sizeOf(folders.images, folders.thumbnails),
                 // The whole folder: SQLite writes other files next to the database.
                 database = sizeOf(context.getDatabasePath("any").parentFile),
-                temporary = sizeOf(folders.staging, folders.quarantine, context.cacheDir),
+                temporary = temporaryFolders.sumOf { sizeOf(it) },
             )
         }
 

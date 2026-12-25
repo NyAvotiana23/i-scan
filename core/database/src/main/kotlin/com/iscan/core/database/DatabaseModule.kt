@@ -12,6 +12,7 @@ import com.iscan.core.model.ExportPresetRepository
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ImportStore
+import com.iscan.core.model.LibraryDatabase
 import com.iscan.core.model.OcrTaskStore
 import com.iscan.core.model.PromptRepository
 import com.iscan.core.model.ScanRecovery
@@ -71,6 +72,9 @@ internal interface DatabaseModule {
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface ExportDataModule {
+    @Binds
+    fun libraryDatabase(library: RoomLibraryDatabase): LibraryDatabase
+
     @Binds
     fun exportStore(store: RoomExportStore): ExportStore
 

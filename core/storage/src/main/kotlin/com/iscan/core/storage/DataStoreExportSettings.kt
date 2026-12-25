@@ -26,12 +26,8 @@ internal class DataStoreExportSettings(
     override val settings: Flow<ExportSettings> =
         store
             .readSafely()
-            .map { saved ->
-                ExportSettings(
-                    columns = saved[COLUMNS]?.let(::exportColumnsOf),
-                    documentsPerLot = saved[DOCUMENTS_PER_LOT] ?: ExportSettings.DEFAULT_DOCUMENTS_PER_LOT,
-                )
-            }.distinctUntilChanged()
+            .map { it.toExportSettings() }
+            .distinctUntilChanged()
 
     override val customFields: Flow<List<ExportField>> =
         fields.map { all -> all.map { ExportField(ExportColumn.Custom(it.id), it.name) } }
@@ -51,3 +47,9 @@ internal class DataStoreExportSettings(
         store.edit { it[DOCUMENTS_PER_LOT] = count.coerceIn(ExportSettings.DOCUMENTS_PER_LOT_RANGE) }
     }
 }
+
+internal fun Preferences.toExportSettings() =
+    ExportSettings(
+        columns = this[COLUMNS]?.let(::exportColumnsOf),
+        documentsPerLot = this[DOCUMENTS_PER_LOT] ?: ExportSettings.DEFAULT_DOCUMENTS_PER_LOT,
+    )

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="backup_channel">Sauvegarde et restauration</string>
+    <string name="backup_saving">Sauvegarde en cours…</string>
+    <string name="backup_checking">Vérification du fichier…</string>
+</resources>

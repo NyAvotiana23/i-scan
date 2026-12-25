@@ -19,8 +19,9 @@ internal suspend fun <T, E> IScanDatabase.writeSafely(
     try {
         withWriteTransaction { block() }
     } catch (e: SQLException) {
-        val isFull = e.message.orEmpty().startsWith(FULL_MESSAGE)
         // Only the kind of failure: its message could contain what is being saved.
         Log.w(TAG, "Transaction cancelled: ${e.javaClass.simpleName}")
-        Outcome.Failure(onFailure(if (isFull) StorageError.NOT_ENOUGH_SPACE else StorageError.WRITE_FAILED))
+        Outcome.Failure(onFailure(if (e.isFullPhone()) StorageError.NOT_ENOUGH_SPACE else StorageError.WRITE_FAILED))
     }
+
+internal fun SQLException.isFullPhone(): Boolean = message.orEmpty().startsWith(FULL_MESSAGE)

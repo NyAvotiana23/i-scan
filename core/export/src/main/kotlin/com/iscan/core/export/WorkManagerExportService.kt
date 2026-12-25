@@ -45,6 +45,9 @@ class WorkManagerExportService
         /** One request at a time. A request goes to its end even if its screen is closed. */
         private val requests = Mutex()
 
+        /** Held while the files are copied to the place chosen by the user. */
+        private val saving = Mutex()
+
         override val state: StateFlow<ExportState> =
             journal.state.stateIn(
                 CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -100,9 +103,11 @@ class WorkManagerExportService
             return if (files == null || files.sumOf { it.length() } != export.result.totalBytes) {
                 Outcome.Failure(ExportError.FILES_LOST)
             } else {
-                saver.save(export.id, files, destination)
+                saving.withLock { saver.save(export.id, files, destination) }
             }
         }
+
+        override suspend fun awaitSaving() = saving.withLock { }
 
         override suspend fun markShared() =
             request {

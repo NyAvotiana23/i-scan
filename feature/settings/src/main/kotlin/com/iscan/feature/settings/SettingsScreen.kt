@@ -35,6 +35,7 @@ private const val LABEL_STEP = 5
 internal fun SettingsScreen(
     onBack: () -> Unit,
     onFields: () -> Unit,
+    onBackup: () -> Unit,
     onLicenses: () -> Unit,
     links: SettingsLinks,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -64,6 +65,12 @@ internal fun SettingsScreen(
                 LabelLength(settings.labelLength, viewModel::setLabelLength)
                 HorizontalDivider()
                 ExportRows(links)
+                HorizontalDivider()
+                LinkRow(
+                    title = stringResource(R.string.settings_backup),
+                    help = stringResource(R.string.settings_backup_help),
+                    onClick = onBackup,
+                )
                 HorizontalDivider()
                 AboutRows(onLicenses)
             }

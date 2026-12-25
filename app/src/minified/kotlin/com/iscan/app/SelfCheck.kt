@@ -91,8 +91,11 @@ class SelfCheck : Instrumentation() {
         fun prompts(): PromptRepository
     }
 
+    private var isAfterRestore = false
+
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        isAfterRestore = arguments?.containsKey("restored") == true
         start()
     }
 
@@ -101,23 +104,33 @@ class SelfCheck : Instrumentation() {
         // Any failure, of any kind, must reach the output read by the CI.
         val result = runCatching { check() }
         result.exceptionOrNull()?.let { Log.e(TAG, "Failed", it) }
-        val message = result.fold({ "SELF_CHECK_OK, scanner: $it" }, { "SELF_CHECK_FAILED: $it" })
-        finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, message) })
+        finish(Activity.RESULT_OK, report(result.fold({ "SELF_CHECK_OK, $it" }, { "SELF_CHECK_FAILED: $it" })))
     }
 
-    /** Returns how the preparation of the scanner ended. */
+    private fun report(message: String) = Bundle().apply { putString(REPORT_KEY_STREAMRESULT, "$message\n") }
+
+    /** Returns what was checked. The first run does not return: it restores a backup, which closes the application. */
     private fun check(): String {
         val intent = Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val activity = startActivitySync(intent)
         val dependencies = EntryPointAccessors.fromApplication<Dependencies>(targetContext.applicationContext)
+        val restore = EntryPointAccessors.fromApplication<RestoreDependencies>(targetContext.applicationContext)
         return runBlocking {
             withTimeout(5.minutes) {
+                if (isAfterRestore) {
+                    restore.checkRestored(targetContext)
+                    return@withTimeout "library restored"
+                }
                 checkLicenses()
                 val card = drawCard(targetContext)
                 dependencies.checkReading(card)
                 dependencies.checkImport(card)
                 dependencies.checkExport()
-                dependencies.checkScanner(activity)
+                val scanner = dependencies.checkScanner(activity)
+                restore.requestRestore(targetContext, card) {
+                    sendStatus(0, report("RESTORE_REQUESTED, scanner: $scanner"))
+                }
+                error("The application should have been closed")
             }
         }
     }
@@ -189,7 +202,7 @@ class SelfCheck : Instrumentation() {
             val csv = zip.getInputStream(zip.getEntry("resultats.csv")).use { it.readBytes().decodeToString() }
             check(PHONE in csv) { "No phone in $csv" }
         }
-        exportService().dismiss()
+        // Not dismissed: the restoration must forget it.
     }
 
     private suspend fun Dependencies.checkScanner(activity: Activity): String {
