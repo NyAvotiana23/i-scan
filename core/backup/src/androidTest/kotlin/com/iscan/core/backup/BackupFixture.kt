@@ -10,6 +10,7 @@ import com.iscan.core.model.LibraryDatabase
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SettingsFile
 import com.iscan.core.model.StorageMonitor
+import com.iscan.core.model.StorageUsage
 import java.io.File
 import java.lang.reflect.Proxy
 
@@ -71,7 +72,7 @@ internal class BackupFixture {
         object : StorageMonitor {
             override suspend fun hasSpaceForScan() = true
 
-            override suspend fun usedBytes() = 0L
+            override suspend fun usage() = StorageUsage(images = 0, database = 0, temporary = 0)
 
             override suspend fun freeBytes() = free
         }
