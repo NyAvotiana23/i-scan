@@ -94,8 +94,8 @@ jobs:
           script: |
             adb shell settings put global hide_error_dialogs 1
             sh .github/scripts/check-minified.sh
-            sh .github/scripts/measure.sh
             ./gradlew connectedDebugAndroidTest --continue
+            sh .github/scripts/measure.sh
 
       - name: Publier les captures d'écran
         if: ${{ !cancelled() }}

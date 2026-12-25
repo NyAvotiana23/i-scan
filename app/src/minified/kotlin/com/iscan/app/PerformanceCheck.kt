@@ -68,7 +68,15 @@ class PerformanceCheck : Instrumentation() {
                     measureTimedValue { documents().create(category.id, listOf(ImageUri(card.toUri().toString()))) }
                 check(saved is Outcome.Success) { "Not saved: $saved" }
                 last = saved.value.documentId
-                val (_, reading) = measureTimedValue { awaitText(last) }
+                val (content, reading) = measureTimedValue { awaitText(last) }
+                val codes =
+                    content
+                        ?.parts
+                        .orEmpty()
+                        .flatMap { it.images }
+                        .flatMap { it.codes }
+                        .map { it.content }
+                check(codes == listOf(QR_CONTENT)) { "Codes $codes" }
                 "${saving.inWholeMilliseconds}+${reading.inWholeMilliseconds}"
             }
         // The reduction of the image comes after its text: its file must be the final one.
@@ -102,6 +110,7 @@ class PerformanceCheck : Instrumentation() {
             drawColor(Color.WHITE)
             listOf("Menuiserie Dupont", "Portes et escaliers $number", "01 23 45 67 89", "contact@exemple.fr")
                 .forEachIndexed { index, line -> drawText(line, TEXT_SIZE, TEXT_SIZE * 2 * (index + 1), text) }
+            drawBitmap(loadCode(context), CARD_WIDTH / 2f, CARD_HEIGHT / 2f, null)
         }
         return File(context.cacheDir, "card-$number.jpg").also { file ->
             file.outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 90, it) }

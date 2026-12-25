@@ -58,7 +58,7 @@ private const val TAG = "SelfCheck"
 private val PROVIDED_CATEGORIES = setOf("carte", "flyer", "livre")
 private const val PHONE = "01 23 45 67 89"
 private const val REDUCED_WIDTH = 3_000
-private const val QR_CONTENT = "https://exemple.fr/salon"
+internal const val QR_CONTENT = "https://exemple.fr/salon"
 
 /**
  * Checks the application as R8 leaves it: start, database, recognition, codes, values, search and scanner.
@@ -127,6 +127,8 @@ class SelfCheck : Instrumentation() {
         val index = targetContext.resources.openRawResource(R.raw.third_party_license_metadata)
         val names = index.use { it.readBytes().decodeToString() }
         check("text-recognition" in names && "play-services-mlkit-document-scanner" in names) { "Licenses $names" }
+        // The settings replace the texts of these two, by name.
+        check("RE2/J" in names && "Preferences External Protobuf" in names) { "Renamed licenses $names" }
     }
 
     private suspend fun Dependencies.checkReading(card: File) {
@@ -228,7 +230,7 @@ class SelfCheck : Instrumentation() {
     /** A card with readable text and a QR code, larger than the limit of the category to be reduced as well. */
     private fun drawCard(context: Context): File {
         val card = createBitmap(width = 3_400, height = 2_000)
-        val code = checkNotNull(BitmapFactory.decodeResource(context.resources, R.raw.self_check_qr, unscaled()))
+        val code = loadCode(context)
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 160f }
         Canvas(card).apply {
             drawColor(Color.WHITE)
@@ -240,6 +242,10 @@ class SelfCheck : Instrumentation() {
             file.outputStream().use { card.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         }
     }
+}
 
-    private fun unscaled() = BitmapFactory.Options().apply { inScaled = false }
+/** A QR code that holds [QR_CONTENT]. */
+internal fun loadCode(context: Context): Bitmap {
+    val unscaled = BitmapFactory.Options().apply { inScaled = false }
+    return checkNotNull(BitmapFactory.decodeResource(context.resources, R.raw.self_check_qr, unscaled))
 }

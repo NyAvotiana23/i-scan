@@ -60,5 +60,6 @@ scrolling() {
 # Un tube cache les échecs. La lecture du texte et des codes doit marcher sans réseau.
 grep -q "^enabled" $OUT
 grep -q "OCR_CARD_MS" $OUT
+grep -q "SEARCH_1000_MS" $OUT
 # La dernière mesure prouve que toutes ont été faites.
 grep -q "Fil principal" $OUT
