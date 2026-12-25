@@ -2,13 +2,19 @@
 
 Application Android pour scanner des cartes de visite, des flyers et des livres de salon, en extraire le texte sur le téléphone, puis exporter le tout dans un ZIP structuré.
 
-- Tout reste sur le téléphone : ni compte, ni serveur, ni synchronisation.
+- Les documents restent sur le téléphone : ni compte, ni serveur, ni synchronisation.
 - L'OCR et la lecture des QR codes fonctionnent hors ligne.
 - Les recherches sur les entreprises se font **en dehors** de l'application, à partir de l'export.
 
-> **État :** la version 0.5.0 scanne ou importe les documents, lit leur texte, permet de corriger le résultat et l'exporte. La sauvegarde arrive dans une version suivante, voir [CHANGELOG.md](CHANGELOG.md).
+Les versions publiées et leurs nouveautés sont dans [CHANGELOG.md](CHANGELOG.md).
 
 Android 8.0 (API 26) ou plus récent, sur un téléphone ARM.
+
+| Accueil | Scan enregistré | Lecture | Correction | Export |
+|---|---|---|---|---|
+| ![Liste des documents](docs/images/accueil.webp) | ![Confirmation après un scan](docs/images/confirmation.webp) | ![Champs reconnus sur une carte](docs/images/detail.webp) | ![Choix du champ pour une ligne de texte](docs/images/correction.webp) | ![Choix de l'export](docs/images/export.webp) |
+
+Ces captures viennent des tests automatiques. Les entreprises sont inventées.
 
 ## Lecture automatique
 
