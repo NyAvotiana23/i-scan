@@ -67,4 +67,50 @@
     <string name="settings_apply_title">Appliquer aux documents existants ?</string>
     <string name="settings_apply_now">Appliquer</string>
     <string name="settings_apply_later">Plus tard</string>
+
+    <string name="settings_backup">Sauvegarde et restauration</string>
+    <string name="settings_backup_help">Tous les documents dans un fichier, à garder hors du téléphone.</string>
+    <string name="settings_backup_save_title">Sauvegarder</string>
+    <string name="settings_backup_save_help">Un fichier ZIP avec les documents, les images, les textes, les corrections et les réglages. Il sert à les retrouver sur ce téléphone ou sur un autre. Pour travailler avec vos documents, utilisez l’export.</string>
+    <string name="settings_backup_clear_text">Attention : ce fichier contient tous vos documents en clair, sans mot de passe. Rangez-le dans un endroit sûr.</string>
+    <string name="settings_backup_save">Sauvegarder</string>
+    <string name="settings_backup_file_name">i-scan-sauvegarde-%1$s.zip</string>
+    <string name="settings_backup_restore_title">Restaurer</string>
+    <string name="settings_backup_restore_help">Le fichier est d’abord vérifié. Rien n’est remplacé sans votre accord.</string>
+    <string name="settings_backup_choose">Choisir une sauvegarde</string>
+    <string name="settings_backup_saving">Sauvegarde en cours…</string>
+    <string name="settings_backup_checking">Vérification du fichier…</string>
+    <string name="settings_backup_background">Vous pouvez continuer à utiliser i-Scan.</string>
+    <string name="settings_backup_cancel">Annuler</string>
+    <string name="settings_backup_saved">Sauvegarde enregistrée.</string>
+    <string name="settings_backup_restored">Vos documents ont été restaurés.</string>
+    <string name="settings_backup_done">Terminer</string>
+    <string name="settings_backup_ready">Sauvegarde valide</string>
+    <string name="settings_backup_summary">%1$s : %2$s, %3$s</string>
+    <plurals name="settings_backup_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <plurals name="settings_backup_images">
+        <item quantity="one">%1$d image</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
+    <plurals name="settings_backup_missing">
+        <item quantity="one">%1$d image était déjà introuvable et n’est pas dans la sauvegarde.</item>
+        <item quantity="other">%1$d images étaient déjà introuvables et ne sont pas dans la sauvegarde.</item>
+    </plurals>
+    <string name="settings_backup_restore">Restaurer</string>
+    <string name="settings_backup_restarting">Redémarrage…</string>
+    <string name="settings_backup_confirm_title">Remplacer toute la bibliothèque ?</string>
+    <string name="settings_backup_confirm_message">Dans i-Scan : %1$s. Dans la sauvegarde : %2$s.\n\nTout ce qui est dans i-Scan sera supprimé et remplacé : documents, images, corrections, catégories, champs, prompts, modèles d’export et réglages. Les scans en attente et un import ou un export en cours seront perdus aussi.\n\ni-Scan redémarrera.</string>
+    <string name="settings_backup_replace">Tout remplacer</string>
+    <string name="settings_backup_no_picker">Ce téléphone n’a pas d’application pour choisir un fichier.</string>
+    <string name="settings_backup_error_space">Il n’y a pas assez de place. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_write">Le fichier n’a pas pu être enregistré. Essayez à un autre endroit. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_read">Le fichier n’a pas pu être lu jusqu’au bout. Copiez-le sur le téléphone, puis réessayez. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_other_file">Ce fichier n’est pas une sauvegarde de i-Scan. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_damaged">Cette sauvegarde est incomplète ou abîmée. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_recent">Cette sauvegarde vient d’une version plus récente de i-Scan. Mettez i-Scan à jour, puis réessayez. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_interrupted">Android a interrompu l’opération plusieurs fois. Gardez i-Scan ouvert et réessayez. Vos documents n’ont pas changé.</string>
+    <string name="settings_backup_error_reverted">La sauvegarde n’a pas pu être ouverte. Vos documents d’avant sont de retour.</string>
 </resources>

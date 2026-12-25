@@ -13,6 +13,7 @@ import com.iscan.core.model.StagingFailure
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,6 +34,10 @@ internal class FileImageStore(
 
     /** An image being reduced must neither be deleted nor come back once deleted. */
     private val published = Mutex()
+
+    /** Guarded by [published]. */
+    private var keepers = 0
+    private val postponed = mutableSetOf<String>()
 
     override suspend fun prepare(batch: ImageBatch): Outcome<PreparedBatch, StagingFailure> =
         withContext(Dispatchers.IO) {
@@ -102,10 +107,29 @@ internal class FileImageStore(
 
     override suspend fun delete(names: Collection<String>) =
         withContext(Dispatchers.IO) {
-            published.withLock {
-                names.forEach { name -> listOf(imageFile(name), thumbnailFile(name)).forEach { it.deleteOrLog() } }
+            published.withLock { if (keepers > 0) postponed += names else deleteNow(names) }
+        }
+
+    private fun deleteNow(names: Collection<String>) =
+        names.forEach { name -> listOf(imageFile(name), thumbnailFile(name)).forEach { it.deleteOrLog() } }
+
+    override suspend fun <T> withoutDeletions(block: suspend () -> T): T {
+        published.withLock { keepers++ }
+        try {
+            return block()
+        } finally {
+            // If the application is closed before, the cleaning at startup finds these files.
+            withContext(NonCancellable + Dispatchers.IO) {
+                published.withLock {
+                    keepers--
+                    if (keepers == 0) {
+                        deleteNow(postponed)
+                        postponed.clear()
+                    }
+                }
             }
         }
+    }
 
     override suspend fun clean(
         referencedNames: Set<String>,
@@ -114,6 +138,8 @@ internal class FileImageStore(
         val expected = referencedNames + stagedBatches().flatMap { it.batch?.images.orEmpty() }.map { it.name }
         withContext(Dispatchers.IO) {
             published.withLock {
+                // A file that no document mentions any more may still be needed. The next start will clean.
+                if (keepers > 0) return@withLock
                 val result =
                     folders.attempt {
                         folders.create()

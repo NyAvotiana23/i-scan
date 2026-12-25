@@ -86,6 +86,9 @@ interface ImageStore {
         isActive: (BatchId) -> Boolean,
     )
 
+    /** Keeps the files of the images on the phone during [block], even those of the documents being deleted. */
+    suspend fun <T> withoutDeletions(block: suspend () -> T): T
+
     /** Reduces a published image; must only be called once its text has been read. */
     suspend fun reduce(
         name: String,

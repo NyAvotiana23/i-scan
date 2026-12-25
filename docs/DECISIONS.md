@@ -166,3 +166,15 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
 - **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
 - **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.
+
+## Sauvegarde et restauration
+
+- **Un module `:core:backup`** en plus de ceux du PRD : il ne connaît la base, les images et les réglages que par des interfaces.
+- **Bascule au démarrage :** après la confirmation, i-Scan écrit une demande, se ferme et se rouvre. Les fichiers sont déplacés avant que quoi que ce soit ait ouvert la base. Aucune lecture, aucun import, export ou nettoyage ne peut donc tourner pendant le remplacement.
+- **Coupure :** chaque groupe de déplacements est suivi d'une étape écrite sur le disque, et le démarrage suivant reprend là. L'ancienne bibliothèque n'est supprimée qu'après l'ouverture de la nouvelle. Si l'application s'arrête pendant cette ouverture, l'ancienne revient.
+- **Ce qui part avec l'ancienne bibliothèque :** les scans en attente, l'import et l'export en cours, les travaux de WorkManager et le cache. Un import commencé dans la bibliothèque sauvegardée n'est pas repris : ses fichiers ne sont plus lisibles.
+- **Copie de la base :** `VACUUM INTO`, donc une seule transaction. Les images supprimées pendant la sauvegarde ne quittent le disque qu'à la fin.
+- **Manifeste en dernier :** le ZIP s'écrit d'une traite, même vers un stockage en ligne, et un fichier coupé n'a pas de manifeste.
+- **Fichier non fiable :** seuls les noms attendus sont écrits, tout est mesuré et comparé au manifeste, et la base doit avoir exactement les tables et les déclencheurs de l'application. Chaque document est relu avant la confirmation.
+- **Image déjà perdue :** elle n'empêche pas la sauvegarde. Elle est comptée et signalée.
+- **Durée :** Android arrête un travail après environ 10 minutes. Après 3 essais, l'échec est affiché. Une très grande bibliothèque sur un stockage lent peut demander un service au premier plan.

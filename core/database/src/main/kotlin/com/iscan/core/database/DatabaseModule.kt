@@ -12,6 +12,7 @@ import com.iscan.core.model.ExportPresetRepository
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ImportStore
+import com.iscan.core.model.LibraryDatabase
 import com.iscan.core.model.OcrTaskStore
 import com.iscan.core.model.PromptRepository
 import com.iscan.core.model.ScanRecovery
@@ -55,6 +56,9 @@ internal interface DatabaseModule {
 
     @Binds
     fun ocrTaskStore(store: RoomOcrTaskStore): OcrTaskStore
+
+    @Binds
+    fun libraryDatabase(library: RoomLibraryDatabase): LibraryDatabase
 
     @Binds
     fun importStore(store: RoomImportStore): ImportStore
