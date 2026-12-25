@@ -46,7 +46,7 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 
 - **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
 - **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots, mais une interruption les garde.
-- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier.
+- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier. WorkManager arrête un travail après 10 minutes : l'émulateur de la CI écrit environ 155 Mo/s (1,2 Go en 7,2 à 7,7 s, images déjà lues), soit plus de 90 Go. Pas de service de premier plan pour l'instant ; un téléphone lent reste à mesurer.
 - **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
 - **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
 - **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
