@@ -26,7 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -114,11 +117,16 @@ internal fun ProgressContent(
     ) {
         Text(
             text = title,
-            modifier = Modifier.semantics { heading() },
+            modifier =
+                Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        // The text below already says it to TalkBack.
+        LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().clearAndSetSemantics { })
         Text(detail, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         if (note != null) HelpText(note)
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -133,10 +134,12 @@ private fun CaptureProgress(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val percent = (state as? CaptureState.Downloading)?.percent
+            // The texts below already say it to TalkBack.
+            val circle = Modifier.clearAndSetSemantics { }
             if (percent == null) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(circle)
             } else {
-                CircularProgressIndicator(progress = { percent / PERCENT })
+                CircularProgressIndicator({ percent / PERCENT }, circle)
                 Text(stringResource(R.string.scan_downloading_percent, percent))
             }
             ProgressText(state)

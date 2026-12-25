@@ -23,6 +23,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ internal fun DocumentRow(
                 .background(background)
                 .combinedClickable(
                     onClickLabel = if (isSelecting) toggleLabel else stringResource(R.string.library_open),
+                    role = Role.Button,
                     onLongClickLabel = toggleLabel,
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

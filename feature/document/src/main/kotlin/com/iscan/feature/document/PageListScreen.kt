@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.Document
@@ -101,7 +102,11 @@ private fun PageCell(
         modifier =
             Modifier
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = stringResource(R.string.document_open_page), onClick = onOpen),
+                .clickable(
+                    onClickLabel = stringResource(R.string.document_open_page),
+                    role = Role.Button,
+                    onClick = onOpen,
+                ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Thumbnail(

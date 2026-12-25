@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,11 @@ internal fun FieldSection(
                 actions = actions,
                 modifier =
                     if (isCorrecting) {
-                        Modifier.clickable(onClickLabel = stringResource(R.string.document_correct), onClick = edit)
+                        Modifier.clickable(
+                            onClickLabel = stringResource(R.string.document_correct),
+                            role = Role.Button,
+                            onClick = edit,
+                        )
                     } else {
                         Modifier
                     },
