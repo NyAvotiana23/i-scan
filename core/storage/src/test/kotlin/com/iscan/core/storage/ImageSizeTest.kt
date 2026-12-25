@@ -31,6 +31,12 @@ class ImageSizeTest {
     }
 
     @Test
+    fun aLargePhotoKeepsMoreThanAnyReduction() {
+        assertEquals(ImageSize(4_000, 3_000), ImageSize(4_000, 3_000).fitInPixels(ImageConfig.MAX_DECODED_PIXELS))
+        assertEquals(ImageSize(4_898, 3_265), ImageSize(5_472, 3_648).fitInPixels(ImageConfig.MAX_DECODED_PIXELS))
+    }
+
+    @Test
     fun qualitiesFollowTheSpecification() {
         assertEquals(ImageConfig.Reduction(2_000, 75), ImageConfig.reductionFor(ImageQuality.LIGHT))
         assertEquals(ImageConfig.Reduction(3_000, 85), ImageConfig.reductionFor(ImageQuality.STANDARD))

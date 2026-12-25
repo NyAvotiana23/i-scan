@@ -5,6 +5,7 @@ import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Document
 import com.iscan.core.model.DocumentReference
 import com.iscan.core.model.DocumentSummary
+import com.iscan.core.model.ImageOrigin
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Organization
@@ -12,6 +13,7 @@ import com.iscan.core.model.Part
 import com.iscan.core.model.ScanImage
 import com.iscan.core.model.documentCode
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -75,7 +77,15 @@ private fun ScanImageEntity.toModel(store: ImageStore): ScanImage =
         heightPx = heightPx,
         source = source,
         ocrStatus = ocrStatus,
+        origin = origin(),
     )
+
+private fun ScanImageEntity.origin(): ImageOrigin? =
+    if (originName == null || originSha256 == null) {
+        null
+    } else {
+        ImageOrigin(originName, originDate?.let(OffsetDateTime::parse), originSha256)
+    }
 
 internal fun DocumentReferenceRow.toModel() = DocumentReference(id, documentCode(prefix, number))
 

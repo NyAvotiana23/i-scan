@@ -7,10 +7,11 @@ import kotlinx.serialization.Serializable
 fun NavGraphBuilder.libraryScreen(
     onScan: () -> Unit,
     onDocument: (Long) -> Unit,
+    onImport: () -> Unit,
     onCategories: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onCategories, onSettings) }
+    composable<LibraryRoute> { LibraryScreen(onScan, onDocument, onImport, onCategories, onSettings) }
 }
 
 @Serializable

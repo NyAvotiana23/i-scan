@@ -37,6 +37,7 @@ internal class RoomScanRecovery
 
         override suspend fun resumeAtStartup() {
             resume(isForced = false) { true }
+            forgetEndedImports()
             transaction.clean()
         }
 
@@ -67,7 +68,12 @@ internal class RoomScanRecovery
             isWanted: (BatchId) -> Boolean,
         ) = resuming.withLock {
             // A batch being saved right now is not an interrupted one.
-            store.stagedBatches().filter { isWanted(it.id) && !transaction.claims.isActive(it.id) }.forEach { staged ->
+            val interrupted =
+                store.stagedBatches().filter {
+                    // An import finishes its own batches: it still has the files.
+                    it.batch?.importId == null && isWanted(it.id) && !transaction.claims.isActive(it.id)
+                }
+            interrupted.forEach { staged ->
                 runCatching { transaction.finish(staged.id, isForced) }.onFailure { failure ->
                     if (failure !is Exception || failure is CancellationException) throw failure
                     // One batch must not prevent the others from being saved.
@@ -78,6 +84,15 @@ internal class RoomScanRecovery
             }
             showRecovered()
         }
+
+        /** The application stopped between the end of an import and the cleaning of its last document. */
+        private suspend fun forgetEndedImports() =
+            store.stagedBatches().forEach { staged ->
+                val importId = staged.batch?.importId
+                if (importId != null && !database.imports().isRunning(importId)) {
+                    transaction.claims.claim(staged.id) { store.forget(staged.id, keepImages = false) }
+                }
+            }
 
         private suspend fun showRecovered() {
             val found = database.writeSafely({ it }) { Outcome.Success(database.savedBatches().toReport()) }

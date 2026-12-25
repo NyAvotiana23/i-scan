@@ -37,6 +37,7 @@ import com.iscan.core.ui.R as UiR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryTopBar(
+    onImport: () -> Unit,
     onCategories: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -51,6 +52,10 @@ internal fun LibraryTopBar(
                     onClick = { isMenuOpen = true },
                 )
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    LibraryMenuItem(UiR.drawable.ui_add_photo_alternate, R.string.library_import) {
+                        isMenuOpen = false
+                        onImport()
+                    }
                     LibraryMenuItem(UiR.drawable.ui_category, R.string.library_categories) {
                         isMenuOpen = false
                         onCategories()

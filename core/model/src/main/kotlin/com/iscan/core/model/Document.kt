@@ -91,6 +91,8 @@ data class ScanImage(
     /** A face of an imported document can be scanned again: its image is then a scan. */
     val source: DocumentSource,
     val ocrStatus: OcrStatus,
+    /** Null for a scan. */
+    val origin: ImageOrigin? = null,
 )
 
 private const val CODE_DIGITS = 3
@@ -133,5 +135,7 @@ sealed interface DocumentError {
         val cause: StorageError,
         /** Set when the images are kept on the phone: [ScanRecovery] can try again. */
         val pendingBatch: BatchId? = null,
+        /** Positions of the unreadable images, starting at 1, when the document needed all of them. */
+        val missingImages: List<Int> = emptyList(),
     ) : DocumentError
 }

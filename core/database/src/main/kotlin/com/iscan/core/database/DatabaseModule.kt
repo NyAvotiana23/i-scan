@@ -9,6 +9,7 @@ import com.iscan.core.model.ContentRepository
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DraftRepository
 import com.iscan.core.model.FieldRepository
+import com.iscan.core.model.ImportStore
 import com.iscan.core.model.OcrTaskStore
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.SearchRepository
@@ -51,6 +52,9 @@ internal interface DatabaseModule {
 
     @Binds
     fun ocrTaskStore(store: RoomOcrTaskStore): OcrTaskStore
+
+    @Binds
+    fun importStore(store: RoomImportStore): ImportStore
 
     companion object {
         @Provides

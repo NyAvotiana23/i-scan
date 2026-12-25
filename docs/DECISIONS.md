@@ -22,6 +22,26 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **TXT, mode pages :** les titres sont `[PAGE 1]`, `[PAGE 2]`…
 - **Doublons d'import :** empreinte du fichier source (le PDF entier pour un PDF), comparée aux documents encore présents.
 
+## Import
+
+- **PDF dans un lot :** avec « un fichier » ou « N images », un PDF n'est jamais mélangé à d'autres fichiers. Il termine le groupe d'images en cours, signalé s'il est incomplet. Avec « tout », images et pages se suivent dans un seul document.
+- **Fichiers écartés :** un doublon ou un fichier illisible garde sa place dans le regroupement, puis sort de son document, marqué « incomplet ». Sinon, tous les recto-verso suivants mélangeraient deux cartes. Un fichier retiré à la main ne garde pas de place.
+- **Regroupement par défaut d'une catégorie à pages :** « tout = un document », sauf si le lot ne contient que des PDF : chacun donne alors son document (règle PDF de la section 3.2).
+- **Une seule conversion :** `ImageStore` copie et convertit toutes les images. Le module d'import n'écrit que les pages de PDF.
+- **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.
+- **Écran d'import :** un seul écran à étapes. Le brouillon complet, aperçu compris, est dans un fichier privé, car un très gros lot dépasse l'état sauvegardé d'Android : rien n'est perdu si Android ferme i-Scan pendant le choix des fichiers.
+- **Un import à la fois :** le menu Importer montre l'import en cours, puis son bilan tant qu'il n'a pas été vu.
+- **Fichiers non repris :** doublons, retraits et erreurs sont dans une même liste. Un fichier remis avant toute modification reprend sa place ; après, il arrive à la fin.
+- **Bilan :** si une image échoue, son document n'est pas créé et toutes ses images sont citées.
+- **Reprise d'un import :** le plan est écrit une seule fois et ne contient pas d'avancement. Chaque document a une clé unique, enregistrée dans la même transaction que lui, dans une table liée à `ImportBatch` et sans lien vers le document : un document supprimé pendant l'import ne revient pas.
+- **Reprise d'un long PDF :** ses pages déjà écrites sont gardées jusqu'à la création du document. Un arrêt par Android ne fait donc pas tout recommencer.
+- **Fichier qui arrête l'application :** après trois départs sans progrès, il est abandonné et cité dans le bilan.
+- **Lots d'images d'un import :** ils passent par `ImageTransaction`, mais seul l'import les termine. Ils n'apparaissent jamais dans les scans en attente ou récupérés.
+- **« Choisir des photos » :** ouvre le sélecteur de fichiers limité aux images, pas celui des photos d'Android. Ce dernier cache le vrai nom des fichiers, dont dépendent l'ordre, les recto-verso et le JSON.
+- **Téléphone plein :** l'import se met en pause au premier manque de place, au lieu de mettre chaque document en erreur. Il ne reprend qu'à la demande.
+- **Très grandes images à redresser ou convertir :** au-delà de 16 mégapixels, elles sont lues par bandes et ramenées juste sous cette limite, donc au-dessus de la taille gardée par les catégories. Un format qu'Android ne lit pas par bandes est divisé par deux.
+- **Pas de service de premier plan :** l'import n'affiche pas de notification et ne demande pas de permission. Application fermée, Android peut le ralentir ou le mettre en pause ; il reprend ensuite.
+
 ## Extraction
 
 - **SIRET :** la clé de Luhn est contrôlée sur les 14 chiffres et sur le SIREN qu'ils contiennent. Exception de La Poste (`356 000 000`) : somme des chiffres multiple de 5. Sources, deux dépôts de l'État : [Annuaire des Entreprises](https://github.com/annuaire-entreprises-data-gouv-fr/site/blob/main/src/utils/helpers/siren-and-siret.ts) pour l'exception, [SignalConso](https://github.com/betagouv/signalconso-siret-extractor/blob/main/src/siret.ts) pour la règle.

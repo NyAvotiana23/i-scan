@@ -30,6 +30,8 @@ sealed interface BatchChange {
     data class NewDocument(
         val categoryId: Long,
         val zoneId: String,
+        /** Set when the document belongs to an import, which then finishes the batch itself. */
+        val importId: String? = null,
     ) : BatchChange
 
     @Serializable
@@ -56,6 +58,8 @@ data class BatchImage(
     val uri: String,
     /** Technical name that the image will keep in private storage. */
     val name: String,
+    /** Null for a scan. */
+    val origin: ImageOrigin? = null,
 )
 
 /** Everything needed to finish a save after the application was killed. */
@@ -68,7 +72,10 @@ data class ImageBatch(
     val source: DocumentSource,
     /** In capture order. */
     val images: List<BatchImage>,
-)
+) {
+    val importId: String?
+        get() = (change as? BatchChange.NewDocument)?.importId
+}
 
 /** A batch whose images are ready to be published. */
 data class PreparedBatch(

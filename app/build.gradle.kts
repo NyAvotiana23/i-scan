@@ -19,12 +19,14 @@ android {
 dependencies {
     // Their Hilt modules are only found if the application sees them.
     implementation(project(":core:database"))
+    implementation(project(":core:importer"))
     implementation(project(":core:model"))
     implementation(project(":core:ocr"))
     implementation(project(":core:scanner"))
     implementation(project(":core:storage"))
     implementation(project(":feature:category"))
     implementation(project(":feature:document"))
+    implementation(project(":feature:import"))
     implementation(project(":feature:library"))
     implementation(project(":feature:scan"))
     implementation(project(":feature:settings"))
@@ -33,6 +35,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     androidTestImplementation(testFixtures(project(":core:scanner")))
+    androidTestImplementation(libs.androidx.work.runtime)
     androidTestImplementation(libs.androidx.core.ktx)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)

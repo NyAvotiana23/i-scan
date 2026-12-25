@@ -2,6 +2,7 @@ package com.iscan.core.storage
 
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 internal data class ImageSize(
     val width: Int,
@@ -24,6 +25,14 @@ internal data class ImageSize(
         var sample = 1
         while (width / (sample * 2) >= target.width && height / (sample * 2) >= target.height) sample *= 2
         return sample
+    }
+
+    /** Same proportions, with at most [maxPixels]. */
+    fun fitInPixels(maxPixels: Long): ImageSize {
+        val pixels = width.toLong() * height
+        if (pixels <= maxPixels) return this
+        val ratio = sqrt(maxPixels.toDouble() / pixels)
+        return ImageSize((width * ratio).toInt().coerceAtLeast(1), (height * ratio).toInt().coerceAtLeast(1))
     }
 
     /** Smallest power of two that decodes at most [maxPixels]. */

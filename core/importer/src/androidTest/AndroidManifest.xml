@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="com.iscan.core.importer.StreamProvider"
+            android:authorities="com.iscan.core.importer.test.stream"
+            android:exported="false" />
+    </application>
+</manifest>

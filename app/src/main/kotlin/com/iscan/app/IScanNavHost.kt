@@ -14,6 +14,8 @@ import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
+import com.iscan.feature.importer.ImportRoute
+import com.iscan.feature.importer.importScreen
 import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
@@ -30,41 +32,61 @@ fun IScanNavHost() {
     val navController = rememberNavController()
     val back = { navController.onTap { popBackStack() } }
     val open = { route: Any -> navController.onTap { navigate(route) } }
-    val scan = { target: ScanTarget, id: Long -> open(CaptureRoute(target, id)) }
 
     NavHost(navController = navController, startDestination = LibraryRoute) {
         libraryScreen(
             onScan = { open(CategoryPanelRoute) },
             onDocument = { open(DocumentRoute(it)) },
+            onImport = { open(ImportRoute) },
             onCategories = { open(CategoryListRoute) },
             onSettings = { open(SettingsRoute) },
         )
-        categoryPanelScreen(
-            onBack = back,
-            onCategory = { scan(ScanTarget.NEW_DOCUMENT, it) },
+        scanScreens(navController, back)
+        importScreen(
+            onClose = { navController.popBackStack<ImportRoute>(inclusive = true) },
             onNewCategory = { open(CategoryEditRoute()) },
-        )
-        // A screen that closes by itself names its route: nothing else can be closed in its place.
-        captureScreen(
-            onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
-            onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
-            onView = { documentId -> navController.onTap { viewDocument(documentId) } },
-            // The confirmation stays behind: the next scan is one step away.
-            onCorrect = { documentId, partId -> open(CorrectionRoute(documentId, partId)) },
         )
         documentScreen(
             onBack = back,
             onDeleted = { navController.closeDocument() },
             scans =
                 DocumentScans(
-                    addParts = { scan(ScanTarget.MORE_PARTS, it) },
-                    addImage = { scan(ScanTarget.MORE_IMAGES, it) },
-                    replacePart = { scan(ScanTarget.REPLACE_PART, it) },
+                    addParts = { navController.scan(ScanTarget.MORE_PARTS, it) },
+                    addImage = { navController.scan(ScanTarget.MORE_IMAGES, it) },
+                    replacePart = { navController.scan(ScanTarget.REPLACE_PART, it) },
                 ),
         )
         managementScreens(navController, back, open)
     }
 }
+
+private fun NavGraphBuilder.scanScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+) {
+    categoryPanelScreen(
+        onBack = onBack,
+        onCategory = { navController.scan(ScanTarget.NEW_DOCUMENT, it) },
+        onNewCategory = { navController.onTap { navigate(CategoryEditRoute()) } },
+        // The import has its own choice of category: going back from it must lead to the library.
+        onImport = { navController.onTap { navigate(ImportRoute) { popUpTo<LibraryRoute>() } } },
+    )
+    // A screen that closes by itself names its route: nothing else can be closed in its place.
+    captureScreen(
+        onClose = { navController.popBackStack<CaptureRoute>(inclusive = true) },
+        onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
+        onView = { documentId -> navController.onTap { viewDocument(documentId) } },
+        // The confirmation stays behind: the next scan is one step away.
+        onCorrect = { documentId, partId ->
+            navController.onTap { navigate(CorrectionRoute(documentId, partId)) }
+        },
+    )
+}
+
+private fun NavController.scan(
+    target: ScanTarget,
+    id: Long,
+) = onTap { navigate(CaptureRoute(target, id)) }
 
 private fun NavGraphBuilder.managementScreens(
     navController: NavController,

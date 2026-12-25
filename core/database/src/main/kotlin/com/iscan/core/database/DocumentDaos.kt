@@ -129,6 +129,9 @@ internal interface ScanImageDao {
     )
     suspend fun statesOf(documentId: Long): List<ImageStateRow>
 
+    @Query("SELECT DISTINCT originSha256 FROM ScanImage WHERE originSha256 IS NOT NULL")
+    suspend fun fingerprints(): List<String>
+
     @Query("SELECT fileName FROM ScanImage")
     suspend fun allFileNames(): List<String>
 

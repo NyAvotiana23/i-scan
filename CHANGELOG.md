@@ -4,6 +4,20 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [0.4.0]
+
+i-Scan importe les scans que tu as déjà. Les fichiers d'origine ne sont jamais modifiés.
+
+### Ajouté
+
+- Import d'images JPEG, PNG, WebP et HEIC, et de PDF, depuis l'accueil ou le bouton Scanner.
+- Regroupement au choix : un fichier par document, plusieurs images à la suite (recto-verso) ou tout dans un seul document. Un PDF trop long pour la catégorie est découpé.
+- Aperçu avant l'import : réordonner, séparer, fusionner ou retirer. Un aperçu modifié n'est pas perdu sans confirmation.
+- Doublons signalés et laissés de côté, avec la possibilité de les remettre. Un fichier laissé de côté ne décale pas les recto-verso suivants : son document est marqué « Groupe incomplet ».
+- Import en arrière-plan, repris après une fermeture sans document en double, avec progression, arrêt et bilan. Un fichier illisible n'arrête pas les autres.
+- Téléphone plein : l'import se met en pause, puis reprend à la demande.
+- Nom et date du fichier d'origine gardés avec chaque image importée.
+
 ## [0.3.0]
 
 i-Scan lit les documents, et tout ce qu'il lit se corrige. Les documents scannés avec la version 0.2.0 sont lus aussi.
