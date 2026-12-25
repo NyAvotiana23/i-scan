@@ -91,4 +91,7 @@
     <string name="ui_custom_field_empty_expression">Écrivez une expression.</string>
     <string name="ui_custom_field_expression_too_long">Expression trop longue. Nombre maximum de caractères : %1$d.</string>
     <string name="ui_custom_field_invalid_expression">Expression invalide. Vérifiez les parenthèses et les crochets. Détail : %1$s</string>
+    <string name="ui_size_kb">%1$s\u00A0Ko</string>
+    <string name="ui_size_mb">%1$s\u00A0Mo</string>
+    <string name="ui_size_gb">%1$s\u00A0Go</string>
 </resources>

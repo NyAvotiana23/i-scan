@@ -11,26 +11,6 @@ import com.iscan.core.model.PresetError
 import com.iscan.core.model.PresetOptions
 import com.iscan.core.model.Prompt
 import com.iscan.core.model.PromptError
-import java.text.NumberFormat
-import java.util.Locale
-
-private const val KILO = 1_000.0
-private const val MEGA = 1_000_000.0
-private const val GIGA = 1_000_000_000.0
-
-// The interface is in French only, whatever the language of the phone.
-@Composable
-internal fun formatSize(bytes: Long): String {
-    val number = NumberFormat.getNumberInstance(Locale.FRENCH)
-    val (unit, value) =
-        when {
-            bytes >= GIGA -> R.string.export_size_gb to bytes / GIGA
-            bytes >= MEGA -> R.string.export_size_mb to bytes / MEGA
-            else -> R.string.export_size_kb to (bytes / KILO).coerceAtLeast(1.0)
-        }
-    number.maximumFractionDigits = if (unit == R.string.export_size_kb) 0 else 1
-    return stringResource(unit, number.format(value))
-}
 
 @get:StringRes
 internal val ExportContent.title: Int

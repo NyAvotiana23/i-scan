@@ -143,7 +143,11 @@ private fun DoneContent(
         )
         Text(
             text = stringResource(R.string.export_done_title),
-            modifier = Modifier.semantics { heading() },
+            modifier =
+                Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
             style = MaterialTheme.typography.titleLarge,
         )
         // The result may be the one of an earlier export.

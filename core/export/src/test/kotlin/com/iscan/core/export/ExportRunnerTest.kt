@@ -12,6 +12,7 @@ import com.iscan.core.model.ExportedDocument
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Prompt
 import com.iscan.core.model.StorageMonitor
+import com.iscan.core.model.StorageUsage
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeFieldRepository
 import com.iscan.core.ui.testing.FakeSettingsRepository
@@ -63,7 +64,7 @@ class ExportRunnerTest {
     private object FreeSpace : StorageMonitor {
         override suspend fun hasSpaceForScan() = true
 
-        override suspend fun usedBytes() = 0L
+        override suspend fun usage() = StorageUsage(0, 0, 0)
 
         override suspend fun freeBytes() = 1_000_000_000L
     }

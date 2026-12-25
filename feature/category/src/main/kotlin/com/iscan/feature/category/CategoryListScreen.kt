@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,8 +86,11 @@ private fun CategoryRow(
             modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
-                .clickable(onClickLabel = stringResource(R.string.category_edit), onClick = onClick)
-                .heightIn(min = 72.dp)
+                .clickable(
+                    onClickLabel = stringResource(R.string.category_edit),
+                    role = Role.Button,
+                    onClick = onClick,
+                ).heightIn(min = 72.dp)
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

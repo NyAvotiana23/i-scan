@@ -2,13 +2,14 @@ package com.iscan.core.storage
 
 import android.content.Context
 import android.os.StatFs
+import com.iscan.core.model.ImageFiles
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** Private folders of the images. All are on the same volume, so that moving a file is atomic. */
 internal class ImageFolders(
     context: Context,
-) {
+) : ImageFiles {
     private val root = context.filesDir
 
     val images = File(root, "images")
@@ -21,6 +22,10 @@ internal class ImageFolders(
     val quarantine = File(root, "quarantine")
 
     val all = listOf(images, thumbnails, staging, quarantine)
+
+    override fun imageFile(name: String): File = File(images, name)
+
+    override fun thumbnailFile(name: String): File = File(thumbnails, name)
 
     fun create() = all.forEach { it.createFolder() }
 

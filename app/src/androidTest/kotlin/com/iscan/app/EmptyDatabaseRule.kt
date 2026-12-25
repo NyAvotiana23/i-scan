@@ -19,9 +19,15 @@ class EmptyDatabaseRule : ExternalResource() {
     override fun before() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         runBlocking { WorkManager.getInstance(context).cancelAllWork().await() }
+        // The cancelled work still has to stop: it would write next to the new database, and break it.
+        Thread.sleep(END_OF_WORK_MS)
         context.databaseList().forEach { context.deleteDatabase(it) }
         File(context.filesDir, "staging").deleteRecursively()
         File(context.filesDir, "export.json").delete()
         File(context.cacheDir, "exports").deleteRecursively()
+    }
+
+    private companion object {
+        const val END_OF_WORK_MS = 1_000L
     }
 }

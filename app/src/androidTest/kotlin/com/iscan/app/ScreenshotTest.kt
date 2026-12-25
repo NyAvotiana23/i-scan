@@ -1,7 +1,6 @@
 package com.iscan.app
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -11,18 +10,17 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
-import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
+import com.iscan.core.backup.BackupServiceModule
 import com.iscan.core.export.ExportServiceModule
 import com.iscan.core.export.testing.FakeExportService
+import com.iscan.core.model.BackupService
 import com.iscan.core.model.ExportService
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.ScanRecovery
@@ -37,15 +35,14 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import java.io.File
 import javax.inject.Inject
 
-private const val IMAGE_LOADING_MS = 1_500L
+private const val MESSAGE_TIMEOUT_MS = 20_000L
 private const val SEARCH_TIMEOUT_MS = 15_000L
 
-/** Takes pictures of the main screens, published by the CI. Fails only if a screen cannot be reached. */
+/** Takes pictures of the screens, published by the CI. Fails if one cannot be reached or is not accessible. */
 @HiltAndroidTest
-@UninstallModules(ExportServiceModule::class)
+@UninstallModules(ExportServiceModule::class, BackupServiceModule::class)
 class ScreenshotTest {
     @get:Rule(order = 0)
     val emptyDatabase = EmptyDatabaseRule()
@@ -65,6 +62,12 @@ class ScreenshotTest {
     @JvmField
     val exportService: ExportService = exports
 
+    private val backups = FakeBackupService()
+
+    @BindValue
+    @JvmField
+    val backupService: BackupService = backups
+
     @Inject
     lateinit var scanner: FakeDocumentScanner
 
@@ -76,7 +79,7 @@ class ScreenshotTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-    private var look = ""
+    private lateinit var recorder: ScreenRecorder
 
     @Before
     fun setUp() = hilt.inject()
@@ -85,6 +88,7 @@ class ScreenshotTest {
     fun restoreTheDevice() {
         automation.shell("cmd uimode night no")
         automation.shell("settings put system font_scale 1.0")
+        automation.shell("wm size reset")
     }
 
     @Test
@@ -102,8 +106,15 @@ class ScreenshotTest {
         tour("police-200")
     }
 
+    @Test
+    fun landscape() {
+        // The emulator ignores the rotation asked by a test.
+        automation.shell("wm size 2400x1080")
+        tour("paysage")
+    }
+
     private fun tour(name: String) {
-        look = name
+        recorder = ScreenRecorder(compose, name)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.awaitText("Aucun document")
             capture("accueil-vide")
@@ -114,11 +125,14 @@ class ScreenshotTest {
             ExportTour(context, compose, exports, ::capture).run()
             correction()
             search()
-            settings()
+            val management = SettingsTour(compose, ::capture)
+            management.settings()
+            BackupTour(compose, backups, ::capture).run()
             ImportTour(context, compose, picker, ::capture).run()
-            categories()
+            management.categories()
             problem()
         }
+        recorder.assertAccessible()
     }
 
     private fun scanSamples() {
@@ -149,7 +163,7 @@ class ScreenshotTest {
     private fun library() {
         compose.awaitText("carte-001", substring = true)
         capture("accueil")
-        compose.awaitText("carte-001", substring = true).performTouchInput { longClick() }
+        compose.awaitText("carte-001", substring = true).reveal().performTouchInput { longClick() }
         capture("selection")
         compose.tapIcon("Supprimer")
         capture("suppression")
@@ -169,7 +183,7 @@ class ScreenshotTest {
     }
 
     private fun details() {
-        compose.awaitText("carte-001", substring = true).performClick()
+        compose.awaitText("carte-001", substring = true).reveal().performClick()
         compose.awaitText("Modifier")
         capture("detail-faces")
         compose.tapIcon("Plus d’options")
@@ -179,14 +193,14 @@ class ScreenshotTest {
         compose.tap("Terminé")
         compose.awaitText("Modifier")
         Espresso.pressBack()
-        compose.awaitText("livre-001", substring = true).performClick()
+        compose.awaitText("livre-001", substring = true).reveal().performClick()
         compose.awaitText("Page 1")
         capture("detail-livre")
         Espresso.pressBack()
     }
 
     private fun correction() {
-        compose.awaitText("carte-001", substring = true).performClick()
+        compose.awaitText("carte-001", substring = true).reveal().performClick()
         compose.scrollTo(hasText("Relancer l’OCR"))
         capture("detail-texte")
         compose.scrollTo(hasContentDescription("Copier Menuiserie Dupont"))
@@ -195,13 +209,17 @@ class ScreenshotTest {
         capture("selection-ligne")
         compose.tap("Utiliser comme…")
         capture("choix-champ")
-        compose.await(hasText("Entreprise") and hasClickAction()).performClick()
+        compose.await(hasText("Entreprise") and hasClickAction()).reveal().performClick()
         compose.tap("Modifier")
         compose.awaitText("Terminé")
         capture("correction")
         compose.await(hasContentDescription("Options de Menuiserie Dupont")).performClick()
         capture("correction-menu")
         Espresso.pressBack()
+        // In landscape, the message covers the end of the list.
+        compose.waitUntil(MESSAGE_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Modification enregistrée")).fetchSemanticsNodes().isEmpty()
+        }
         compose.scrollTo(hasText("Corriger le texte"))
         compose.tap("Corriger le texte")
         compose.awaitText("Enregistrer")
@@ -225,59 +243,6 @@ class ScreenshotTest {
         Espresso.closeSoftKeyboard()
     }
 
-    private fun settings() {
-        compose.tapIcon("Plus d’options")
-        compose.tap("Réglages")
-        compose.awaitText("Champs")
-        capture("reglages")
-        compose.tap("Champs")
-        compose.awaitText("Nouveau champ")
-        capture("champs")
-        compose.tap("Nouveau champ")
-        compose.awaitText("Essai")
-        Espresso.closeSoftKeyboard()
-        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Devis")
-        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Devis")
-        Espresso.closeSoftKeyboard()
-        capture("champ-creation")
-        leaveForm()
-        compose.awaitText("Champs fournis")
-        Espresso.pressBack()
-        compose.awaitText("Pays des téléphones")
-        Espresso.pressBack()
-    }
-
-    private fun categories() {
-        compose.tapIcon("Plus d’options")
-        compose.tap("Catégories")
-        compose.awaitText("Flyer")
-        capture("categories")
-        compose.tap("Flyer")
-        compose.awaitText("Options avancées")
-        capture("categorie-modification")
-        Espresso.pressBack()
-        compose.tap("Nouvelle catégorie")
-        compose.awaitText("Options avancées")
-        capture("categorie-creation")
-        compose.tap("Options avancées")
-        compose.onRoot().performTouchInput { swipeUp() }
-        capture("categorie-options")
-        compose.onRoot().performTouchInput { swipeDown() }
-        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Brochure")
-        Espresso.closeSoftKeyboard()
-        leaveForm()
-        compose.awaitText("Livre de salon")
-        Espresso.pressBack()
-    }
-
-    /** What was typed is not saved: leaving asks first. */
-    private fun leaveForm() {
-        Espresso.pressBack()
-        compose.awaitText("Quitter sans enregistrer ?")
-        capture("quitter")
-        compose.tap("Quitter")
-    }
-
     private fun problem() {
         scanner.result = ScanResult.Failed
         compose.tap("Scanner")
@@ -286,14 +251,5 @@ class ScreenshotTest {
         capture("scanner-indisponible")
     }
 
-    /** Pictures of the whole screen, system bars and dialogs included. */
-    private fun capture(name: String) {
-        compose.waitForIdle()
-        // Images are decoded outside of Compose, which does not wait for them.
-        Thread.sleep(IMAGE_LOADING_MS)
-        val folder = checkNotNull(InstrumentationRegistry.getArguments().getString("additionalTestOutputDir"))
-        File(folder, "$look-$name.png").outputStream().use {
-            automation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
-    }
+    private fun capture(name: String) = recorder.capture(name)
 }

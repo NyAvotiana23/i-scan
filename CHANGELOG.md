@@ -4,6 +4,23 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.0.0]
+
+i-Scan sauvegarde et restaure toute ta bibliothèque, et devient plus confortable en paysage et avec TalkBack.
+
+### Ajouté
+
+- Sauvegarde complète dans un fichier ZIP : documents, images, corrections, champs, réglages, prompts, modèles et numéros.
+- Restauration après vérification complète du fichier. La bibliothèque actuelle reste en place tant que la nouvelle n'est pas ouverte, même si le téléphone s'éteint.
+- Réglages : espace utilisé par les images, les textes et les fichiers temporaires, données techniques envoyées par ML Kit, et licences des bibliothèques.
+
+### Corrigé
+
+- En paysage ou avec une très grande police, les boutons du bas des écrans principaux ne cachent plus le contenu, ni le champ pendant la saisie. En paysage, une marge évite l'appareil photo du téléphone.
+- La fin d'un export, une recherche sans résultat, une liste vide et un import sans fichier lisible sont signalés à TalkBack. Le champ de recherche garde son nom une fois rempli.
+- Les cadres des lignes laissent plus de place au début du texte, et réagissent sur toute leur largeur.
+- La lecture d'une image cherche le texte et les codes en même temps.
+
 ## [0.5.0]
 
 i-Scan exporte tes documents dans un dossier clair, avec les données et un prompt prêts pour rechercher les entreprises.

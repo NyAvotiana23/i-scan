@@ -1,6 +1,7 @@
 package com.iscan.feature.library
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.documentErrorMessage
+import com.iscan.core.ui.isTypingInShortWindow
 import com.iscan.core.ui.R as UiR
 
 private const val HEIGHT_BELOW_NOTICES = 0.6f
@@ -49,6 +51,8 @@ internal fun LibraryScreen(
     var dialog by rememberSaveable { mutableStateOf<LibraryDialog?>(null) }
     val isSelecting = state?.isSelecting == true
 
+    // Tells Android when the start is really over: with the documents, not with an empty frame.
+    ReportDrawnWhen { state != null }
     BackHandler(enabled = isSelecting, onBack = viewModel::clearSelection)
     Scaffold(
         topBar = {
@@ -60,7 +64,7 @@ internal fun LibraryScreen(
                     onMove = { dialog = LibraryDialog.MOVE },
                     onDelete = { dialog = LibraryDialog.DELETE },
                 )
-            } else {
+            } else if (!isTypingInShortWindow()) {
                 LibraryTopBar(links)
             }
         },
@@ -172,7 +176,8 @@ private fun EmptyLibrary(
             val help = if (isFiltered) R.string.library_no_result_filtered else R.string.library_no_result_message
             MessageState(
                 icon = UiR.drawable.ui_search,
-                title = stringResource(R.string.library_no_result_title, state.query.trim()),
+                // Without the words typed: TalkBack would repeat it at each letter.
+                title = stringResource(R.string.library_no_result_title),
                 message = stringResource(help),
                 modifier = modifier,
             )

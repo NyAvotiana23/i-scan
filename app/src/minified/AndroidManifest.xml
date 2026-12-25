@@ -5,5 +5,8 @@
     <instrumentation
         android:name="com.iscan.app.SelfCheck"
         android:targetPackage="com.iscan.app.minified" />
+    <instrumentation
+        android:name="com.iscan.app.PerformanceCheck"
+        android:targetPackage="com.iscan.app.minified" />
 
 </manifest>

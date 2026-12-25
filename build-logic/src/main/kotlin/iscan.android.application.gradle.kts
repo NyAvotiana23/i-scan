@@ -4,6 +4,8 @@ import com.iscan.buildlogic.versionCodeOf
 
 plugins {
     id("com.android.application")
+    // Lists the licenses of the libraries of the APK, those of Google Play services and ML Kit included.
+    id("com.google.android.gms.oss-licenses-plugin")
     id("iscan.quality")
 }
 

@@ -2,11 +2,13 @@ package com.iscan.feature.document
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,9 +37,13 @@ import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldSheet
 import com.iscan.core.model.FieldType
+import com.iscan.core.ui.isShortWindow
 import com.iscan.core.ui.R as UiR
 
-/** Replaces the panel while typing: the image stays above, and the buttons just over the keyboard. */
+/**
+ * Replaces the panel while typing: the image stays above, and the buttons just over the keyboard. In a short window,
+ * they are beside the field, which would otherwise have no height left.
+ */
 @Composable
 internal fun EditorPanel(
     editor: EditorState,
@@ -45,34 +51,41 @@ internal fun EditorPanel(
     viewModel: EditorViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val isShort = isShortWindow()
+    val spacing = Arrangement.spacedBy(8.dp)
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = PANEL_PADDING, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = spacing,
     ) {
-        EditorFields(editor, sheet, viewModel, Modifier.weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditorFields(editor, sheet, viewModel, Modifier.weight(1f))
+            if (isShort) {
+                Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = spacing) {
+                    EditorButtons(editor, viewModel, Modifier.fillMaxWidth())
+                }
+            }
+        }
         // Out of what scrolls: it must be seen while typing.
         EditorNotice(editor)
-        EditorButtons(
-            canSave = editor.isChanged && !editor.isSaving,
-            onDiscard = { viewModel.discard(editor.target) },
-            onSave = viewModel::save,
-        )
+        if (!isShort) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorButtons(editor, viewModel, Modifier.weight(1f))
+            }
+        }
     }
 }
 
 @Composable
-internal fun EditorButtons(
-    canSave: Boolean,
-    onDiscard: () -> Unit,
-    onSave: () -> Unit,
+private fun EditorButtons(
+    editor: EditorState,
+    viewModel: EditorViewModel,
+    modifier: Modifier,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onDiscard, Modifier.weight(1f).heightIn(min = 48.dp)) {
-            Text(stringResource(UiR.string.ui_cancel))
-        }
-        Button(onSave, Modifier.weight(1f).heightIn(min = 48.dp), enabled = canSave) {
-            Text(stringResource(UiR.string.ui_save))
-        }
+    OutlinedButton({ viewModel.discard(editor.target) }, modifier.heightIn(min = 48.dp)) {
+        Text(stringResource(UiR.string.ui_cancel))
+    }
+    Button(viewModel::save, modifier.heightIn(min = 48.dp), enabled = editor.isChanged && !editor.isSaving) {
+        Text(stringResource(UiR.string.ui_save))
     }
 }
 

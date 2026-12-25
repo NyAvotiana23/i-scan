@@ -2,13 +2,19 @@
 
 Application Android pour scanner des cartes de visite, des flyers et des livres de salon, en extraire le texte sur le téléphone, puis exporter le tout dans un ZIP structuré.
 
-- Tout reste sur le téléphone : ni compte, ni serveur, ni synchronisation.
+- Les documents restent sur le téléphone : ni compte, ni serveur, ni synchronisation.
 - L'OCR et la lecture des QR codes fonctionnent hors ligne.
 - Les recherches sur les entreprises se font **en dehors** de l'application, à partir de l'export.
 
-> **État :** la version 0.5.0 scanne ou importe les documents, lit leur texte, permet de corriger le résultat et l'exporte. La sauvegarde arrive dans une version suivante, voir [CHANGELOG.md](CHANGELOG.md).
+Les versions publiées et leurs nouveautés sont dans [CHANGELOG.md](CHANGELOG.md).
 
 Android 8.0 (API 26) ou plus récent, sur un téléphone ARM.
+
+| Accueil | Scan enregistré | Lecture | Correction | Export |
+|---|---|---|---|---|
+| ![Liste des documents](docs/images/accueil.webp) | ![Confirmation après un scan](docs/images/confirmation.webp) | ![Champs reconnus sur une carte](docs/images/detail.webp) | ![Choix du champ pour une ligne de texte](docs/images/correction.webp) | ![Choix de l'export](docs/images/export.webp) |
+
+Ces captures viennent des tests automatiques. Les entreprises sont inventées.
 
 ## Lecture automatique
 
@@ -50,6 +56,19 @@ export_20261205_143210_tout.zip
 - Le CSV s'ouvre d'un double-clic dans Excel en français. Une apostrophe précède une cellule que le tableur prendrait pour une formule.
 - L'export continue en arrière-plan. Si Android l'interrompt, il reprend après le dernier lot terminé.
 
+## Sauvegarder et restaurer
+
+**Réglages**, puis **Sauvegarde et restauration**. La sauvegarde est un seul fichier ZIP avec toute la bibliothèque : documents, images, textes, corrections, catégories, champs, prompts, modèles d'export, réglages et numéros. L'export, lui, sert à travailler avec les documents : il ne se restaure pas.
+
+- **Le fichier n'est pas chiffré.** Il contient tous les documents en clair : garde-le dans un endroit sûr, hors du téléphone.
+- Les scans encore en attente n'y sont pas. L'écran le signale : termine-les d'abord sur l'accueil.
+- Une image déjà introuvable n'empêche pas la sauvegarde. Elle est comptée et signalée.
+- Si tu choisis le fichier d'une ancienne sauvegarde, elle est perdue dès que l'écriture commence, même en cas d'échec ensuite. Choisis plutôt un nouveau nom.
+- La restauration vérifie d'abord tout le fichier, puis demande ton accord. Elle **remplace** toute la bibliothèque, sans fusion. Les scans en attente et un import ou un export en cours sont perdus.
+- i-Scan redémarre pour restaurer. Si la nouvelle bibliothèque ne s'ouvre pas, l'ancienne revient. Prévois assez de place pour les deux.
+- Une sauvegarde faite par une version plus récente de i-Scan est refusée : mets d'abord l'application à jour.
+- La sauvegarde et la vérification continuent en arrière-plan. Android peut montrer une notification pendant ce temps : c'est l'usage de l'autorisation `FOREGROUND_SERVICE_DATA_SYNC`. i-Scan ne demande pas le droit de notifier ; sans lui, le travail se fait quand même.
+
 ## Compiler
 
 Il faut un JDK 21 et le SDK Android avec `platforms;android-37.0` et `build-tools;36.0.0`. Indique le chemin du SDK dans `ANDROID_HOME` ou dans `local.properties`.
@@ -75,7 +94,7 @@ Contrôles lancés par la CI :
 | Dossier | Contenu |
 |---|---|
 | `app` | Assemblage, navigation, thème |
-| `core/*` | Modèles, base, stockage, scanner, OCR, extraction, import, export, composants partagés |
+| `core/*` | Modèles, base, stockage, scanner, OCR, extraction, import, export, sauvegarde, composants partagés |
 | `feature/*` | Un module par écran ou parcours |
 | `build-logic` | Configuration Gradle commune et calcul de la version |
 | `docs` | [Décisions](docs/DECISIONS.md) |
@@ -176,4 +195,4 @@ N'utilise jamais un jeton qui peut écrire : il est stocké sur le téléphone. 
 - Les documents sont dans le stockage privé de l'application. Ils n'en sortent que par un export ou une sauvegarde que tu demandes.
 - Le texte lu et tes corrections restent dans ce même stockage. Appeler, écrire ou ouvrir un site transmet seulement la valeur touchée à l'application qui s'ouvre.
 - La sauvegarde automatique Android et le transfert vers un nouveau téléphone sont désactivés pour l'application.
-- Les bibliothèques ML Kit de Google traitent les images **sur le téléphone**, mais envoient à Google des données techniques de diagnostic et d'usage. D'après [leur documentation](https://developers.google.com/ml-kit/android-data-disclosure) : modèle et version de l'appareil, nom et version de l'application, identifiants d'installation, performances, configuration, taille des entrées et sorties, type d'événement et codes d'erreur. Ces données sont chiffrées pendant l'envoi et ne sont pas transmises à des tiers.
+- Les bibliothèques ML Kit de Google traitent les images **sur le téléphone**, mais envoient à Google des données techniques de diagnostic et d'usage. D'après [leur documentation](https://developers.google.com/ml-kit/android-data-disclosure) : modèle et version de l'appareil, nom et version de l'application, identifiants d'installation, identifiant de l'appareil pour le scanner fourni par les services Google Play, performances, configuration, taille des entrées et sorties, version de la fonction, type d'événement et codes d'erreur. Ces données sont chiffrées pendant l'envoi et ne sont pas transmises à des tiers. Les images et le texte lu ne sont [jamais envoyés](https://developers.google.com/ml-kit/terms). Google ne documente pas de moyen d'arrêter ces mesures.
