@@ -57,8 +57,11 @@ internal class MlKitRecognitionEngine
             withContext(Dispatchers.Default) {
                 try {
                     val input = InputImage.fromFilePath(context, image.toUri())
-                    val text = textRecognizer.process(input).await()
-                    val codes = barcodeScanner.process(input).await()
+                    // Both run at the same time, each on its own thread.
+                    val reading = textRecognizer.process(input)
+                    val scanning = barcodeScanner.process(input)
+                    val text = reading.await()
+                    val codes = scanning.await()
                     ImageReading(
                         text = RecognizedText(text.toLines(input.width, input.height), ENGINE_NAME),
                         codes = codes.mapNotNull { it.toModel() }.distinct(),
