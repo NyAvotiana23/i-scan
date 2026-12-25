@@ -137,7 +137,7 @@ internal class LibrarySwap(
         internal fun filesOf(context: Context): Map<String, File> {
             val database = context.getDatabasePath(DATABASE_ENTRY)
             val databases = listOf("", "-journal", "-wal", "-shm").map { File(database.path + it) }
-            val others = listOf(IMAGES, THUMBNAILS, "staging", "quarantine", "export.json", "datastore")
+            val others = listOf(IMAGES, THUMBNAILS, "staging", "quarantine", "import-drafts", "export.json", "datastore")
             return databases.associateBy { it.name } + others.associateWith { File(context.filesDir, it) }
         }
     }
