@@ -192,7 +192,7 @@ class SelfCheck : Instrumentation() {
             val csv = zip.getInputStream(zip.getEntry("resultats.csv")).use { it.readBytes().decodeToString() }
             check(PHONE in csv) { "No phone in $csv" }
         }
-        exportService().dismiss()
+        // Not dismissed: the restoration must forget it.
     }
 
     private suspend fun Dependencies.checkScanner(activity: Activity): String {

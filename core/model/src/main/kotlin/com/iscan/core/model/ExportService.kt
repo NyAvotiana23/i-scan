@@ -31,6 +31,9 @@ interface ExportService {
     /** Copies the files of the finished export to a place chosen by the user. */
     suspend fun save(destination: ExportDestination): Outcome<Unit, ExportError>
 
+    /** Waits for the end of a copy started with [save], so that closing the application cannot cut it. */
+    suspend fun awaitSaving()
+
     /** The user gave the files of the finished export to another application, which may read them for a while. */
     suspend fun markShared()
 

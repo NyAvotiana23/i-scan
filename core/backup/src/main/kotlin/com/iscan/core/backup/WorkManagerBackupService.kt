@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.await
 import com.iscan.core.backup.LibrarySwap.Step
 import com.iscan.core.model.BackupError
 import com.iscan.core.model.BackupService
@@ -39,7 +38,7 @@ class WorkManagerBackupService
         private val runner: BackupRunner,
         private val document: BackupDocument,
         private val swap: LibrarySwap,
-        private val restarter: AppRestarter,
+        private val closer: LibraryCloser,
     ) : BackupService {
         /** A request goes to its end even if its screen is closed. */
         private val requests = Mutex()
@@ -70,17 +69,14 @@ class WorkManagerBackupService
         override suspend fun restore() =
             request {
                 if (journal.current()?.state !is BackupState.Ready) return@request
-                // What was waiting belongs to the library that leaves. The start of the application asks for the
-                // reading, the import and the export again if nothing was replaced.
-                work.cancelAllWork().await()
-                document.forgetAll()
+                closer.stopWork()
                 try {
                     withContext(Dispatchers.IO) { swap.request() }
                 } catch (e: IOException) {
                     Log.w(TAG, "Library not replaced: ${e.javaClass.simpleName}")
                     journal.fail(BackupError.WRITE_FAILED)
                 }
-                restarter.restart()
+                closer.restart()
             }
 
         override suspend fun cancel() =
@@ -108,9 +104,19 @@ class WorkManagerBackupService
         override suspend fun resume() =
             request {
                 when (swap.step()) {
-                    Step.OPENED -> journal.replace(BackupRequest(id = "", uri = "", BackupState.Restored))
-                    Step.REVERTED -> journal.fail(BackupError.REVERTED)
-                    else -> Unit
+                    Step.OPENED -> {
+                        // Only now: the import and the export of the former library need them if it comes back.
+                        document.forgetAll()
+                        journal.replace(BackupRequest(id = "", uri = "", BackupState.Restored))
+                    }
+
+                    Step.REVERTED -> {
+                        journal.fail(BackupError.REVERTED)
+                    }
+
+                    else -> {
+                        Unit
+                    }
                 }
                 if (swap.step() != null) withContext(Dispatchers.IO) { swap.clear() }
                 if (journal.current()?.state?.isActive == true) enqueue(ExistingWorkPolicy.KEEP) else runner.clean()

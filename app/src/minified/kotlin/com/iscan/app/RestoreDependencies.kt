@@ -54,6 +54,8 @@ interface RestoreDependencies {
 /** What the library must be again. It is not part of a library, so the restoration leaves it there. */
 private fun expectation(context: Context) = File(context.filesDir, "self-check.txt")
 
+private fun exportJournal(context: Context) = File(context.filesDir, "export.json")
+
 /** Saves a library with a correction, a book and a deleted document, changes it, then restores it. */
 suspend fun RestoreDependencies.requestRestore(
     context: Context,
@@ -82,6 +84,9 @@ suspend fun RestoreDependencies.requestRestore(
     )
     check(describeLibrary() != expectation(context).readText()) { "The library did not change" }
 
+    // The export checked before is finished: the next start would find it again.
+    check(exportJournal(context).exists()) { "There is no export to forget" }
+
     backups().check(file.toUri().toString())
     val ready = end()
     check(ready is BackupState.Ready) { "Restoration: $ready" }
@@ -96,6 +101,9 @@ suspend fun RestoreDependencies.checkRestored(context: Context) {
     val expected = expectation(context).readText()
     val actual = describeLibrary()
     check(actual == expected) { "Restored:\n$actual\ninstead of:\n$expected" }
+    // The export of the former library left with it.
+    check(!exportJournal(context).exists()) { "The former export is still there" }
+    check(context.contentResolver.persistedUriPermissions.isEmpty()) { "Some files can still be read" }
     // The number of the document deleted before the backup is not given again.
     val card = allDocuments().observeSummaries().first().last()
     val image =

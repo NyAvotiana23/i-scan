@@ -59,6 +59,8 @@ class FakeExportService : ExportService {
         return Outcome.Success(Unit)
     }
 
+    override suspend fun awaitSaving() = Unit
+
     override suspend fun markShared() {
         isShared = true
         deliver()
