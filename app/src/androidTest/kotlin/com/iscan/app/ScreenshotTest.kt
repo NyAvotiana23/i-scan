@@ -1,6 +1,5 @@
 package com.iscan.app
 
-import android.app.UiAutomation
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasClickAction
@@ -80,7 +79,7 @@ class ScreenshotTest {
     fun restoreTheDevice() {
         automation.shell("cmd uimode night no")
         automation.shell("settings put system font_scale 1.0")
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        automation.shell("wm size reset")
     }
 
     @Test
@@ -100,7 +99,8 @@ class ScreenshotTest {
 
     @Test
     fun landscape() {
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        // The emulator ignores the rotation asked by a test.
+        automation.shell("wm size 2400x1080")
         tour("paysage")
     }
 

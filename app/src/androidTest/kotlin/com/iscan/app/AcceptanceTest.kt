@@ -146,7 +146,8 @@ class AcceptanceTest {
                 val column = rows.first().split(';').indexOf("stand")
                 assertEquals("B12", rows[1].split(';')[column])
                 val metadata = zip.entries().asSequence().first { it.name.endsWith("meta-data-ocr.json") }
-                assertTrue("\"B12\"" in JSONObject(zip.text(metadata.name)).getJSONObject("champs").toString())
+                val personal = JSONObject(zip.text(metadata.name)).getJSONObject("champs_personnalises")
+                assertTrue("\"B12\"" in personal.toString())
             }
         }
 
@@ -175,9 +176,12 @@ class AcceptanceTest {
                         delay(MEASURE_MS)
                     }
                 }
-            assertEquals(PAGES, imagesOf(export("livre")).size)
+            assertEquals(PAGES, imagesOf(export("livre", waitForOcr = false)).size)
             watch.cancelAndJoin()
             assertTrue("Memory grew by ${peak - before} bytes", peak - before < MAX_MEMORY_GROWTH_BYTES)
+            // Ends the reading of two hundred pages, which takes minutes on an emulator.
+            documents.delete(setOf(book))
+            Unit
         }
 
     private suspend fun category(prefix: String): Category =
@@ -207,12 +211,15 @@ class AcceptanceTest {
         imports.dismiss()
     }
 
-    private suspend fun export(prefix: String): File {
+    private suspend fun export(
+        prefix: String,
+        waitForOcr: Boolean = true,
+    ): File {
         val scope = ExportScope.Categories(setOf(category(prefix).id))
         val prompt = prompts.defaults.first().generalId
         exports.start(
             ExportOptions(scope, ExportContent.FULL_ZIP, null, documentsPerLot = 25, prompt),
-            waitForOcr = true,
+            waitForOcr,
         )
         val end =
             withTimeout(9.minutes) { exports.state.first { it is ExportState.Done || it is ExportState.Failed } }

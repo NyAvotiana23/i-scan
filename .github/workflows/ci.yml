@@ -93,9 +93,9 @@ jobs:
           # Le lanceur de l'émulateur se bloque parfois : son message d'erreur prendrait le focus de l'application.
           script: |
             adb shell settings put global hide_error_dialogs 1
-            ./gradlew connectedDebugAndroidTest --continue
             sh .github/scripts/check-minified.sh
             sh .github/scripts/measure.sh
+            ./gradlew connectedDebugAndroidTest --continue
 
       - name: Publier les captures d'écran
         if: ${{ !cancelled() }}

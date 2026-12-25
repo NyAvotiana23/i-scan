@@ -22,7 +22,7 @@ class SettingsTour(
         compose.tap("Réglages")
         compose.awaitText("Champs")
         capture("reglages")
-        compose.awaitText("Espace utilisé").performScrollTo()
+        compose.awaitText("Version").performScrollTo()
         capture("reglages-fin")
         compose.tap("Licences")
         compose.await(hasScrollToNodeAction())
