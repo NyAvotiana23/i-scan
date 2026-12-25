@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -165,16 +166,34 @@ internal fun OptionSection(
             )
         }
         if (draft.content.isZip && draft.isSplit) {
-            Stepper(
-                title = stringResource(R.string.export_per_lot),
-                help = stringResource(R.string.export_per_lot_help),
-                value = settings.documentsPerLot,
-                range = ExportSettings.DOCUMENTS_PER_LOT_RANGE,
-                onChange = viewModel::setDocumentsPerLot,
-                step = LOT_STEP,
-            )
+            LotSize(settings.documentsPerLot, viewModel::setDocumentsPerLot)
         }
         SavePresetAction(isAvailable = state.presetOptions != null, onSave = viewModel::askPresetName)
+    }
+}
+
+@Composable
+private fun LotSize(
+    value: Int,
+    onChange: (Int) -> Unit,
+) {
+    Column {
+        Stepper(
+            title = stringResource(R.string.export_per_lot),
+            help = stringResource(R.string.export_per_lot_help),
+            value = value,
+            range = ExportSettings.DOCUMENTS_PER_LOT_RANGE,
+            onChange = onChange,
+            step = LOT_STEP,
+        )
+        if (value != ExportSettings.DEFAULT_DOCUMENTS_PER_LOT) {
+            TextButton(
+                onClick = { onChange(ExportSettings.DEFAULT_DOCUMENTS_PER_LOT) },
+                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.export_per_lot_restore, ExportSettings.DEFAULT_DOCUMENTS_PER_LOT))
+            }
+        }
     }
 }
 

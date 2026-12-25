@@ -6,7 +6,7 @@ Application Android pour scanner des cartes de visite, des flyers et des livres 
 - L'OCR et la lecture des QR codes fonctionnent hors ligne.
 - Les recherches sur les entreprises se font **en dehors** de l'application, à partir de l'export.
 
-> **État :** la version 0.3.0 scanne les documents, lit leur texte et permet de corriger le résultat. Import et export arrivent dans les versions suivantes, voir [CHANGELOG.md](CHANGELOG.md).
+> **État :** la version 0.5.0 scanne ou importe les documents, lit leur texte, permet de corriger le résultat et l'exporte. La sauvegarde arrive dans une version suivante, voir [CHANGELOG.md](CHANGELOG.md).
 
 Android 8.0 (API 26) ou plus récent, sur un téléphone ARM.
 
@@ -17,6 +17,38 @@ Chaque image scannée est lue en arrière-plan, sans bloquer le scan suivant. La
 - i-Scan retient le texte, les QR codes et les champs reconnus : entreprise, téléphone, e-mail, site, SIRET, etc. Les réglages permettent d'en ajouter.
 - L'entreprise est la première ligne lisible d'une carte. Elle reste « À vérifier » jusqu'à ta confirmation, car l'OCR peut se tromper.
 - Tout se corrige. Tes corrections sont enregistrées à part : relancer l'OCR ne les remplace pas, et le texte d'origine reste consultable.
+
+## Importer des scans existants
+
+Menu de l'accueil, puis **Importer** : images JPEG, PNG, WebP ou HEIC (si le téléphone sait le lire), et PDF. Un aperçu montre les documents avant de les créer.
+
+- L'ordre suit le nom des fichiers : `2` vient avant `10`. Avec deux images par document, nomme le recto puis le verso à la suite.
+- Un fichier déjà importé est laissé de côté, mais tu peux le remettre.
+- L'import continue en arrière-plan. Application fermée, Android peut le ralentir ; il reprend ensuite.
+- Les images sont supposées déjà cadrées. Pour une photo brute, passe par **Scanner**.
+
+## Exporter
+
+Menu de l'accueil, puis **Exporter** ; ou une sélection de documents, puis **Exporter**.
+
+```text
+export_20261205_143210_tout.zip
+├── prompt-recherche.txt
+├── resultats.csv
+├── resultats.txt
+├── index.json
+└── flyers/
+    └── 20261205_flyer-001_boulangerie-martin/
+        └── face-1/image-1/
+            ├── 20261205_flyer-001_boulangerie-martin_face-1_image-1.jpg
+            └── meta-data-ocr.json
+```
+
+- Le nom de l'entreprise corrigé donne le nom des dossiers et des fichiers.
+- Le CSV et le TXT contiennent les valeurs corrigées. `meta-data-ocr.json` garde le texte lu, avec les corrections à part.
+- `prompt-recherche.txt` est à donner à une IA avec l'export. Il se modifie dans les réglages.
+- Le CSV s'ouvre d'un double-clic dans Excel en français. Une apostrophe précède une cellule que le tableur prendrait pour une formule.
+- L'export continue en arrière-plan. Si Android l'interrompt, il reprend après le dernier lot terminé.
 
 ## Compiler
 

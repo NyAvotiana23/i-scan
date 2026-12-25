@@ -11,6 +11,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/export_paths" />
         </provider>
+
+        <!-- Prévenu par Android quand une application est choisie dans le partage. -->
+        <receiver
+            android:name=".ShareReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

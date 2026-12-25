@@ -276,7 +276,7 @@ class FileImageStoreTest {
             assertTrue(recent.exists())
         }
 
-    /** Larger than what is decoded at once: the result is smaller, but upright and complete. */
+    /** Larger than what is decoded at once: upright, complete, and still above the size kept by a category. */
     @Test
     fun turnsAVeryLargeImageWithinTheMemoryLimit() =
         runTest {
@@ -285,8 +285,8 @@ class FileImageStoreTest {
 
             val image = save(source).single()
 
-            assertEquals(2_000 to 3_000, image.widthPx to image.heightPx)
-            assertEquals(2_000 to 3_000, sizeOf(store.imageFile(image.name)))
+            assertEquals(3_265 to 4_898, image.widthPx to image.heightPx)
+            assertEquals(3_265 to 4_898, sizeOf(store.imageFile(image.name)))
         }
 
     @Test

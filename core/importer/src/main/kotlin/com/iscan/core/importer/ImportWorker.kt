@@ -1,11 +1,11 @@
 package com.iscan.core.importer
 
 import android.content.Context
-import android.database.SQLException
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.iscan.core.model.ImportState
@@ -17,6 +17,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -42,15 +43,16 @@ internal class ImportWorker(
         fun runner(): ImportRunner
     }
 
-    override suspend fun doWork(): Result =
-        try {
-            val runner = EntryPointAccessors.fromApplication<Dependencies>(applicationContext).runner()
-            if (runner.run()) Result.success() else Result.retry()
-        } catch (e: SQLException) {
-            // Such as a full phone. Only the kind of failure: the message could contain the name of a file.
-            Log.w(TAG, "Import interrupted: ${e.javaClass.simpleName}")
-            Result.retry()
-        }
+    override suspend fun doWork(): Result {
+        val result =
+            runCatching { EntryPointAccessors.fromApplication<Dependencies>(applicationContext).runner().run() }
+        val failure = result.exceptionOrNull()
+        if (failure is CancellationException) throw failure
+        // Whatever happened, such as a full phone, an import must not stay in progress without any work. The one
+        // that fails each time ends too: its document is given up after a few attempts.
+        if (failure != null) Log.w(TAG, "Import interrupted: ${failure.javaClass.simpleName}")
+        return if (result.getOrDefault(false)) Result.success() else Result.retry()
+    }
 }
 
 @Singleton
@@ -73,23 +75,24 @@ internal class WorkManagerImportService
 
         override suspend fun knownFingerprints(): Set<String> = store.fingerprints()
 
-        override suspend fun start(plan: ImportPlan): Outcome<Unit, StorageError> =
+        override suspend fun start(plan: ImportPlan): Outcome<Boolean, StorageError> =
             withContext(NonCancellable + Dispatchers.Default) {
-                if (store.observe().first() != null) return@withContext Outcome.Success(Unit)
+                if (store.observe().first() != null) return@withContext Outcome.Success(false)
                 // The permission given by the picker ends with the screen.
                 grants.take(plan.files)
                 startedId = plan.id
-                when (val added = store.add(plan.id, plan.toJson())) {
-                    is Outcome.Success -> {
-                        if (added.value) enqueue()
-                        Outcome.Success(Unit)
-                    }
-
-                    is Outcome.Failure -> {
-                        grants.release(plan.files)
-                        added
-                    }
+                val added = store.add(plan.id, plan.toJson())
+                when (added) {
+                    is Outcome.Success -> if (added.value) enqueue()
+                    is Outcome.Failure -> grants.release(plan.files)
                 }
+                added
+            }
+
+        override suspend fun retry(): Outcome<Unit, StorageError> =
+            withContext(NonCancellable + Dispatchers.Default) {
+                val import = store.observe().first() ?: return@withContext Outcome.Success(Unit)
+                store.reopen(import.id).also { if (it is Outcome.Success) enqueue() }
             }
 
         override suspend fun cancel(): Outcome<Unit, StorageError> =
@@ -100,7 +103,7 @@ internal class WorkManagerImportService
                     // Before waiting for the worker: the user may already be importing the same files again.
                     grants.release(ImportPlan.fromJson(import.plan).files)
                     WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-                    runner.clean(import.id)
+                    runner.clean()
                 }
                 result
             }
@@ -111,24 +114,41 @@ internal class WorkManagerImportService
         }
 
         override suspend fun resume() {
-            val import = store.observe().first() ?: return
-            if (import.state == ImportState.RUNNING) {
-                withContext(Dispatchers.Default) { enqueue() }
-            } else {
+            val import = store.observe().first()
+            when (import?.state) {
+                ImportState.RUNNING -> {
+                    withContext(Dispatchers.Default) { enqueue() }
+                }
+
+                // The user has to make room first.
+                ImportState.SUSPENDED -> {
+                    Unit
+                }
+
                 // The application may have stopped just after the user cancelled.
-                grants.release(ImportPlan.fromJson(import.plan).files)
-                runner.clean(import.id)
+                else -> {
+                    import?.let { grants.release(ImportPlan.fromJson(it.plan).files) }
+                    runner.clean()
+                }
             }
         }
 
-        /** Replaces a work waiting for its next attempt, which could take hours. Nothing done is lost. */
-        private fun enqueue() {
-            WorkManager
-                .getInstance(context)
-                .enqueueUniqueWork(
-                    WORK_NAME,
-                    ExistingWorkPolicy.REPLACE,
-                    OneTimeWorkRequestBuilder<ImportWorker>().build(),
-                )
+        private suspend fun enqueue() {
+            val manager = WorkManager.getInstance(context)
+            val existing = manager.getWorkInfosForUniqueWorkFlow(WORK_NAME).first()
+            manager.enqueueUniqueWork(
+                WORK_NAME,
+                startPolicy(existing),
+                OneTimeWorkRequestBuilder<ImportWorker>().build(),
+            )
         }
     }
+
+/**
+ * Same rule as the reading queue: only the wait after a failure, which can take hours, is replaced. Work in
+ * progress goes on, and the one added after it finds nothing left to do.
+ */
+internal fun startPolicy(existing: List<WorkInfo>): ExistingWorkPolicy {
+    val isWaitingToRetry = existing.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+    return if (isWaitingToRetry) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
+}

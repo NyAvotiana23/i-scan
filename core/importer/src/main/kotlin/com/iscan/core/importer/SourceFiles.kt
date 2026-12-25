@@ -50,26 +50,29 @@ private fun Context.openSeekable(uri: ImageUri): ParcelFileDescriptor {
     return try {
         contentResolver.openSource(uri).use { input -> copy.outputStream().use { input.copyTo(it) } }
         ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
+    } catch (e: IOException) {
+        // Checked before the copy is deleted: it gives its space back.
+        throw writeFailure(cacheDir, e, otherwise = ImportError.UNREADABLE)
     } finally {
         // An open file stays readable once deleted, so nothing is left behind if the application stops.
         copy.delete()
     }
 }
 
-/** Keeps the last PDF open, so that its pages are read without opening it each time. */
+/** Keeps PDF files open between two pages: a cloud application may send the whole file again each time. */
 internal class PdfSession(
     private val context: Context,
 ) : AutoCloseable {
-    private var current: Pair<ImageUri, PdfRenderer>? = null
+    private val renderers = mutableMapOf<ImageUri, PdfRenderer>()
 
-    fun open(uri: ImageUri): PdfRenderer {
-        current?.let { (openUri, renderer) -> if (openUri == uri) return renderer }
-        close()
-        return context.openPdf(uri).also { current = uri to it }
+    fun open(uri: ImageUri): PdfRenderer = renderers.getOrPut(uri) { context.openPdf(uri) }
+
+    /** Closes the files that are no longer needed. */
+    fun keepOnly(isNeeded: (ImageUri) -> Boolean) {
+        val unused = renderers.filterKeys { !isNeeded(it) }
+        unused.values.forEach { it.close() }
+        renderers -= unused.keys
     }
 
-    override fun close() {
-        current?.second?.close()
-        current = null
-    }
+    override fun close() = keepOnly { false }
 }

@@ -2,6 +2,9 @@ package com.iscan.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.os.Debug
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -22,11 +25,17 @@ import com.iscan.core.model.ImageUri
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.ImportStore
 import com.iscan.core.model.ImportedImage
+import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -41,6 +50,11 @@ import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
 
 private const val FIRST_WIDTH = 200
+private const val PAGES = 200
+private const val MEASURE_MS = 20L
+
+/** Several decoded pages, but far below what 200 of them would take: more than 2 GB. */
+private const val MAX_MEMORY_GROWTH_BYTES = 200L * 1024 * 1024
 
 /** The import with WorkManager, the real files and the real database, without the screens. */
 @HiltAndroidTest
@@ -99,7 +113,7 @@ class BackgroundImportTest {
     }
 
     private suspend fun report(): ImportRun =
-        withTimeout(3.minutes) { service.current.first { it?.state == ImportState.DONE } }.let(::checkNotNull)
+        withTimeout(9.minutes) { service.current.first { it?.state == ImportState.DONE } }.let(::checkNotNull)
 
     private suspend fun widths(): List<List<Int>> =
         documents.observeSummaries().first().sortedBy { it.code }.map { summary ->
@@ -121,6 +135,48 @@ class BackgroundImportTest {
             service.dismiss()
             assertEquals(null, service.current.first())
         }
+
+    /** One long book: a single document, its pages in order, and never more than a few of them in memory. */
+    @Test
+    fun aPdfOfTwoHundredPagesMakesOneBook() =
+        runBlocking {
+            val book = categories.observeAll().first().first { it.settings.organization == Organization.PAGES }
+            val files = reader.read(listOf(pdf(PAGES))).toList().map { (it as Outcome.Success).value }
+            val preview = groupFiles(files, book.settings, Grouping.OneFilePerDocument) as Outcome.Success
+            val before = Debug.getNativeHeapAllocatedSize()
+            var peak = before
+            val watch =
+                launch(Dispatchers.Default) {
+                    while (isActive) {
+                        peak = maxOf(peak, Debug.getNativeHeapAllocatedSize())
+                        delay(MEASURE_MS)
+                    }
+                }
+
+            service.start(preview.value.toPlan(UUID.randomUUID().toString(), book.id))
+            val run = report()
+            watch.cancelAndJoin()
+
+            assertEquals(1, run.report.importedDocuments)
+            val summary = documents.observeSummaries().first().single()
+            val pages = checkNotNull(documents.observe(summary.id).first()).parts
+            // The page number is in the width: 3 pixels per point.
+            assertEquals(List(PAGES) { 3 * (FIRST_WIDTH + it) }, pages.map { it.images.single().widthPx })
+            assertTrue("Memory grew by ${peak - before} bytes", peak - before < MAX_MEMORY_GROWTH_BYTES)
+        }
+
+    private fun pdf(pages: Int): ImageUri {
+        val document = PdfDocument()
+        repeat(pages) { index ->
+            val page = document.startPage(PdfDocument.PageInfo.Builder(FIRST_WIDTH + index, 1_000, index + 1).create())
+            page.canvas.drawText("Page ${index + 1}", 20f, 80f, Paint().apply { textSize = 40f })
+            document.finishPage(page)
+        }
+        val file = File(context.cacheDir, "book.pdf")
+        file.outputStream().use(document::writeTo)
+        document.close()
+        return ImageUri(file.toUri().toString())
+    }
 
     /** What a closed application left: one document created then deleted by the user, two still to do. */
     @Test

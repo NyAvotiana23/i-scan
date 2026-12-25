@@ -32,7 +32,9 @@ import com.iscan.core.importer.ImportRun
 import com.iscan.core.model.ImportState
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.R as UiR
 
 /** The import goes on when this screen is closed. */
 @Composable
@@ -71,6 +73,45 @@ internal fun ProgressStep(
             onDismiss = { isStopping = false },
         )
     }
+}
+
+/** Nothing goes on by itself: the user has to make room first. */
+@Composable
+internal fun SuspendedStep(
+    run: ImportRun,
+    onRetry: () -> Unit,
+    onStop: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    var isStopping by rememberSaveable { mutableStateOf(false) }
+    Scaffold(
+        topBar = { BackTopBar(stringResource(R.string.import_title), onLeave) },
+        bottomBar = {
+            BottomActions {
+                OutlinedButton({ isStopping = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.import_stop))
+                }
+                PrimaryAction(stringResource(R.string.import_retry), onRetry)
+            }
+        },
+    ) { padding ->
+        MessageState(
+            icon = UiR.drawable.ui_error,
+            title = stringResource(R.string.import_suspended_title),
+            message =
+                stringResource(
+                    R.string.import_suspended,
+                    pluralStringResource(
+                        R.plurals.import_running_count,
+                        run.totalImages,
+                        run.doneImages,
+                        run.totalImages,
+                    ),
+                ),
+            modifier = Modifier.padding(padding),
+        )
+    }
+    if (isStopping) StopDialog(onConfirm = onStop, onDismiss = { isStopping = false })
 }
 
 @Composable

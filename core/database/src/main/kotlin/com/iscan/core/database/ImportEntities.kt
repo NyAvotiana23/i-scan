@@ -97,13 +97,15 @@ internal interface ImportDao {
     @Query("UPDATE ImportBatch SET attempts = 0 WHERE id = :id")
     suspend fun resetAttempts(id: String)
 
-    @Query("UPDATE ImportBatch SET state = :state WHERE id = :id AND state = 'RUNNING'")
-    suspend fun close(
+    /** Does nothing if the state is not one of [from]. */
+    @Query("UPDATE ImportBatch SET state = :to, attempts = 0 WHERE id = :id AND state IN (:from)")
+    suspend fun change(
         id: String,
-        state: ImportState,
+        from: Set<ImportState>,
+        to: ImportState,
     )
 
-    @Query("DELETE FROM ImportBatch WHERE id = :id AND state <> 'RUNNING'")
+    @Query("DELETE FROM ImportBatch WHERE id = :id AND state NOT IN ('RUNNING', 'SUSPENDED')")
     suspend fun delete(id: String)
 }
 

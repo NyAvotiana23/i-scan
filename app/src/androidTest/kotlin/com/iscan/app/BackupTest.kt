@@ -19,6 +19,7 @@ import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ScanResult
 import com.iscan.core.model.isActive
@@ -99,6 +100,10 @@ class BackupTest {
         val page = context.scanOf(SamplePage("Menuiserie Dupont")) as ScanResult.Scanned
         val result = documents.create(category.id, page.images)
         assertTrue("$result", result is Outcome.Success)
+        // Otherwise the reading goes on during the next test, whose own work would be ignored.
+        withTimeout(1.minutes) {
+            documents.observeSummaries().first { all -> all.all { it.ocrStatus == OcrStatus.DONE } }
+        }
     }
 
     private suspend fun end(): BackupState =
@@ -114,7 +119,8 @@ class BackupTest {
         runBlocking { scan() }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.awaitText("carte-001", substring = true)
-            compose.tapIcon("Réglages")
+            compose.tapIcon("Plus d’options")
+            compose.tap("Réglages")
             compose.awaitText("Sauvegarde et restauration").performScrollTo()
             compose.tap("Sauvegarde et restauration")
             compose.awaitText("en clair", substring = true)

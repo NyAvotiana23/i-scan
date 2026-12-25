@@ -10,6 +10,7 @@ import com.iscan.core.model.Outcome
 import com.iscan.core.model.PendingScan
 import com.iscan.core.model.PreparedBatch
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.StepListener
 import com.iscan.core.model.StorageError
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,12 +87,15 @@ internal class ImageTransaction
          *
          * A failure leaves nothing on the phone: the import itself knows what is left to do.
          */
-        suspend fun saveImported(batch: ImageBatch): Outcome<SavedScan, DocumentError> =
+        suspend fun saveImported(
+            batch: ImageBatch,
+            onStep: StepListener,
+        ): Outcome<SavedScan, DocumentError> =
             claims.claim(batch.id) {
-                val first = database.findSaved(batch.id) ?: prepareAndCommit(batch, isForced = false)
+                val first = database.findSaved(batch.id) ?: prepareAndCommit(batch, isForced = false, onStep)
                 // The store needs two tries to tell a damaged image from a lack of memory.
                 val isUnclear = (first.errorOrNull() as? DocumentError.Storage)?.cause == StorageError.OUT_OF_MEMORY
-                val result = if (isUnclear) prepareAndCommit(batch, isForced = false) else first
+                val result = if (isUnclear) prepareAndCommit(batch, isForced = false, onStep) else first
                 store.forget(batch.id, keepImages = false)
                 result
             }
@@ -164,8 +168,9 @@ internal class ImageTransaction
         private suspend fun prepareAndCommit(
             batch: ImageBatch,
             isForced: Boolean,
+            onStep: StepListener = { _, _ -> },
         ): Outcome<SavedScan, DocumentError> =
-            when (val prepared = store.prepare(batch)) {
+            when (val prepared = store.prepare(batch, onStep)) {
                 is Outcome.Failure -> {
                     val kept = batch.id.takeIf { prepared.error.isKept }
                     Outcome.Failure(DocumentError.Storage(prepared.error.cause, kept))

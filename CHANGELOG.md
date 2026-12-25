@@ -8,10 +8,37 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 ### Ajouté
 
-- Sauvegarde complète dans un fichier ZIP, et restauration après vérification. La bibliothèque actuelle reste en place tant que la nouvelle n'est pas ouverte, même si le téléphone s'éteint.
-- Export ZIP, CSV ou TXT en arrière-plan, de tous les documents, par catégorie, par période ou d'une sélection. Il attend les textes si on le demande, reprend après une fermeture et peut être annulé.
-- Prompts, modèles d'export et colonnes du CSV conservés, et accessibles depuis les réglages.
-- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
+- Sauvegarde complète dans un fichier ZIP : documents, images, corrections, champs, réglages, prompts, modèles et numéros.
+- Restauration après vérification complète du fichier. La bibliothèque actuelle reste en place tant que la nouvelle n'est pas ouverte, même si le téléphone s'éteint.
+
+## [0.5.0]
+
+i-Scan exporte tes documents dans un dossier clair, avec les données et un prompt prêts pour rechercher les entreprises.
+
+### Ajouté
+
+- Export de tous les documents, par catégorie, par période ou d'une sélection : ZIP avec ou sans images, CSV ou TXT seul.
+- Images rangées par document et par face ou page, avec les valeurs corrigées dans le CSV, le TXT et le JSON. Le JSON garde aussi le texte d'origine.
+- Découpage en lots de 25 documents, au choix, sans jamais couper un document.
+- CSV pour Excel et LibreOffice : accents, points-virgules, téléphones lisibles et formules neutralisées. Colonnes à choisir et à ordonner, champs personnalisés compris.
+- Prompt de recherche d'entreprises joint à l'export et à copier en un appui. Il se modifie, se duplique et se choisit par catégorie, avec retour au texte d'origine.
+- Modèles d'export, relancés en un appui.
+- Export en arrière-plan avec progression et annulation, repris après une fermeture. Il peut attendre les textes pas encore lus.
+- Enregistrement à l'emplacement choisi ou partage. Un fichier incomplet n'est jamais laissé à la place d'un export réussi.
+
+## [0.4.0]
+
+i-Scan importe les scans que tu as déjà. Les fichiers d'origine ne sont jamais modifiés.
+
+### Ajouté
+
+- Import d'images JPEG, PNG, WebP et HEIC, et de PDF, depuis l'accueil ou le bouton Scanner.
+- Regroupement au choix : un fichier par document, plusieurs images à la suite (recto-verso) ou tout dans un seul document. Un PDF trop long pour la catégorie est découpé.
+- Aperçu avant l'import : réordonner, séparer, fusionner ou retirer. Un aperçu modifié n'est pas perdu sans confirmation.
+- Doublons signalés et laissés de côté, avec la possibilité de les remettre. Un fichier laissé de côté ne décale pas les recto-verso suivants : son document est marqué « Groupe incomplet ».
+- Import en arrière-plan, repris après une fermeture sans document en double, avec progression, arrêt et bilan. Un fichier illisible n'arrête pas les autres.
+- Téléphone plein : l'import se met en pause, puis reprend à la demande.
+- Nom et date du fichier d'origine gardés avec chaque image importée.
 
 ## [0.3.0]
 
@@ -29,7 +56,6 @@ i-Scan lit les documents, et tout ce qu'il lit se corrige. Les documents scanné
 - Champ libre dans un document, qui peut devenir un champ personnalisé.
 - Accueil : recherche dans la catégorie choisie ou dans tous les documents.
 - Réglages : champs personnalisés avec essai en direct, champs par catégorie, pays des téléphones et longueur du libellé.
-- Import d'images et de PDF en arrière-plan, repris après une fermeture : regroupement avec aperçu modifiable, doublons signalés, progression et bilan.
 
 ### Modifié
 
@@ -41,9 +67,6 @@ Première version qui scanne. Les documents affichent « Lecture en attente » :
 
 ### Ajouté
 
-- Moteur d'export ZIP, CSV, TXT et JSON, pas encore relié à l'interface.
-- Écrans d'export : documents, contenu, lots, colonnes et prompt, modèles relancés en un appui, puis copie du prompt, enregistrement et partage.
-- Gestion des prompts, avec un prompt par catégorie et le retour au texte d'origine.
 - Base locale des documents, avec les catégories Carte de visite, Flyer et Livre de salon, et les catégories personnelles.
 - Numérotation par catégorie, jamais réutilisée, même après une suppression ou un changement de catégorie.
 - Copie privée des images, remises à l'endroit et sans position GPS, avec miniatures. Un enregistrement interrompu est repris au démarrage suivant, et une image illisible ne fait pas perdre les autres.

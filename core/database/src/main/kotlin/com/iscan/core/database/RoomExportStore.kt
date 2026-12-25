@@ -7,6 +7,7 @@ import com.iscan.core.model.ExportContents
 import com.iscan.core.model.ExportScope
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.ExportedDocument
+import com.iscan.core.model.FieldRef
 import com.iscan.core.model.ImageReading
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Organization
@@ -55,6 +56,15 @@ internal interface ExportDao {
         """,
     )
     fun observeAll(): Flow<List<ExportRow>>
+
+    @Query(
+        """
+        SELECT DISTINCT field FROM Correction
+        WHERE documentId IN (:documentIds) AND content IS NOT NULL AND NOT isRemoved
+            AND field NOT IN ('$TEXT_FIELD', '$LABEL_FIELD')
+        """,
+    )
+    suspend fun manualFields(documentIds: List<Long>): List<String>
 }
 
 internal class RoomExportStore
@@ -78,6 +88,13 @@ internal class RoomExportStore
                     database.images().fileNamesOf(ids).sumOf { images.imageFile(it).length() }
                 }
             }
+
+        override suspend fun manualFields(documentIds: List<Long>): Set<FieldRef> =
+            documentIds
+                .chunked(IDS_PER_QUERY)
+                .flatMap { database.exports().manualFields(it) }
+                .map(::fieldRefOf)
+                .toSet()
 
         override fun documents(documentIds: List<Long>): Flow<ExportedDocument> =
             flow { documentIds.forEach { emit(load(it)) } }

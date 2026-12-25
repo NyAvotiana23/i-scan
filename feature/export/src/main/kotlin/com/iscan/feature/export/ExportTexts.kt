@@ -59,6 +59,7 @@ internal val ExportError.message: Int
             ExportError.NO_DOCUMENT -> R.string.export_error_no_document
             ExportError.NOT_ENOUGH_SPACE -> R.string.export_error_space
             ExportError.WRITE_FAILED -> R.string.export_error_write
+            ExportError.FILES_LOST -> R.string.export_error_lost
         }
 
 @get:StringRes

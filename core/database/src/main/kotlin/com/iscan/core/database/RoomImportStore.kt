@@ -13,6 +13,7 @@ import com.iscan.core.model.ImportStore
 import com.iscan.core.model.ImportedImage
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.StepListener
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImport
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.map
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+
+private val ONGOING = setOf(ImportState.RUNNING, ImportState.SUSPENDED)
 
 internal class RoomImportStore
     @Inject
@@ -61,6 +64,7 @@ internal class RoomImportStore
             key: String,
             categoryId: Long,
             images: List<ImportedImage>,
+            onStep: StepListener,
         ): Outcome<SavedScan, DocumentError> =
             transaction.saveImported(
                 ImageBatch(
@@ -70,6 +74,7 @@ internal class RoomImportStore
                     source = DocumentSource.IMPORT,
                     images = images.map { BatchImage(it.uri.value, "${UUID.randomUUID()}.jpg", it.origin) },
                 ),
+                onStep,
             )
 
         override suspend fun fail(
@@ -87,7 +92,19 @@ internal class RoomImportStore
         override suspend fun close(
             id: String,
             state: ImportState,
-        ): Outcome<Unit, StorageError> = database.writeSafely({ it }) { Outcome.Success(imports.close(id, state)) }
+        ): Outcome<Unit, StorageError> =
+            database.writeSafely({
+                it
+            }) {
+                Outcome.Success(
+                    imports.change(id, from = ONGOING, to = state),
+                )
+            }
+
+        override suspend fun reopen(id: String): Outcome<Unit, StorageError> =
+            database.writeSafely({
+                it
+            }) { Outcome.Success(imports.change(id, from = setOf(ImportState.SUSPENDED), to = ImportState.RUNNING)) }
 
         override suspend fun delete(id: String): Outcome<Unit, StorageError> =
             database.writeSafely({ it }) { Outcome.Success(imports.delete(id)) }

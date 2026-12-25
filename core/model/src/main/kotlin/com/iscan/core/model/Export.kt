@@ -2,6 +2,7 @@ package com.iscan.core.model
 
 import java.io.File
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 enum class ExportContent { FULL_ZIP, ZIP_WITHOUT_IMAGES, CSV, TXT }
 
@@ -106,6 +107,10 @@ sealed interface ExportState {
 
     data class Done(
         val result: ExportResult,
+        /** The files were saved or shared: closing the result loses nothing. */
+        val isDelivered: Boolean = false,
+        /** The application was closed while it was saving the files. What it had written was deleted. */
+        val isSaveInterrupted: Boolean = false,
     ) : ExportState
 
     data class Failed(
@@ -121,6 +126,8 @@ data class ExportResult(
     val totalBytes: Long,
     /** Text of the chosen prompt, ready to copy. */
     val prompt: String,
+    /** When the user asked for it. */
+    val exportedAt: OffsetDateTime,
 )
 
 enum class ExportError {
@@ -130,6 +137,9 @@ enum class ExportError {
 
     /** The files could not be written, or an image could not be read. */
     WRITE_FAILED,
+
+    /** The files of a finished export are no longer in the cache of the phone. */
+    FILES_LOST,
 }
 
 /** Place chosen by the user with the picker of Android, as a URI. */

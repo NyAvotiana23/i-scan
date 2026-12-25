@@ -1,5 +1,6 @@
 package com.iscan.feature.importer
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -30,11 +35,15 @@ import com.iscan.core.model.Category
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.CategoryGrid
+import com.iscan.core.ui.DeleteDialog
 import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.R as UiR
+
+/** Stands for the category when the user leaves this step. */
+private const val GOING_BACK = -1L
 
 @Composable
 internal fun LoadingStep(onBack: () -> Unit) {
@@ -130,19 +139,42 @@ internal fun NothingReadableStep(
     }
 }
 
+/** Any answer other than the category already chosen loses the changes made to its preview: it is confirmed. */
 @Composable
 internal fun CategoryStep(
-    categories: List<Category>,
+    state: ImportUiState.ChoosingCategory,
     onCategory: (Category) -> Unit,
     onNewCategory: () -> Unit,
     onBack: () -> Unit,
 ) {
-    Scaffold(topBar = { BackTopBar(stringResource(R.string.import_category_title), onBack) }) { padding ->
+    var pendingChoice by rememberSaveable { mutableStateOf<Long?>(null) }
+    val choose = { id: Long ->
+        if (id == GOING_BACK) onBack() else state.categories.find { it.id == id }?.let(onCategory) ?: Unit
+    }
+    val ask = { id: Long ->
+        if (state.editedCategoryId == null || state.editedCategoryId == id) choose(id) else pendingChoice = id
+    }
+    BackHandler(enabled = state.editedCategoryId != null) { ask(GOING_BACK) }
+    Scaffold(
+        topBar = { BackTopBar(stringResource(R.string.import_category_title), { ask(GOING_BACK) }) },
+    ) { padding ->
         CategoryGrid(
-            categories = categories,
-            onCategory = { id -> categories.find { it.id == id }?.let(onCategory) },
+            categories = state.categories,
+            onCategory = ask,
             onNewCategory = onNewCategory,
             modifier = Modifier.padding(padding),
+        )
+    }
+    pendingChoice?.let { choice ->
+        DeleteDialog(
+            title = stringResource(R.string.import_lose_title),
+            message = stringResource(R.string.import_grouping_warning),
+            onConfirm = {
+                pendingChoice = null
+                choose(choice)
+            },
+            onDismiss = { pendingChoice = null },
+            confirmLabel = stringResource(R.string.import_lose),
         )
     }
 }

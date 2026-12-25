@@ -29,9 +29,14 @@ internal data class PromptEditState(
     /** The prompt being modified, or null for a new one. */
     val prompt: Prompt? = null,
     val error: PromptError? = null,
+    val initialName: String = "",
+    val initialText: String = "",
     /** Saved: the screen must close. */
     val isDone: Boolean = false,
 ) {
+    val isChanged: Boolean
+        get() = name != initialName || text != initialText
+
     val canRestore: Boolean
         get() = prompt?.originalText != null && prompt.originalText != text
 }
@@ -97,11 +102,15 @@ internal class PromptEditViewModel
             val prompts = repository.prompts.first()
             val current = prompts.find { it.id == promptId }
             val source = current ?: prompts.find { it.id == savedState.get<Long>(COPY_OF) }
+            val name = current?.name ?: savedState[NAME] ?: ""
+            val text = source?.text.orEmpty()
             mutableState.value =
                 PromptEditState(
                     isLoading = false,
-                    name = savedState[TYPED_NAME] ?: current?.name ?: savedState[NAME] ?: "",
-                    text = savedState[TYPED_TEXT] ?: source?.text.orEmpty(),
+                    name = savedState[TYPED_NAME] ?: name,
+                    text = savedState[TYPED_TEXT] ?: text,
+                    initialName = name,
+                    initialText = text,
                     prompt = current,
                     error = if (promptId != null && current == null) PromptError.NOT_FOUND else null,
                 )

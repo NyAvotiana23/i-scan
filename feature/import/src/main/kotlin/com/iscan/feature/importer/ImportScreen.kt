@@ -3,10 +3,7 @@ package com.iscan.feature.importer
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
-import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,6 +13,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.ui.RefusalDialog
 import com.iscan.core.ui.storageErrorText
+
+/** Not the photo picker of Android: it hides the names of the files, which give their order. */
+private val IMAGE_TYPES = arrayOf("image/*")
 
 private val FILE_TYPES =
     arrayOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf")
@@ -29,21 +29,27 @@ internal fun ImportScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val close by rememberUpdatedState(onClose)
     // Registered whatever the step: after Android closed the application, the files arrive before the state.
-    val photos = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris -> viewModel.onChosen(uris) }
-    val files = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris -> viewModel.onChosen(uris) }
+    val picker = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris -> viewModel.onChosen(uris) }
 
     LaunchedEffect(state) { if (state == ImportUiState.Closed) close() }
     BackHandler(enabled = state != ImportUiState.Closed, onBack = viewModel::back)
     ImportStep(
         state = state,
         viewModel = viewModel,
-        onPhotos = { photos.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-        onFiles = { files.launch(FILE_TYPES) },
+        onPhotos = { picker.launch(IMAGE_TYPES) },
+        onFiles = { picker.launch(FILE_TYPES) },
         onNewCategory = onNewCategory,
     )
     val refusal by viewModel.refusal.collectAsStateWithLifecycle()
-    refusal?.let { RefusalDialog(stringResource(storageErrorText(it)), onDismiss = { viewModel.refusal.value = null }) }
+    refusal?.let { RefusalDialog(refusalText(it), onDismiss = { viewModel.refusal.value = null }) }
 }
+
+@Composable
+private fun refusalText(refusal: ImportRefusal): String =
+    when (refusal) {
+        is ImportRefusal.Storage -> stringResource(storageErrorText(refusal.error))
+        ImportRefusal.OtherImport -> stringResource(R.string.import_other)
+    }
 
 private fun ImportViewModel.onChosen(uris: List<Uri>) = onFilesChosen(uris.map { it.toString() })
 
@@ -73,7 +79,7 @@ private fun ImportStep(
         }
 
         is ImportUiState.ChoosingCategory -> {
-            CategoryStep(state.categories, viewModel::chooseCategory, onNewCategory, viewModel::back)
+            CategoryStep(state, viewModel::chooseCategory, onNewCategory, viewModel::back)
         }
 
         is ImportUiState.Previewing -> {
@@ -81,7 +87,16 @@ private fun ImportStep(
         }
 
         is ImportUiState.Running -> {
-            ProgressStep(state.run, viewModel::stopImport, viewModel::back)
+            ProgressStep(state.run, { viewModel.control { cancel() } }, viewModel::back)
+        }
+
+        is ImportUiState.Suspended -> {
+            SuspendedStep(
+                run = state.run,
+                onRetry = { viewModel.control { retry() } },
+                onStop = { viewModel.control { cancel() } },
+                onLeave = viewModel::back,
+            )
         }
 
         is ImportUiState.Finished -> {

@@ -11,6 +11,7 @@ import com.iscan.core.model.Outcome
 import com.iscan.core.model.PreparedBatch
 import com.iscan.core.model.StagedBatch
 import com.iscan.core.model.StagingFailure
+import com.iscan.core.model.StepListener
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImage
 import kotlinx.coroutines.Dispatchers
@@ -41,13 +42,16 @@ internal class FileImageStore(
     private var keepers = 0
     private val postponed = mutableSetOf<String>()
 
-    override suspend fun prepare(batch: ImageBatch): Outcome<PreparedBatch, StagingFailure> =
+    override suspend fun prepare(
+        batch: ImageBatch,
+        onStep: StepListener,
+    ): Outcome<PreparedBatch, StagingFailure> =
         withContext(Dispatchers.IO) {
             val result =
                 folders.attempt {
                     folders.create()
                     folders.purgeQuarantine()
-                    preparer.prepare(batch)
+                    preparer.prepare(batch, onStep)
                 }
             when (result) {
                 is Outcome.Success -> {

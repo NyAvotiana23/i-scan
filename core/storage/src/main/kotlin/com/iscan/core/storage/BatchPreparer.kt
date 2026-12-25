@@ -6,6 +6,7 @@ import androidx.core.net.toUri
 import com.iscan.core.model.BatchImage
 import com.iscan.core.model.ImageBatch
 import com.iscan.core.model.PreparedBatch
+import com.iscan.core.model.StepListener
 import com.iscan.core.model.StoredImage
 import java.io.File
 import java.io.FileNotFoundException
@@ -21,19 +22,26 @@ internal class BatchPreparer(
     private val processor: ImageProcessor,
 ) {
     /** Copies every image before working on the first one, since their addresses do not last. */
-    fun prepare(batch: ImageBatch): PreparedBatch {
+    suspend fun prepare(
+        batch: ImageBatch,
+        onStep: StepListener,
+    ): PreparedBatch {
         val folder = BatchFolder(folders, batch.id)
         val saved = folder.describe(batch)
-        copyAll(folder, saved.images)
+        copyAll(folder, saved.images, onStep)
         val failures = mutableListOf<IOException>()
         val stored =
-            saved.images.map { image ->
-                try {
-                    store(folder, image.name)
-                } catch (e: UndecodableImageException) {
-                    failures += e
-                    null
-                }
+            saved.images.mapIndexed { index, image ->
+                val isNew = !finished(folder, image.name).exists()
+                val result =
+                    try {
+                        store(folder, image.name)
+                    } catch (e: UndecodableImageException) {
+                        failures += e
+                        null
+                    }
+                onStep(saved.images.size + index + 1, isNew && result != null)
+                result
             }
         // The others are ready: the next try only has these images left.
         failures.firstOrNull()?.let { throw it }
@@ -45,14 +53,18 @@ internal class BatchPreparer(
     }
 
     /** Copies as many images as possible, then reports the first failure that is worth another try. */
-    private fun copyAll(
+    private suspend fun copyAll(
         folder: BatchFolder,
         images: List<BatchImage>,
+        onStep: StepListener,
     ) {
         val failures =
-            images
-                .filterNot { finished(folder, it.name).exists() || folder.raw(it.name).exists() }
-                .mapNotNull { copy(it, folder.raw(it.name)) }
+            images.mapIndexedNotNull { index, image ->
+                val isNew = !finished(folder, image.name).exists() && !folder.raw(image.name).exists()
+                val failure = if (isNew) copy(image, folder.raw(image.name)) else null
+                onStep(index + 1, isNew && failure == null)
+                failure
+            }
         folder.folder.sync()
         failures.firstOrNull()?.let { throw it }
     }
@@ -61,30 +73,14 @@ internal class BatchPreparer(
         image: BatchImage,
         target: File,
     ): IOException? =
-        try {
-            open(image)?.use { input -> target.writeAtomically { input.copyTo(it) } }
-            null
-        } catch (e: IOException) {
-            e
-        }
+        runCatching { open(image)?.use { input -> target.writeAtomically { input.copyTo(it) } } }
+            .exceptionOrNull()
+            ?.let { it as? IOException ?: unreadable(it) }
 
     /** Returns null when the image no longer exists or can no longer be read. */
     private fun open(image: BatchImage): InputStream? =
-        try {
-            resolver.openInputStream(image.uri.toUri())
-        } catch (e: FileNotFoundException) {
-            unreadable(e)
-        } catch (e: SecurityException) {
-            // The temporary permission has expired.
-            unreadable(e)
-        } catch (e: IllegalArgumentException) {
-            // The application that owns the image can send back any of these three through Android.
-            unreadable(e)
-        } catch (e: IllegalStateException) {
-            unreadable(e)
-        } catch (e: UnsupportedOperationException) {
-            unreadable(e)
-        }
+        runCatching { resolver.openInputStream(image.uri.toUri()) }
+            .getOrElse { if (it is IOException && it !is FileNotFoundException) throw it else unreadable(it) }
 
     /**
      * Returns null when the image is unreadable.
@@ -143,8 +139,13 @@ internal class BatchPreparer(
     ): File = File(folders.images, name).takeIf { it.exists() } ?: folder.ready(name)
 }
 
-// Only the kind of failure: its message could contain the address of an image.
-private fun unreadable(cause: Exception): Nothing? {
+/**
+ * The image belongs to another application, which can send back any exception through Android, such as an
+ * expired permission.
+ */
+private fun unreadable(cause: Throwable): Nothing? {
+    if (cause is Error) throw cause
+    // Only the kind of failure: its message could contain the address of an image.
     Log.w(TAG, "Image skipped: ${cause.javaClass.simpleName}")
     return null
 }

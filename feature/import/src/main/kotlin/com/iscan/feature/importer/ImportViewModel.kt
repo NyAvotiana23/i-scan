@@ -30,41 +30,60 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+/** Names the file of the draft: the saved state itself must stay small. */
 internal const val DRAFT_KEY = "draft"
 
 /** Long enough not to save each step of a quick series of changes. */
 internal const val SAVE_DELAY_MS = 300L
 private const val STOP_DELAY_MS = 5_000L
 
+private enum class Phase { LOADING, OPEN, CLOSED }
+
+/** Why a request about the import itself was refused. */
+internal sealed interface ImportRefusal {
+    data class Storage(
+        val error: StorageError,
+    ) : ImportRefusal
+
+    /** Another import is in progress, or its report has not been read. */
+    data object OtherImport : ImportRefusal
+}
+
 @HiltViewModel
 internal class ImportViewModel
     @Inject
     constructor(
-        private val savedState: SavedStateHandle,
+        savedState: SavedStateHandle,
+        private val drafts: DraftStore,
         private val reader: ImportFileReader,
         private val service: ImportService,
         categories: CategoryRepository,
     ) : ViewModel() {
-        private val draft =
-            MutableStateFlow(savedState.get<ByteArray>(DRAFT_KEY)?.let(ImportDraft::fromBytes) ?: ImportDraft())
+        private val draftId = savedState[DRAFT_KEY] ?: UUID.randomUUID().toString().also { savedState[DRAFT_KEY] = it }
+        private val draft = MutableStateFlow(ImportDraft())
         private val readCount = MutableStateFlow(0)
-        private val isClosed = MutableStateFlow(false)
+        private val phase = MutableStateFlow(Phase.LOADING)
 
-        /** Why the last request about the import itself was refused, until the screen clears it. */
-        val refusal = MutableStateFlow<StorageError?>(null)
+        /** Stays until the screen clears it. */
+        val refusal = MutableStateFlow<ImportRefusal?>(null)
         private var reading: Job? = null
         private var starting: Job? = null
 
         val state: StateFlow<ImportUiState> =
-            combine(draft, readCount, categories.observeForScan(), service.current, isClosed, ::stateOf)
+            combine(draft, readCount, categories.observeForScan(), service.current, phase, ::stateOf)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), ImportUiState.Loading)
 
         init {
-            onFilesChosen(draft.value.pendingUris)
+            addCloseable { drafts.delete(draftId) }
             viewModelScope.launch {
+                drafts.deleteOthers(draftId)
+                val saved = drafts.load(draftId)
+                // The picker may have answered first: its files replace the draft.
+                if (saved != null && draft.compareAndSet(ImportDraft(), saved)) onFilesChosen(saved.pendingUris)
+                phase.value = Phase.OPEN
                 draft.collectLatest {
                     delay(SAVE_DELAY_MS)
-                    savedState[DRAFT_KEY] = it.toBytes()
+                    drafts.save(draftId, it)
                 }
             }
         }
@@ -107,18 +126,34 @@ internal class ImportViewModel
             starting =
                 viewModelScope.launch {
                     val plan = draft.value.toPlan(UUID.randomUUID().toString()) ?: return@launch
-                    // After a refusal, the preview stays: the user can make room and try again.
-                    if (refusal.accepts(service.start(plan))) draft.value = ImportDraft()
+                    // After a refusal, the preview stays: the user can make room, or wait, and try again.
+                    when (val started = service.start(plan)) {
+                        is Outcome.Failure -> {
+                            refusal.value = ImportRefusal.Storage(started.error)
+                        }
+
+                        is Outcome.Success -> {
+                            if (started.value) {
+                                draft.value = ImportDraft()
+                            } else {
+                                refusal.value =
+                                    ImportRefusal.OtherImport
+                            }
+                        }
+                    }
                 }
         }
 
-        fun stopImport() {
-            viewModelScope.launch { refusal.accepts(service.cancel()) }
+        /** Stops the import, or goes on with a suspended one. */
+        fun control(request: suspend ImportService.() -> Outcome<Unit, StorageError>) {
+            viewModelScope.launch { refusal.value = service.request().refusal() }
         }
 
+        /** Forgets the report. A draft refused because of this import can then be started. */
         fun finish() {
             viewModelScope.launch {
-                if (refusal.accepts(service.dismiss())) isClosed.value = true
+                refusal.value = service.dismiss().refusal()
+                if (refusal.value == null && draft.value.files.isEmpty()) phase.value = Phase.CLOSED
             }
         }
 
@@ -139,7 +174,7 @@ internal class ImportViewModel
                 }
 
                 else -> {
-                    isClosed.value = true
+                    phase.value = Phase.CLOSED
                 }
             }
         }
@@ -150,27 +185,42 @@ internal class ImportViewModel
         }
     }
 
-private fun MutableStateFlow<StorageError?>.accepts(result: Outcome<Unit, StorageError>): Boolean {
-    value = (result as? Outcome.Failure)?.error
-    return result is Outcome.Success
-}
+private fun Outcome<Unit, StorageError>.refusal(): ImportRefusal? =
+    (this as? Outcome.Failure)?.let { ImportRefusal.Storage(it.error) }
 
 private fun stateOf(
     draft: ImportDraft,
     readCount: Int,
     categories: List<Category>,
     run: ImportRun?,
-    isClosed: Boolean,
+    phase: Phase,
+): ImportUiState =
+    when {
+        phase == Phase.LOADING -> ImportUiState.Loading
+        phase == Phase.CLOSED -> ImportUiState.Closed
+        run != null -> stateOf(run)
+        else -> stateOf(draft, readCount, categories)
+    }
+
+private fun stateOf(run: ImportRun): ImportUiState =
+    when (run.state) {
+        ImportState.RUNNING -> ImportUiState.Running(run)
+        ImportState.SUSPENDED -> ImportUiState.Suspended(run)
+        ImportState.DONE, ImportState.CANCELLED -> ImportUiState.Finished(run)
+    }
+
+private fun stateOf(
+    draft: ImportDraft,
+    readCount: Int,
+    categories: List<Category>,
 ): ImportUiState {
     val category = categories.find { it.id == draft.categoryId }
+    val editedId = draft.categoryId.takeIf { draft.isEdited }
     return when {
-        isClosed -> ImportUiState.Closed
-        run?.state == ImportState.RUNNING -> ImportUiState.Running(run)
-        run != null -> ImportUiState.Finished(run)
         draft.pendingUris.isNotEmpty() -> ImportUiState.Reading(readCount, draft.pendingUris.size)
         draft.files.isEmpty() && draft.failedFiles.isEmpty() -> ImportUiState.ChoosingFiles
         draft.files.isEmpty() -> ImportUiState.NothingReadable(draft.failedFiles)
-        category == null || draft.isChoosingCategory -> ImportUiState.ChoosingCategory(categories)
+        category == null || draft.isChoosingCategory -> ImportUiState.ChoosingCategory(categories, editedId)
         else -> ImportUiState.Previewing(draft, category, draft.groupingError(category.settings))
     }
 }

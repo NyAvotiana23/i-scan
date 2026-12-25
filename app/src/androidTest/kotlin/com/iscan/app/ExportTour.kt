@@ -16,6 +16,7 @@ import com.iscan.core.model.ExportOverview
 import com.iscan.core.model.ExportResult
 import com.iscan.core.model.ExportState
 import java.io.File
+import java.time.OffsetDateTime
 
 /** Pictures of the export screens. The service is replaced: this test chooses each state. */
 class ExportTour(
@@ -57,6 +58,8 @@ class ExportTour(
         compose.awaitText("Identifiant du document")
         compose.tap("Numéro")
         capture("export-colonnes")
+        // The settings outlive a test: a column left out would be at the end of the list next time, out of sight.
+        compose.tap("Rétablir")
         Espresso.pressBack()
     }
 
@@ -130,6 +133,6 @@ class ExportTour(
             (1..2).map { lot ->
                 File(folder, "export_20261205_143210_livres_lot-00$lot.zip").apply { writeText("zip") }
             }
-        return ExportResult(files, ExportContent.FULL_ZIP, 12, 8_100_000, "Le prompt")
+        return ExportResult(files, ExportContent.FULL_ZIP, 12, 8_100_000, "Le prompt", OffsetDateTime.now())
     }
 }

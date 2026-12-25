@@ -15,7 +15,8 @@ interface ExportService {
     ): Flow<ExportOverview>
 
     /**
-     * Deletes the files of the previous export, then starts a new one. Does nothing if one is already running.
+     * Deletes the files of the previous export, unless they were shared less than an hour ago, then starts a new one.
+     * Does nothing if one is already running.
      *
      * @param waitForOcr waits until the documents have been read. Otherwise they are exported as they are.
      */
@@ -30,7 +31,7 @@ interface ExportService {
     /** Copies the files of the finished export to a place chosen by the user. */
     suspend fun save(destination: ExportDestination): Outcome<Unit, ExportError>
 
-    /** The files of the finished export were given to another application, which may read them for a while. */
+    /** The user gave the files of the finished export to another application, which may read them for a while. */
     suspend fun markShared()
 
     /**

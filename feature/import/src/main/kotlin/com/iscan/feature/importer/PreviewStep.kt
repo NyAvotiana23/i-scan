@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.iscan.core.importer.ImportPreview
+import com.iscan.core.importer.maxKeptFiles
 import com.iscan.core.model.Outcome
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
@@ -143,6 +144,12 @@ private fun PreviewSummary(
         icon = UiR.drawable.ui_edit,
         onClick = onGrouping,
     )
+    if (draft.included.size > maxKeptFiles) {
+        HelpText(
+            text = stringResource(R.string.import_keep_open, maxKeptFiles),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     val leftOut = draft.leftOut.size + draft.failedFiles.size
     if (leftOut > 0) {
         SummaryRow(

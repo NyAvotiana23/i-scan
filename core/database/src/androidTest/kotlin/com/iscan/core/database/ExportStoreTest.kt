@@ -90,6 +90,26 @@ internal class ExportStoreTest {
             Unit
         }
 
+    @Test
+    fun findsTheFieldsTypedByTheUser() =
+        runBlocking {
+            val document = rule.scan(rule.category("flyer").id, "a")
+            val other = rule.scan(rule.category("flyer").id, "b")
+            rule.reading.read(document, "Menuiserie Dupont\n01 23 45 67 89")
+            assertEquals(emptySet<FieldRef>(), store.manualFields(listOf(document.id)))
+
+            val values = rule.reading.values
+            values.addValue(document.id, null, FieldRef.Free("Stand"), "B12").value()
+            val exported = store.documents(listOf(document.id)).first()
+            val sheet = exported.content.sheets.single()
+            val phone = sheet.fields.first { it.field == PHONE }
+            values.removeValue(document.id, phone.values.single().id).value()
+
+            // Removing what the engine read is not a value.
+            assertEquals(setOf<FieldRef>(FieldRef.Free("Stand")), store.manualFields(listOf(document.id, other.id)))
+            assertEquals(emptySet<FieldRef>(), store.manualFields(listOf(other.id)))
+        }
+
     private suspend fun idsOf(scope: ExportScope) = store.observeContents(scope).first().documentIds
 
     private fun ExportedDocument.originalValues() = content.parts.first().originalValues

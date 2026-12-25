@@ -11,6 +11,7 @@ import com.iscan.core.model.ExportState
 import com.iscan.core.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Exports nothing: a test chooses [overview] and moves [state] itself. */
 class FakeExportService : ExportService {
@@ -53,12 +54,17 @@ class FakeExportService : ExportService {
 
     override suspend fun save(destination: ExportDestination): Outcome<Unit, ExportError> {
         destinations += destination
-        return refusal?.let { Outcome.Failure(it) } ?: Outcome.Success(Unit)
+        refusal?.let { return Outcome.Failure(it) }
+        deliver()
+        return Outcome.Success(Unit)
     }
 
     override suspend fun markShared() {
         isShared = true
+        deliver()
     }
+
+    private fun deliver() = state.update { if (it is ExportState.Done) it.copy(isDelivered = true) else it }
 
     override suspend fun dismiss() {
         state.value = ExportState.Idle
