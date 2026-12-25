@@ -45,8 +45,11 @@ scrolling() {
   adb shell pm clear $APP > /dev/null
   echo "== Démarrage à froid, aucun document"
   cold_starts
-  echo "== Carte de visite, de l'image du scanner au texte enregistré"
+  echo "== Carte de visite, de l'image du scanner au texte enregistré, en mode avion"
+  adb shell cmd connectivity airplane-mode enable
+  adb shell cmd connectivity airplane-mode
   step read
+  adb shell cmd connectivity airplane-mode disable
   echo "== Recherche parmi 1 000 documents"
   step search
   echo "== Démarrage à froid, 1 000 documents"
@@ -54,5 +57,8 @@ scrolling() {
   echo "== Défilement de la liste, 1 000 documents"
   scrolling
 } | tee $OUT
-# Un tube cache les échecs : la dernière mesure prouve que toutes ont été faites.
+# Un tube cache les échecs. La lecture du texte et des codes doit marcher sans réseau.
+grep -q "^enabled" $OUT
+grep -q "OCR_CARD_MS" $OUT
+# La dernière mesure prouve que toutes ont été faites.
 grep -q "Fil principal" $OUT
