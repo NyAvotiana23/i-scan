@@ -175,7 +175,8 @@ private fun EmptyLibrary(
             val help = if (isFiltered) R.string.library_no_result_filtered else R.string.library_no_result_message
             MessageState(
                 icon = UiR.drawable.ui_search,
-                title = stringResource(R.string.library_no_result_title, state.query.trim()),
+                // Without the words typed: TalkBack would repeat it at each letter.
+                title = stringResource(R.string.library_no_result_title),
                 message = stringResource(help),
                 modifier = modifier,
             )

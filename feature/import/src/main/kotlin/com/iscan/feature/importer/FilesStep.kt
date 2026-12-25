@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -137,8 +138,11 @@ internal fun NothingReadableStep(
     failedFiles: List<FailedFile>,
     onRetry: () -> Unit,
 ) {
+    val title = stringResource(R.string.import_nothing_title)
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.import_nothing_title), onRetry) },
+        // TalkBack says it when the screen replaces the progress.
+        modifier = Modifier.semantics { paneTitle = title },
+        topBar = { BackTopBar(title, onRetry) },
         bottomBar = { BottomActions { PrimaryAction(stringResource(R.string.import_choose_others), onRetry) } },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {

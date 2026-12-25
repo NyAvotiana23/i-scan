@@ -28,7 +28,8 @@ internal fun SearchField(viewModel: LibraryViewModel) {
         value = query,
         onValueChange = viewModel::search,
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        placeholder = { Text(stringResource(R.string.library_search)) },
+        // A placeholder would leave the field without a name for TalkBack once it is filled.
+        label = { Text(stringResource(R.string.library_search)) },
         leadingIcon = { Icon(painterResource(UiR.drawable.ui_search), contentDescription = null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
