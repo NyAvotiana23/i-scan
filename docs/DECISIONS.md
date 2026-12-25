@@ -107,15 +107,15 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
 - **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Une valeur lente ne fait rien échouer, une mesure absente si : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
-- **Écarts avec les cibles de performance :** valeurs du commit `8ea7f82`, le 25 décembre 2026, sur l'**émulateur** de la CI, sans carte graphique. Un téléphone reste à mesurer.
+- **Écarts avec les cibles de performance :** valeurs du commit `481a8a4`, le 25 décembre 2026, sur l'**émulateur** de la CI, sans carte graphique. Un téléphone reste à mesurer.
 
   | Mesure | Cible | Émulateur | Écart |
   |---|---|---|---|
-  | Démarrage à froid, sans document | 2 s | 1,49 à 2,10 s, médiane 1,77 s | Dépassée 2 fois sur 10 |
-  | Démarrage à froid, 1 000 documents | 2 s | 1,51 à 1,96 s, médiane 1,75 s | Tenue pour le premier écran ; documents affichés en 2,13 s, médiane |
-  | Lecture d'une carte de 7 mégapixels, texte et codes | 2 s | 2,38 à 3,43 s, médiane 2,44 s | **Manquée** |
-  | Recherche, 1 000 documents | 300 ms | 14 à 235 ms | Tenue ; 312 ms une fois à la mesure précédente |
-  | Défilement, 1 000 documents | Fluide | 81 % d'images en retard ; fil principal : médiane 1,0 ms, 90 % sous 11,8 ms | Non concluant sans carte graphique |
+  | Démarrage à froid, sans document | 2 s | 1,40 à 2,07 s, médiane 1,76 s | Dépassée 1 fois sur 10 |
+  | Démarrage à froid, 1 000 documents | 2 s | 1,48 à 2,15 s, médiane 1,80 s | Dépassée 2 fois sur 10 ; documents affichés en 2,12 s, médiane |
+  | Lecture d'une carte de 7 mégapixels, texte et codes | 2 s | 2,44 à 3,19 s, médiane 2,59 s | **Manquée** |
+  | Recherche, 1 000 documents | 300 ms | 19 à 469 ms, médiane 54 ms | **Dépassée** 2 fois sur 10 |
+  | Défilement, 1 000 documents | Fluide | 83 % d'images en retard ; fil principal : médiane 1,1 ms, 90 % sous 8,1 ms | Non concluant sans carte graphique |
 
 - **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
