@@ -27,6 +27,9 @@ import java.security.MessageDigest
 private const val SAVED_LABEL_LENGTH = 25
 private const val OTHER_LABEL_LENGTH = 50
 
+/** Longest side of an image of standard quality. The card is wider. */
+private const val REDUCED_WIDTH = 3_000
+
 /** The restoration closes the application: the first run asks for it, the second one checks the result. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -129,6 +132,16 @@ private suspend fun RestoreDependencies.fillLibrary(card: File) {
     val first = allDocuments().observeSummaries(categories.first().id).first().first()
     allValues().addValue(first.id, null, FieldRef.Free("Hall"), "4 bis")
     allDocuments().observeSummaries().first { documents -> documents.all { it.ocrStatus == OcrStatus.DONE } }
+    // An image is reduced after its reading, which would change what is compared.
+    allDocuments().observeSummaries().first().forEach { summary ->
+        allDocuments().observe(summary.id).first { document ->
+            document
+                ?.parts
+                .orEmpty()
+                .flatMap { it.images }
+                .all { it.widthPx <= REDUCED_WIDTH }
+        }
+    }
 }
 
 /** Everything the user sees, and the content of the images. */
