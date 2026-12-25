@@ -51,7 +51,7 @@ class PerformanceCheck : Instrumentation() {
         val report =
             runBlocking {
                 withTimeout(5.minutes) {
-                    if (step == "read") dependencies.readCards() else dependencies.search()
+                    if (step == "read") dependencies.readCards() else dependencies.searchCards()
                 }
             }
         finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, report) })
@@ -84,12 +84,13 @@ class PerformanceCheck : Instrumentation() {
             content?.parts?.all { part -> part.images.all { it.status == OcrStatus.DONE } } == true
         }
 
-    private suspend fun SelfCheck.Dependencies.search(): String =
-        listOf("dupont 777", "dupont").joinToString("") { query ->
-            val runs = List(SEARCHES) { measureTimedValue { search().search(query).first().size } }
-            val times = runs.joinToString { it.duration.inWholeMilliseconds.toString() }
-            "SEARCH_1000_MS \"$query\", ${runs.first().value} found: $times\n"
-        }
+    private suspend fun SelfCheck.Dependencies.searchCards(): String =
+        listOf("dupont 777", "dupont")
+            .map { query ->
+                val runs = List(SEARCHES) { measureTimedValue { search().search(query).first().size } }
+                val times = runs.joinToString { it.duration.inWholeMilliseconds.toString() }
+                "SEARCH_1000_MS \"$query\", ${runs.first().value} found: $times\n"
+            }.joinToString("")
 
     private fun drawCard(
         context: Context,
