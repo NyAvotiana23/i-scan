@@ -2,6 +2,7 @@ package com.iscan.core.backup
 
 import android.content.Context
 import android.content.Intent
+import android.content.UriPermission
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.system.ErrnoException
@@ -77,10 +78,6 @@ internal class BackupDocument
 
         fun forget(uri: String) = change { resolver.releasePersistableUriPermission(uri.toUri(), GRANTS) }
 
-        private fun android.content.UriPermission.flags(): Int =
-            (if (isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
-                (if (isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
-
         private inline fun change(block: () -> Unit) =
             try {
                 block()
@@ -88,8 +85,12 @@ internal class BackupDocument
                 // Some applications do not offer it: the file stays accessible while this application is open.
                 Log.i(TAG, "No lasting permission: ${e.javaClass.simpleName}")
             }
-
-        private fun notDeleted(cause: Exception) {
-            Log.w(TAG, "Incomplete file not deleted: ${cause.javaClass.simpleName}")
-        }
     }
+
+private fun UriPermission.flags(): Int =
+    (if (isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+        (if (isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+
+private fun notDeleted(cause: Exception) {
+    Log.w(TAG, "Incomplete file not deleted: ${cause.javaClass.simpleName}")
+}

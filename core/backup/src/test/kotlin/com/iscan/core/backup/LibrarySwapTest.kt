@@ -154,24 +154,28 @@ class LibrarySwapTest {
     @Test
     fun `two cuts in a row leave a whole library`() {
         listOf(true, false).forEach { opens ->
-            var first = 1
-            var isFinished = false
-            while (!isFinished) {
-                var second = 0
-                var isSecondFinished = false
-                while (!isSecondFinished) {
-                    val phone = Phone("$opens-$first-$second")
-                    isFinished =
-                        phone.run(first) {
-                            request()
-                            start(opens)
-                        }
-                    isSecondFinished = phone.run(second) { start(opens) }
-                    phone.checkNextStart(opens, "Cuts $first then $second, opens $opens")
-                    second++
+            // Starts after the request: a cut before it leaves nothing to do.
+            generateSequence(1) { it + 1 }.takeWhile { first -> !isFinishedAfterCuts(first, opens) }.count()
+        }
+    }
+
+    /** Tries every second cut. Returns true if there was nothing left to cut at [first]. */
+    private fun isFinishedAfterCuts(
+        first: Int,
+        opens: Boolean,
+    ): Boolean {
+        var second = 0
+        while (true) {
+            val phone = Phone("$opens-$first-$second")
+            val isFinished =
+                phone.run(first) {
+                    request()
+                    start(opens)
                 }
-                first++
-            }
+            val isSecondFinished = phone.run(second) { start(opens) }
+            phone.checkNextStart(opens, "Cuts $first then $second, opens $opens")
+            if (isSecondFinished) return isFinished
+            second++
         }
     }
 

@@ -119,7 +119,11 @@ internal class LibrarySwap(
                 source.moveTo(target)
             }
         }
-        (from.values + to.values).mapNotNull { it.parentFile }.distinct().filter { it.exists() }.forEach { it.sync() }
+        (from.values + to.values)
+            .mapNotNull { it.parentFile }
+            .distinct()
+            .filter { it.exists() }
+            .forEach { it.sync() }
         mark(next)
     }
 
@@ -148,5 +152,10 @@ fun finishRestore(context: Context) {
     val isReplacing = swap.step() in setOf(LibrarySwap.Step.REQUESTED, LibrarySwap.Step.FORMER_ASIDE)
     swap.advance()
     // Exports, thumbnails and imported files of the former library.
-    if (isReplacing) context.cacheDir.listFiles().orEmpty().forEach { it.deleteOrLog() }
+    if (isReplacing) {
+        context.cacheDir
+            .listFiles()
+            .orEmpty()
+            .forEach { it.deleteOrLog() }
+    }
 }

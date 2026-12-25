@@ -102,14 +102,18 @@ interface BackupService {
     /** Goes back to [BackupState.Idle] after a request ended. */
     suspend fun dismiss()
 
-    /**
-     * Opens a library that was just restored, or goes back to the former one. Call it when the application starts,
-     * before anything else uses the database.
-     */
-    suspend fun openRestored()
-
     /** Continues what was interrupted. Call it when the application starts. */
     suspend fun resume()
+}
+
+/** The first opening of a restored library. */
+interface RestoredLibrary {
+    /**
+     * Does nothing without a restoration. Goes back to the former library if the new one does not open.
+     *
+     * Call it when the application starts, before anything else uses the database.
+     */
+    suspend fun open()
 }
 
 /** What the database says about the documents of a file. */

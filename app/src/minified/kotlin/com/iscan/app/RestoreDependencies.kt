@@ -69,7 +69,12 @@ suspend fun RestoreDependencies.requestRestore(
     allDocuments().delete(documents.map { it.id }.toSet())
     allSettings().setLabelLength(OTHER_LABEL_LENGTH)
     allDocuments().create(
-        categoryId = allCategories().observeAll().first().first().id,
+        categoryId =
+            allCategories()
+                .observeAll()
+                .first()
+                .first()
+                .id,
         images = listOf(ImageUri(card.toUri().toString())),
     )
     check(describeLibrary() != expectation(context).readText()) { "The library did not change" }
@@ -90,10 +95,23 @@ suspend fun RestoreDependencies.checkRestored(context: Context) {
     check(actual == expected) { "Restored:\n$actual\ninstead of:\n$expected" }
     // The number of the document deleted before the backup is not given again.
     val card = allDocuments().observeSummaries().first().last()
-    val image = allDocuments().observe(card.id).first()?.parts.orEmpty().first().images.first()
+    val image =
+        allDocuments()
+            .observe(card.id)
+            .first()
+            ?.parts
+            .orEmpty()
+            .first()
+            .images
+            .first()
     val next = allDocuments().create(card.categoryId, listOf(ImageUri(image.file.toUri().toString())))
     check(next is Outcome.Success) { "Nothing can be added: $next" }
-    val numbers = allDocuments().observeSummaries(card.categoryId).first().map { it.code.substringAfterLast('-').toInt() }
+    val numbers =
+        allDocuments()
+            .observeSummaries(
+                card.categoryId,
+            ).first()
+            .map { it.code.substringAfterLast('-').toInt() }
     check(numbers.max() == numbers.size + 1) { "Numbers $numbers" }
 }
 

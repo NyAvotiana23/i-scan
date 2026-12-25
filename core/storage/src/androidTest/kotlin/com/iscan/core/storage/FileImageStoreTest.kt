@@ -188,6 +188,26 @@ class FileImageStoreTest {
             }
         }
 
+    /** The backup being written still needs the images of the documents deleted in the meantime. */
+    @Test
+    fun aDeletionWaitsForTheEndOfTheBackup() =
+        runTest {
+            val batch = batch(jpeg("a.jpg", 100, 50))
+            assertTrue(store.publish(prepare(batch)))
+            store.forget(batch.id, keepImages = false)
+            val name = batch.images.single().name
+
+            store.withoutDeletions {
+                store.delete(listOf(name))
+                store.clean(emptySet()) { false }
+                assertTrue(store.imageFile(name).exists())
+                assertTrue(store.thumbnailFile(name).exists())
+            }
+
+            assertFalse(store.imageFile(name).exists())
+            assertFalse(store.thumbnailFile(name).exists())
+        }
+
     @Test
     fun aGoodImageThatCannotBeDecodedIsTriedAgainThenSetAside() =
         runTest {

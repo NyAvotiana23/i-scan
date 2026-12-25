@@ -3,6 +3,7 @@ package com.iscan.core.backup
 import android.content.Context
 import android.content.Intent
 import com.iscan.core.model.BackupService
+import com.iscan.core.model.RestoredLibrary
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -53,6 +54,9 @@ internal class BackupWorkspace(
 internal interface BackupRestartModule {
     @Binds
     fun restarter(restarter: ProcessRestarter): AppRestarter
+
+    @Binds
+    fun restoredLibrary(opening: RestoredLibraryOpening): RestoredLibrary
 }
 
 @Module

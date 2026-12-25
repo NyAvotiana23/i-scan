@@ -33,8 +33,6 @@ class BackupViewModelTest {
 
             override suspend fun dismiss() = Unit
 
-            override suspend fun openRestored() = Unit
-
             override suspend fun resume() = Unit
         }
 

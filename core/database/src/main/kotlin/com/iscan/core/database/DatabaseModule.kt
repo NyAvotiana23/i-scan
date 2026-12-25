@@ -58,9 +58,6 @@ internal interface DatabaseModule {
     fun ocrTaskStore(store: RoomOcrTaskStore): OcrTaskStore
 
     @Binds
-    fun libraryDatabase(library: RoomLibraryDatabase): LibraryDatabase
-
-    @Binds
     fun importStore(store: RoomImportStore): ImportStore
 
     companion object {
@@ -75,6 +72,9 @@ internal interface DatabaseModule {
 @Module
 @InstallIn(SingletonComponent::class)
 internal interface ExportDataModule {
+    @Binds
+    fun libraryDatabase(library: RoomLibraryDatabase): LibraryDatabase
+
     @Binds
     fun exportStore(store: RoomExportStore): ExportStore
 

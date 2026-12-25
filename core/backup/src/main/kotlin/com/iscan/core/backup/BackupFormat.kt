@@ -1,6 +1,7 @@
 package com.iscan.core.backup
 
 import com.iscan.core.model.BackupError
+import com.iscan.core.model.BackupSummary
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
@@ -67,3 +68,11 @@ internal suspend fun InputStream.copyTo(
     }
     return size to digest.digest().joinToString("") { "%02x".format(it) }
 }
+
+internal fun BackupManifest.toSummary() =
+    BackupSummary(
+        createdAtMillis = createdAtMillis,
+        documentCount = documentCount,
+        imageCount = files.count { it.path.startsWith("$IMAGES/") },
+        missingImageCount = missingImages.size,
+    )

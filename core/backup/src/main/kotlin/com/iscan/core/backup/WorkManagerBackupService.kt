@@ -10,10 +10,8 @@ import com.iscan.core.backup.LibrarySwap.Step
 import com.iscan.core.model.BackupError
 import com.iscan.core.model.BackupService
 import com.iscan.core.model.BackupState
-import com.iscan.core.model.LibraryDatabase
 import com.iscan.core.model.isActive
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -40,7 +38,6 @@ class WorkManagerBackupService
         private val journal: BackupJournal,
         private val runner: BackupRunner,
         private val document: BackupDocument,
-        private val library: LibraryDatabase,
         private val swap: LibrarySwap,
         private val restarter: AppRestarter,
     ) : BackupService {
@@ -107,22 +104,6 @@ class WorkManagerBackupService
                     runner.clean()
                 }
             }
-
-        override suspend fun openRestored() {
-            if (swap.step() != Step.IN_PLACE) return
-            swap.mark(Step.OPENING)
-            try {
-                library.checkOpening()
-                swap.mark(Step.OPENED)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (expected: Exception) {
-                // Whatever the reason, the former library is still there.
-                Log.e(TAG, "Restored library refused: ${expected.javaClass.simpleName}")
-                swap.mark(Step.REJECTED)
-                restarter.restart()
-            }
-        }
 
         override suspend fun resume() =
             request {

@@ -103,7 +103,12 @@ internal class RoomLibraryDatabase
                     // This import read files with a permission that the phone, or another one, has forgotten.
                     connection.executeSQL("DELETE FROM ImportBatch")
                 }
-                val ids = restored.exports().observeAll().first().map { it.id }
+                val ids =
+                    restored
+                        .exports()
+                        .observeAll()
+                        .first()
+                        .map { it.id }
                 restored.readAll(ids)
             } finally {
                 restored.close()

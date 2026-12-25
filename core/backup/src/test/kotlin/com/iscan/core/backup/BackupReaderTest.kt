@@ -166,7 +166,8 @@ class BackupReaderTest {
 
     @Test
     fun `two files of the same name are refused`() {
-        val bytes = zip(DATABASE_ENTRY to database, "$IMAGES/a.jpg" to byteArrayOf(1), "$IMAGES/b.jpg" to byteArrayOf(1))
+        val bytes =
+            zip(DATABASE_ENTRY to database, "$IMAGES/a.jpg" to byteArrayOf(1), "$IMAGES/b.jpg" to byteArrayOf(1))
         val text = String(bytes, Charsets.ISO_8859_1).replace("$IMAGES/b.jpg", "$IMAGES/a.jpg")
 
         assertEquals(BackupError.DAMAGED, errorOf(text.toByteArray(Charsets.ISO_8859_1)))
@@ -179,7 +180,10 @@ class BackupReaderTest {
         assertEquals(BackupError.DAMAGED, errorOf(zip(DATABASE_ENTRY to zeros)))
         val written = target.walk().filter { it.isFile }.sumOf { it.length() }
         assertTrue("$written", written < zeros.size / 2)
-        assertEquals(BackupError.DAMAGED, errorOf(zip(DATABASE_ENTRY to database, MANIFEST_ENTRY to zeros, manifest = null)))
+        assertEquals(
+            BackupError.DAMAGED,
+            errorOf(zip(DATABASE_ENTRY to database, MANIFEST_ENTRY to zeros, manifest = null)),
+        )
         assertEquals(BackupError.DAMAGED, errorOf(zip(DATABASE_ENTRY to database, SETTINGS_ENTRY to zeros)))
     }
 
@@ -195,7 +199,13 @@ class BackupReaderTest {
         val wrongSize = files.map { it.copy(size = it.size + 1) }
         val wrongHash = files.map { it.copy(sha256 = "0".repeat(64)) }
 
-        listOf(files.take(1), files + files, files + files[1].copy(path = "$IMAGES/c.jpg"), wrongSize, wrongHash).forEach {
+        listOf(
+            files.take(1),
+            files + files,
+            files + files[1].copy(path = "$IMAGES/c.jpg"),
+            wrongSize,
+            wrongHash,
+        ).forEach {
             val error = errorOf(zip(DATABASE_ENTRY to database, image, manifest = manifest(it)))
             assertEquals("$it", BackupError.DAMAGED, error)
         }

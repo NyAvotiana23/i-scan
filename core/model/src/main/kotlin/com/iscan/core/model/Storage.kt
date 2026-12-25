@@ -46,8 +46,17 @@ interface StorageMonitor {
     suspend fun freeBytes(): Long
 }
 
+/** Where the images of the documents are. */
+interface ImageFiles {
+    /** Returns the file of a published image. */
+    fun imageFile(name: String): File
+
+    /** Returns the file of a published thumbnail. */
+    fun thumbnailFile(name: String): File
+}
+
 /** Image files, used by the repositories. The interface reads files through [ScanImage]. */
-interface ImageStore {
+interface ImageStore : ImageFiles {
     /**
      * Copies every image, then makes them upright and without location.
      *
@@ -94,10 +103,4 @@ interface ImageStore {
         name: String,
         quality: ImageQuality,
     ): Outcome<StoredImage, StorageError>
-
-    /** Returns the file of a published image. */
-    fun imageFile(name: String): File
-
-    /** Returns the file of a published thumbnail. */
-    fun thumbnailFile(name: String): File
 }

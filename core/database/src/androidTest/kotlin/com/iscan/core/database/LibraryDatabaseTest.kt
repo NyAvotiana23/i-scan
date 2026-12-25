@@ -50,16 +50,33 @@ class LibraryDatabaseTest {
     /** Corrections, personal fields, a book, a deleted document whose number must not come back, and an import. */
     private suspend fun fillLibrary() {
         val category = db.category("carte").id
-        val field = db.reading.fields.create("Stand", CustomFieldDefinition.Keywords(listOf("Stand"))).value()
+        val field =
+            db.reading.fields
+                .create("Stand", CustomFieldDefinition.Keywords(listOf("Stand")))
+                .value()
         val card = db.scan(category, "a", "b")
         db.reading.read(card, "Boulangerie Martln\n01 23 45 67 89\nStand B12", "Verso")
         val corrected = "Boulangerie Martin\n01 23 45 67 89\nStand B12"
-        db.reading.contents.correctText(card.parts.first().images.first().id, corrected).value()
-        db.reading.values.addValue(card.id, null, FieldRef.Custom(field), "C3").value()
-        db.reading.values.removeValue(card.id, db.reading.firstId(card.id, PHONE)).value()
+        db.reading.contents
+            .correctText(
+                card.parts
+                    .first()
+                    .images
+                    .first()
+                    .id,
+                corrected,
+            ).value()
+        db.reading.values
+            .addValue(card.id, null, FieldRef.Custom(field), "C3")
+            .value()
+        db.reading.values
+            .removeValue(card.id, db.reading.firstId(card.id, PHONE))
+            .value()
         val book = db.scan(db.category("livre").id, "c", "d", "e")
         db.reading.read(book, "Salon", "Exposants", "Plan")
-        db.reading.contents.setLabel(book.id, "Salon 2026").value()
+        db.reading.contents
+            .setLabel(book.id, "Salon 2026")
+            .value()
         db.documents.delete(setOf(db.scan(category, "f").id)).value()
         db.database.imports().insert(ImportBatchEntity("import", ImportState.RUNNING, "plan"))
     }
@@ -123,7 +140,14 @@ class LibraryDatabaseTest {
             try {
                 val rules = RulesProvider(restored, db.settings)
                 val fixture = ReadingFixture(restored, rules, db.queue, db.documents)
-                assertEquals(1, restored.search().observeMatches("\"martin*\"").first().size)
+                assertEquals(
+                    1,
+                    restored
+                        .search()
+                        .observeMatches("\"martin*\"")
+                        .first()
+                        .size,
+                )
                 assertEquals(3, restored.counters().next(db.category("carte").id))
                 assertEquals(listOf("C3", "B12").sorted(), fixture.shown(1, FieldRef.Custom(1)).sorted())
             } finally {
@@ -148,7 +172,10 @@ class LibraryDatabaseTest {
                 }
 
                 assertEquals(1, adopt(version).value().documentCount)
-                assertEquals(listOf(listOf("${IScanDatabase.VERSION}")), onFile(copy) { it.rows("PRAGMA user_version") })
+                assertEquals(
+                    listOf(listOf("${IScanDatabase.VERSION}")),
+                    onFile(copy) { it.rows("PRAGMA user_version") },
+                )
             }
         }
 

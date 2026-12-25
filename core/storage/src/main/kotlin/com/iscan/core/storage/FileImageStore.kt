@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.iscan.core.model.BatchId
 import com.iscan.core.model.ImageBatch
+import com.iscan.core.model.ImageFiles
 import com.iscan.core.model.ImageQuality
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
@@ -28,8 +29,9 @@ fun openImageStore(context: Context): ImageStore = FileImageStore(context)
 internal class FileImageStore(
     context: Context,
     private val processor: ImageProcessor = ImageProcessor(),
-) : ImageStore {
-    private val folders = ImageFolders(context)
+    private val folders: ImageFolders = ImageFolders(context),
+) : ImageStore,
+    ImageFiles by folders {
     private val preparer = BatchPreparer(context.contentResolver, folders, processor)
 
     /** An image being reduced must neither be deleted nor come back once deleted. */
@@ -168,10 +170,6 @@ internal class FileImageStore(
                 }
             }
         }
-
-    override fun imageFile(name: String): File = File(folders.images, name)
-
-    override fun thumbnailFile(name: String): File = File(folders.thumbnails, name)
 }
 
 /** Runs [block] and turns its failures into a reason that can be shown. */
