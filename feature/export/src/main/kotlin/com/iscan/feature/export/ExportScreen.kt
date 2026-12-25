@@ -38,7 +38,7 @@ internal fun ExportScreen(
         ExportState.Idle -> ExportFormScreen(links)
         is ExportState.WaitingForOcr -> WaitingScreen(current, run::cancel, links.back)
         is ExportState.Running -> RunningScreen(current, run::cancel, links.back)
-        is ExportState.Done -> ExportDoneScreen(current.result, run, links.back)
+        is ExportState.Done -> ExportDoneScreen(current, run, links.back)
         is ExportState.Failed -> FailedScreen(current.error, run::dismiss)
     }
 }

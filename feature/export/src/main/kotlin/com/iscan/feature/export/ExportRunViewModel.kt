@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.ExportDestination
 import com.iscan.core.model.ExportError
+import com.iscan.core.model.ExportResult
 import com.iscan.core.model.ExportService
 import com.iscan.core.model.ExportState
 import com.iscan.core.model.Outcome
@@ -15,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val IS_DELIVERED = "delivered"
+private const val OPENED_AT = "openedAt"
 
 internal sealed interface SaveState {
     data object None : SaveState
@@ -34,7 +35,7 @@ internal sealed interface SaveState {
 internal class ExportRunViewModel
     @Inject
     constructor(
-        private val savedState: SavedStateHandle,
+        savedState: SavedStateHandle,
         private val service: ExportService,
     ) : ViewModel() {
         val state: StateFlow<ExportState> = service.state
@@ -42,8 +43,12 @@ internal class ExportRunViewModel
         private val mutableSaving = MutableStateFlow<SaveState>(SaveState.None)
         val saving = mutableSaving.asStateFlow()
 
-        /** The files were saved or shared: leaving loses nothing. */
-        val isDelivered: StateFlow<Boolean> = savedState.getStateFlow(IS_DELIVERED, false)
+        // Kept with the screen, which Android may close and open again during the export.
+        private val openedAt: Long =
+            savedState[OPENED_AT] ?: System.currentTimeMillis().also { savedState[OPENED_AT] = it }
+
+        /** The export was asked for before this screen was opened: the user came to prepare another one. */
+        fun isEarlier(result: ExportResult): Boolean = result.exportedAt.toInstant().toEpochMilli() < openedAt
 
         fun cancel() {
             viewModelScope.launch { service.cancel() }
@@ -53,28 +58,17 @@ internal class ExportRunViewModel
             if (mutableSaving.value == SaveState.Saving) return
             mutableSaving.value = SaveState.Saving
             viewModelScope.launch {
-                when (val outcome = service.save(destination)) {
-                    is Outcome.Success -> {
-                        mutableSaving.value = SaveState.Saved
-                        savedState[IS_DELIVERED] = true
+                mutableSaving.value =
+                    when (val outcome = service.save(destination)) {
+                        is Outcome.Success -> SaveState.Saved
+                        is Outcome.Failure -> SaveState.Failed(outcome.error)
                     }
-
-                    is Outcome.Failure -> {
-                        mutableSaving.value = SaveState.Failed(outcome.error)
-                    }
-                }
             }
-        }
-
-        fun markShared() {
-            savedState[IS_DELIVERED] = true
-            viewModelScope.launch { service.markShared() }
         }
 
         /** Closes the result or the failure. */
         fun dismiss() {
             mutableSaving.value = SaveState.None
-            savedState[IS_DELIVERED] = false
             viewModelScope.launch { service.dismiss() }
         }
     }

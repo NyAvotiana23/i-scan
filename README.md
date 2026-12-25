@@ -48,7 +48,7 @@ export_20261205_143210_tout.zip
 - Le CSV et le TXT contiennent les valeurs corrigées. `meta-data-ocr.json` garde le texte lu, avec les corrections à part.
 - `prompt-recherche.txt` est à donner à une IA avec l'export. Il se modifie dans les réglages.
 - Le CSV s'ouvre d'un double-clic dans Excel en français. Une apostrophe précède une cellule que le tableur prendrait pour une formule.
-- L'export continue en arrière-plan. Il recommence du début si Android l'interrompt.
+- L'export continue en arrière-plan. Si Android l'interrompt, il reprend après le dernier lot terminé.
 
 ## Compiler
 

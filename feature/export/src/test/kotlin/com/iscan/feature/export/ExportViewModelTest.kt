@@ -135,6 +135,7 @@ class ExportViewModelTest {
     fun saysWhenAPresetMatchesNothing() =
         runTest {
             val viewModel = viewModel()
+            viewModel.askPresetName()
             viewModel.savePreset("Tout")
             service.overview.value = overview(documentCount = 0)
 
@@ -148,7 +149,12 @@ class ExportViewModelTest {
     fun refusesAPresetNameAlreadyTaken() =
         runTest {
             val viewModel = viewModel()
+            viewModel.askPresetName()
             viewModel.savePreset("Été")
+            // A second tap, after the dialog was closed.
+            viewModel.savePreset("Été")
+            assertNull(viewModel.dialog.value)
+            viewModel.askPresetName()
             viewModel.savePreset("ete")
 
             assertEquals(ExportDialog.NamePreset(PresetError.NAME_TAKEN), viewModel.dialog.value)

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -95,6 +96,13 @@ class ExportJourneyTest {
             compose.tap("Partager")
             compose.waitUntil { opened.size == 2 }
             checkShared(opened.last())
+            // What Android does once the user has chosen an application.
+            checkNotNull(
+                IntentCompat.getParcelableExtra(opened.last(), CHOSEN_SENDER, IntentSender::class.java),
+            ).sendIntent(context, 0, null, null, null)
+            compose.waitUntil(EXPORT_TIMEOUT_MS) {
+                File(context.cacheDir, "exports").list().orEmpty().any { it.endsWith(".shared") }
+            }
             // Saved and shared: nothing to confirm.
             compose.tap("Terminer")
             compose.awaitText("carte-001", substring = true)
@@ -119,6 +127,7 @@ class ExportJourneyTest {
     private fun ComposeTestRule.isShown(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     private companion object {
+        const val CHOSEN_SENDER = "android.intent.extra.CHOSEN_COMPONENT_INTENT_SENDER"
         const val EXPORT_TIMEOUT_MS = 60_000L
         const val GRANTS =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or

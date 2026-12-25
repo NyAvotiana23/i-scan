@@ -26,6 +26,8 @@ internal data class StoredExport(
     val error: ExportError? = null,
     val isSaved: Boolean = false,
     val isShared: Boolean = false,
+    val copy: StoredCopy? = null,
+    val isSaveInterrupted: Boolean = false,
 ) {
     val isActive: Boolean
         get() = result == null && error == null
@@ -33,9 +35,20 @@ internal data class StoredExport(
     fun columns() = columns?.let(::exportColumnsOf)
 }
 
+/** Files being written where the user wants them. Still there after a restart, the copy was interrupted. */
+@Serializable
+internal data class StoredCopy(
+    /** Identifies the running application: another one was closed in the middle of its copy. */
+    val process: String,
+    /** Address whose permission was kept for this copy, to give it back. */
+    val permission: String?,
+    /** Addresses of the files, noted before the first byte. */
+    val files: List<String> = emptyList(),
+)
+
 @Serializable
 internal data class StoredResult(
-    /** Names in the folder of the exports. */
+    /** Names in the folder of this export. */
     val files: List<String>,
     val documentCount: Int,
     val totalBytes: Long,

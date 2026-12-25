@@ -3,21 +3,28 @@ package com.iscan.core.export
 import java.io.Closeable
 import java.io.File
 
-/** Spreads the documents over as many ZIP files as needed. A document always goes to a single one. */
+/**
+ * Spreads the documents over as many ZIP files as needed. A document always goes to a single one.
+ *
+ * Each lot is published as soon as it is complete, after the [finished] ones of an earlier attempt.
+ */
 internal class ZipLots(
     private val directory: File,
     private val request: ExportRequest,
     private val summary: ExportSummary,
+    finished: List<File>,
+    private val publish: (File) -> File,
     private val onImage: () -> Unit,
 ) : Closeable {
-    private val isSplit = lotCount(summary.documentCount, request.documentsPerLot) > 1
-    private val written = mutableListOf<File>()
+    private val isSplit = request.isSplit(summary)
+    private val written = finished.toMutableList()
     private var current: ZipArchive? = null
 
     suspend fun add(document: ExportDocument) {
-        val open = current?.takeUnless { it.documentCount == request.documentsPerLot }
-        val archive = open ?: startNext()
+        val archive = current ?: startNext()
         archive.add(document, onImage)
+        // Published at once: an interruption during the next document must not lose it.
+        if (archive.documentCount == request.documentsPerLot) finishCurrent()
     }
 
     fun finish(): List<File> {
@@ -30,7 +37,6 @@ internal class ZipLots(
     }
 
     private fun startNext(): ZipArchive {
-        finishCurrent()
         val lot = written.size + 1
         // More documents than announced still open a second lot, which needs its own name.
         val file = File(directory, request.fileName(lot.takeIf { isSplit || lot > 1 }))
@@ -39,7 +45,9 @@ internal class ZipLots(
     }
 
     private fun finishCurrent() {
-        current?.finish()
+        val archive = current ?: return
+        archive.finish()
         current = null
+        written[written.lastIndex] = publish(written.last())
     }
 }
