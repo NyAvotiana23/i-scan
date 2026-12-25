@@ -36,11 +36,7 @@ import com.iscan.core.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LibraryTopBar(
-    onImport: () -> Unit,
-    onCategories: () -> Unit,
-    onSettings: () -> Unit,
-) {
+internal fun LibraryTopBar(links: LibraryLinks) {
     var isMenuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.library_title), Modifier.semantics { heading() }) },
@@ -54,15 +50,19 @@ internal fun LibraryTopBar(
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                     LibraryMenuItem(UiR.drawable.ui_add_photo_alternate, R.string.library_import) {
                         isMenuOpen = false
-                        onImport()
+                        links.onImport()
+                    }
+                    LibraryMenuItem(UiR.drawable.ui_file_export, R.string.library_export) {
+                        isMenuOpen = false
+                        links.onExport(emptySet())
                     }
                     LibraryMenuItem(UiR.drawable.ui_category, R.string.library_categories) {
                         isMenuOpen = false
-                        onCategories()
+                        links.onCategories()
                     }
                     LibraryMenuItem(UiR.drawable.ui_settings, R.string.library_settings) {
                         isMenuOpen = false
-                        onSettings()
+                        links.onSettings()
                     }
                 }
             }
@@ -88,6 +88,7 @@ private fun LibraryMenuItem(
 internal fun SelectionTopBar(
     count: Int,
     onClose: () -> Unit,
+    onExport: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -102,6 +103,7 @@ internal fun SelectionTopBar(
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.library_clear_selection), onClose)
         },
         actions = {
+            ActionIcon(UiR.drawable.ui_file_export, stringResource(R.string.library_export), onExport)
             ActionIcon(UiR.drawable.ui_drive_file_move, stringResource(UiR.string.ui_change_category), onMove)
             ActionIcon(UiR.drawable.ui_delete, stringResource(UiR.string.ui_delete), onDelete)
         },

@@ -1,6 +1,8 @@
 package com.iscan.core.storage
 
 import android.content.Context
+import com.iscan.core.model.ExportSettingsRepository
+import com.iscan.core.model.FieldRepository
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.SettingsRepository
 import com.iscan.core.model.StorageMonitor
@@ -25,6 +27,13 @@ internal object StorageModule {
     fun settings(
         @ApplicationContext context: Context,
     ): SettingsRepository = DataStoreSettings(context)
+
+    @Provides
+    @Singleton
+    fun exportSettings(
+        @ApplicationContext context: Context,
+        fields: FieldRepository,
+    ): ExportSettingsRepository = DataStoreExportSettings(context.settings, fields.observeCustomFields())
 
     @Provides
     fun storageMonitor(

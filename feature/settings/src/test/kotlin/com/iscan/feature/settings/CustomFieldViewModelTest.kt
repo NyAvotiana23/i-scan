@@ -1,6 +1,7 @@
 package com.iscan.feature.settings
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.CustomField
 import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.CustomFieldError
@@ -10,7 +11,9 @@ import com.iscan.core.ui.testing.FakeFieldRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -39,6 +42,9 @@ class CustomFieldViewModelTest {
 
             assertEquals(listOf("Hall", "Halle"), preview?.values)
             assertEquals(document.id, preview?.document?.id)
+            // The preview runs on another thread: it must end before the main dispatcher goes away.
+            viewModel.viewModelScope.coroutineContext.job
+                .cancelAndJoin()
         }
 
     @Test

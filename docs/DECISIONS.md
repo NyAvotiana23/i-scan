@@ -42,6 +42,35 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Très grandes images à redresser ou convertir :** au-delà de 16 mégapixels, elles sont lues par bandes et ramenées juste sous cette limite, donc au-dessus de la taille gardée par les catégories. Un format qu'Android ne lit pas par bandes est divisé par deux.
 - **Pas de service de premier plan :** l'import n'affiche pas de notification et ne demande pas de permission. Application fermée, Android peut le ralentir ou le mettre en pause ; il reprend ensuite.
 
+## Export
+
+- **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
+- **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots, mais une interruption les garde.
+- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier. WorkManager arrête un travail après 10 minutes : l'émulateur de la CI écrit environ 155 Mo/s (1,2 Go en 7,2 à 7,7 s, images déjà lues), soit plus de 90 Go. Pas de service de premier plan pour l'instant ; un téléphone lent reste à mesurer.
+- **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
+- **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
+- **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
+- **CSV :** `date_ajout` au format `2026-12-05`. Les cellules commençant par une tabulation, un retour à la ligne ou une variante pleine chasse de `=`, `+`, `-`, `@` sont aussi neutralisées ([OWASP](https://owasp.org/www-community/attacks/CSV_Injection)). Un champ personnalisé qui porte le nom d'une colonne fournie devient `champ_<nom>`.
+- **Téléphones du CSV :** `01 23 45 67 89` pour un numéro français, `+44 20 7946 0958` pour un autre, d'après le pays choisi dans les réglages. Une cellule de cette forme n'est pas neutralisée, car elle ne peut rien calculer. `+33123456789` et `+33 612 345 678` reçoivent l'apostrophe : un tableur y lirait un seul grand nombre et perdrait le `+`.
+- **TXT, mode pages :** les champs suivent leur page, sous `[CHAMPS PAGE 1]`. Sans aucune valeur, le bloc des champs est absent.
+
+### Écrans d'export
+
+- **Un seul écran** pour les choix, la progression et le résultat : il n'y a qu'un export à la fois, et rouvrir l'écran montre où il en est. Quitter la progression ne l'arrête pas.
+- **Prompt présélectionné** d'après les catégories réellement présentes dans l'export, et non d'après le filtre : une sélection de flyers prend le prompt des flyers.
+- **Modèles :** ils gardent des catégories, pas une période ni une sélection. Un modèle dont toutes les catégories ont été supprimées n'exporte rien, au lieu de tout exporter. Le lancer demande un appui, plus un second s'il reste des textes à lire.
+- **Colonnes et taille des lots :** le dernier choix est gardé pour l'export suivant. Tant que les colonnes sont celles par défaut, un nouveau champ personnalisé s'y ajoute.
+- **Rétablir l'original** remplit le champ sans enregistrer : on peut encore revenir en arrière.
+- **Plusieurs lots** s'enregistrent dans un dossier choisi, un fichier seul sous un nom choisi.
+- **Langue :** l'activité est toujours en français, comme les textes. Sans cela, le calendrier de Material s'affiche dans la langue du téléphone.
+- **Partage :** `FileProvider` limité à `cache/exports`, en lecture. Un export enregistré ou abandonné est supprimé du cache à la fermeture de son résultat. Un export partagé l'est au plus tôt une heure plus tard, même si un autre export le remplace : l'application qui le reçoit peut encore être en train de le lire. Le partage est noté quand une application est choisie, pas à l'ouverture de la liste.
+- **Reprise :** la demande est gardée dans `export.json`, avec sa date. Une tentative interrompue garde les lots déjà terminés, si les documents choisis et les options n'ont pas changé, et reprend au suivant. Une valeur corrigée entre-temps n'apparaît pas dans un lot déjà terminé. Sans découpage, elle recommence du début. Ouvrir l'application la relance tout de suite. Si un document change pendant l'export, il recommence une seule fois.
+- **Enregistrement :** la taille copiée est vérifiée, et un fichier incomplet est supprimé de l'emplacement choisi. Les adresses sont notées avant la copie, avec une permission persistante rendue à la fin : si l'application est fermée au milieu, le démarrage suivant supprime ces fichiers et l'écran le dit.
+- **Champ désactivé :** un champ personnalisé désactivé dans toutes les catégories exportées n'a ni colonne ni clé, sauf si l'utilisateur y a saisi une valeur.
+- **`champs` du JSON :** ce sont les valeurs lues sur la face ou la page. Une face photographiée en plusieurs images les répète dans le JSON de chacune.
+- **Position des blocs :** le moteur donne la position des lignes. Un bloc prend le rectangle qui les entoure et la moyenne de leurs confiances.
+- **Prompt fourni :** son texte n'est écrit en base que si l'utilisateur le change. Sinon, il suit les mises à jour de l'application.
+
 ## Extraction
 
 - **SIRET :** la clé de Luhn est contrôlée sur les 14 chiffres et sur le SIREN qu'ils contiennent. Exception de La Poste (`356 000 000`) : somme des chiffres multiple de 5. Sources, deux dépôts de l'État : [Annuaire des Entreprises](https://github.com/annuaire-entreprises-data-gouv-fr/site/blob/main/src/utils/helpers/siren-and-siret.ts) pour l'exception, [SignalConso](https://github.com/betagouv/signalconso-siret-extractor/blob/main/src/siret.ts) pour la règle.
@@ -115,7 +144,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Renommer un champ libre :** toutes ses valeurs changent ensemble, avec la valeur saisie, et s'annulent ensemble. Une valeur modifiée depuis garde sa modification et reprend seulement l'ancien nom.
 - **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
-- **Réglages :** ils n'affichent que ce qui existe. Prompts, modèles d'export, sauvegarde et licences viendront avec leurs étapes.
+- **Réglages :** ils n'affichent que ce qui existe. Sauvegarde et licences viendront avec leurs étapes.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
 
 ## Lecture et corrections

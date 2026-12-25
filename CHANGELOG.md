@@ -4,6 +4,21 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [0.5.0]
+
+i-Scan exporte tes documents dans un dossier clair, avec les données et un prompt prêts pour rechercher les entreprises.
+
+### Ajouté
+
+- Export de tous les documents, par catégorie, par période ou d'une sélection : ZIP avec ou sans images, CSV ou TXT seul.
+- Images rangées par document et par face ou page, avec les valeurs corrigées dans le CSV, le TXT et le JSON. Le JSON garde aussi le texte d'origine.
+- Découpage en lots de 25 documents, au choix, sans jamais couper un document.
+- CSV pour Excel et LibreOffice : accents, points-virgules, téléphones lisibles et formules neutralisées. Colonnes à choisir et à ordonner, champs personnalisés compris.
+- Prompt de recherche d'entreprises joint à l'export et à copier en un appui. Il se modifie, se duplique et se choisit par catégorie, avec retour au texte d'origine.
+- Modèles d'export, relancés en un appui.
+- Export en arrière-plan avec progression et annulation, repris après une fermeture. Il peut attendre les textes pas encore lus.
+- Enregistrement à l'emplacement choisi ou partage. Un fichier incomplet n'est jamais laissé à la place d'un export réussi.
+
 ## [0.4.0]
 
 i-Scan importe les scans que tu as déjà. Les fichiers d'origine ne sont jamais modifiés.

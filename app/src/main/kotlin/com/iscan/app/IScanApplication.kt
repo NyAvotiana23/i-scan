@@ -3,6 +3,7 @@ package com.iscan.app
 import android.app.Application
 import android.util.Log
 import com.iscan.core.importer.ImportService
+import com.iscan.core.model.ExportService
 import com.iscan.core.model.OcrQueue
 import com.iscan.core.model.ScanRecovery
 import dagger.hilt.android.HiltAndroidApp
@@ -26,6 +27,9 @@ class IScanApplication : Application() {
     @Inject
     lateinit var importService: ImportService
 
+    @Inject
+    lateinit var exportService: ExportService
+
     // The application must open even if this fails: the next start tries again.
     private val logFailure =
         CoroutineExceptionHandler { _, cause ->
@@ -40,5 +44,6 @@ class IScanApplication : Application() {
         // Finishes what a closed application left, and reads the documents saved before version 0.3.0.
         scope.launch { ocrQueue.start() }
         scope.launch { importService.resume() }
+        scope.launch { exportService.resume() }
     }
 }

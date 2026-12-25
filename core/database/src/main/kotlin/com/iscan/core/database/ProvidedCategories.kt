@@ -73,7 +73,7 @@ private suspend fun SQLiteConnection.insertCounter(counter: CounterEntity) =
         counter.lastNumber.toLong(),
     )
 
-private suspend fun SQLiteConnection.insert(
+internal suspend fun SQLiteConnection.insert(
     sql: String,
     vararg values: Any,
 ) {

@@ -14,8 +14,14 @@ import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
 import com.iscan.feature.document.documentScreen
+import com.iscan.feature.export.ExportColumnsRoute
+import com.iscan.feature.export.ExportRoute
+import com.iscan.feature.export.PresetListRoute
+import com.iscan.feature.export.PromptListRoute
+import com.iscan.feature.export.exportScreens
 import com.iscan.feature.importer.ImportRoute
 import com.iscan.feature.importer.importScreen
+import com.iscan.feature.library.LibraryLinks
 import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
@@ -24,6 +30,7 @@ import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
 import com.iscan.feature.settings.CustomFieldRoute
+import com.iscan.feature.settings.SettingsLinks
 import com.iscan.feature.settings.SettingsRoute
 import com.iscan.feature.settings.settingsScreens
 
@@ -37,9 +44,13 @@ fun IScanNavHost() {
         libraryScreen(
             onScan = { open(CategoryPanelRoute) },
             onDocument = { open(DocumentRoute(it)) },
-            onImport = { open(ImportRoute) },
-            onCategories = { open(CategoryListRoute) },
-            onSettings = { open(SettingsRoute) },
+            links =
+                LibraryLinks(
+                    onImport = { open(ImportRoute) },
+                    onExport = { open(ExportRoute(it.toLongArray())) },
+                    onCategories = { open(CategoryListRoute) },
+                    onSettings = { open(SettingsRoute) },
+                ),
         )
         scanScreens(navController, back)
         importScreen(
@@ -60,6 +71,32 @@ fun IScanNavHost() {
     }
 }
 
+private fun NavGraphBuilder.managementScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+    onOpen: (route: Any) -> Unit,
+) {
+    categoryListScreen(
+        onBack = onBack,
+        onCategory = { onOpen(CategoryEditRoute(it)) },
+        onNewCategory = { onOpen(CategoryEditRoute()) },
+    )
+    categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
+    settingsScreens(
+        onBack = onBack,
+        onOpen = onOpen,
+        onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
+        links =
+            SettingsLinks(
+                onCategories = { onOpen(CategoryListRoute) },
+                onPrompts = { onOpen(PromptListRoute) },
+                onPresets = { onOpen(PresetListRoute) },
+                onColumns = { onOpen(ExportColumnsRoute) },
+            ),
+    )
+    exportScreens(navController, onOpen, onBack)
+}
+
 private fun NavGraphBuilder.scanScreens(
     navController: NavController,
     onBack: () -> Unit,
@@ -77,9 +114,7 @@ private fun NavGraphBuilder.scanScreens(
         onFinish = { documentId -> navController.onTap { finishScan(documentId) } },
         onView = { documentId -> navController.onTap { viewDocument(documentId) } },
         // The confirmation stays behind: the next scan is one step away.
-        onCorrect = { documentId, partId ->
-            navController.onTap { navigate(CorrectionRoute(documentId, partId)) }
-        },
+        onCorrect = { document, part -> navController.onTap { navigate(CorrectionRoute(document, part)) } },
     )
 }
 
@@ -87,25 +122,6 @@ private fun NavController.scan(
     target: ScanTarget,
     id: Long,
 ) = onTap { navigate(CaptureRoute(target, id)) }
-
-private fun NavGraphBuilder.managementScreens(
-    navController: NavController,
-    onBack: () -> Unit,
-    onOpen: (route: Any) -> Unit,
-) {
-    categoryListScreen(
-        onBack = onBack,
-        onCategory = { onOpen(CategoryEditRoute(it)) },
-        onNewCategory = { onOpen(CategoryEditRoute()) },
-    )
-    categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
-    settingsScreens(
-        onBack = onBack,
-        onOpen = onOpen,
-        onSaved = { navController.popBackStack<CustomFieldRoute>(inclusive = true) },
-        onCategories = { onOpen(CategoryListRoute) },
-    )
-}
 
 /** Ignores the taps received while a screen comes or goes: a double tap would navigate twice. */
 private fun NavController.onTap(navigate: NavController.() -> Unit) {

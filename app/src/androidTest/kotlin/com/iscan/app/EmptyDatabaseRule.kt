@@ -21,5 +21,7 @@ class EmptyDatabaseRule : ExternalResource() {
         runBlocking { WorkManager.getInstance(context).cancelAllWork().await() }
         context.databaseList().forEach { context.deleteDatabase(it) }
         File(context.filesDir, "staging").deleteRecursively()
+        File(context.filesDir, "export.json").delete()
+        File(context.cacheDir, "exports").deleteRecursively()
     }
 }

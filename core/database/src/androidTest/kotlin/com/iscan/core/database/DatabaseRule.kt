@@ -44,6 +44,13 @@ internal class DatabaseRule : ExternalResource() {
 
     lateinit var reading: ReadingFixture
         private set
+
+    lateinit var exports: RoomExportStore
+        private set
+    lateinit var prompts: RoomPromptRepository
+        private set
+    lateinit var presets: RoomExportPresetRepository
+        private set
     val settings = FakeSettings()
     val queue = CountingQueue()
 
@@ -82,6 +89,9 @@ internal class DatabaseRule : ExternalResource() {
         documents = RoomDocumentRepository(database, store, transaction, rules, context)
         imports = RoomImportStore(database, transaction)
         reading = ReadingFixture(database, rules, queue, documents)
+        exports = RoomExportStore(database, rules, store)
+        prompts = RoomPromptRepository(database, context)
+        presets = RoomExportPresetRepository(database)
     }
 
     suspend fun category(prefix: String): Category =
