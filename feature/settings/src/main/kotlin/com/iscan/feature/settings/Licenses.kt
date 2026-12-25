@@ -24,10 +24,14 @@ private const val APACHE = "https://www.apache.org/licenses/LICENSE-2.0.txt"
 private val OTHER_LICENSES =
     listOf("Guava ListenableFuture", "libphonenumber", "Material Symbols").map { License(it, APACHE) }
 
-/** Reads the two files of [LicenseFiles], and completes them. */
+/**
+ * Reads the two files of [LicenseFiles], and completes them. An entry of [fullTexts] replaces an address by the text
+ * that the license asks to ship.
+ */
 internal fun parseLicenses(
     index: String,
     texts: ByteArray,
+    fullTexts: Map<String, String>,
 ): List<License> {
     val listed =
         index
@@ -35,7 +39,8 @@ internal fun parseLicenses(
             .filter { it.isNotBlank() }
             .map { line ->
                 val (start, length) = line.substringBefore(' ').split(':').map(String::toInt)
-                License(line.substringAfter(' '), String(texts, start, length).trim())
+                val library = line.substringAfter(' ')
+                License(library, fullTexts[library] ?: String(texts, start, length).trim())
             }
     return (listed + OTHER_LICENSES).sortedBy { it.library.lowercase() }.toList()
 }

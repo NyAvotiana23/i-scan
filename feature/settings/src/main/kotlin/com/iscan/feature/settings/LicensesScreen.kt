@@ -1,6 +1,7 @@
 package com.iscan.feature.settings
 
 import android.content.res.Resources
+import androidx.annotation.RawRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,8 +73,22 @@ private fun LicenseDialog(
     )
 }
 
+/** The BSD license asks for its text, and the plugin only finds its address for these two. */
+private val FULL_TEXTS =
+    mapOf(
+        "RE2/J" to R.raw.settings_license_re2j,
+        "Preferences External Protobuf" to R.raw.settings_license_protobuf,
+    )
+
 private suspend fun Resources.readLicenses(files: LicenseFiles): List<License> =
     withContext(Dispatchers.IO) {
-        val index = openRawResource(files.index).use { it.readBytes().decodeToString() }
-        parseLicenses(index, openRawResource(files.texts).use { it.readBytes() })
+        parseLicenses(
+            index = readRaw(files.index).decodeToString(),
+            texts = readRaw(files.texts),
+            fullTexts = FULL_TEXTS.mapValues { readRaw(it.value).decodeToString().trim() },
+        )
     }
+
+private fun Resources.readRaw(
+    @RawRes id: Int,
+): ByteArray = openRawResource(id).use { it.readBytes() }

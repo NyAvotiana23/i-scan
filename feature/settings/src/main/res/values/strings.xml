@@ -23,7 +23,7 @@
     <string name="settings_storage_temporary">Fichiers temporaires : %1$s</string>
     <string name="settings_storage_help">Les fichiers temporaires s’effacent tout seuls.</string>
     <string name="settings_privacy">Confidentialité</string>
-    <string name="settings_privacy_help">Vos images et vos textes restent sur le téléphone. Les outils de lecture de Google (ML Kit) lui envoient seulement des mesures techniques : modèle du téléphone, version de l’application, performances et erreurs.</string>
+    <string name="settings_privacy_help">Vos images et vos textes restent sur le téléphone. Les outils de lecture de Google (ML Kit) lui envoient des données techniques, dont : modèle du téléphone, version de l’application, identifiants d’installation et de l’appareil, réglages de lecture, taille des images et des résultats, actions effectuées, performances et erreurs.</string>
     <string name="settings_licenses">Licences</string>
     <string name="settings_licenses_help">Bibliothèques contenues dans l’application.</string>
     <string name="settings_version">Version</string>
