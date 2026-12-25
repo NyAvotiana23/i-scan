@@ -35,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import javax.inject.Inject
 
+private const val MESSAGE_TIMEOUT_MS = 20_000L
 private const val SEARCH_TIMEOUT_MS = 15_000L
 
 /** Takes pictures of the screens, published by the CI. Fails if one cannot be reached or is not accessible. */
@@ -206,6 +207,10 @@ class ScreenshotTest {
         compose.await(hasContentDescription("Options de Menuiserie Dupont")).performClick()
         capture("correction-menu")
         Espresso.pressBack()
+        // In landscape, the message covers the end of the list.
+        compose.waitUntil(MESSAGE_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Modification enregistrée")).fetchSemanticsNodes().isEmpty()
+        }
         compose.scrollTo(hasText("Corriger le texte"))
         compose.tap("Corriger le texte")
         compose.awaitText("Enregistrer")
