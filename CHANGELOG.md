@@ -4,7 +4,7 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
-## [Non publié]
+## [1.0.0]
 
 ### Ajouté
 
@@ -14,7 +14,8 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 - En paysage ou avec une très grande police, les boutons du bas ne cachent plus le contenu, et l'appareil photo du téléphone ne cache plus rien.
 - TalkBack annonce la fin d'un export, les erreurs et les listes vides.
-- Les cadres des lignes ne coupent plus la première lettre.
+- Les cadres des lignes laissent plus de place au début du texte.
+- La lecture d'une image cherche le texte et les codes en même temps.
 
 ## [0.5.0]
 
