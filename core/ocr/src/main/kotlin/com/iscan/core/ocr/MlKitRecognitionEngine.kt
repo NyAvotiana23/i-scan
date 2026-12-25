@@ -2,7 +2,10 @@ package com.iscan.core.ocr
 
 import android.content.Context
 import android.graphics.Rect
+import android.util.Log
 import androidx.core.net.toUri
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -24,6 +27,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val TAG = "MlKitRecognitionEngine"
+private const val MAX_PIXELS_AT_ONCE = 16_000_000
 private const val ENGINE_NAME = "mlkit-text-recognition-v2"
 
 private val FORMAT_NAMES =
@@ -57,14 +62,16 @@ internal class MlKitRecognitionEngine
             withContext(Dispatchers.Default) {
                 try {
                     val input = InputImage.fromFilePath(context, image.toUri())
-                    // Both run at the same time, each on its own thread.
                     val reading = textRecognizer.process(input)
+                    // Both at the same time is faster, but takes more memory.
+                    if (input.width * input.height > MAX_PIXELS_AT_ONCE) Tasks.whenAllComplete(reading).await()
                     val scanning = barcodeScanner.process(input)
+                    // Even when one fails, the other still uses the image.
+                    Tasks.whenAllComplete(reading, scanning).await()
                     val text = reading.await()
-                    val codes = scanning.await()
                     ImageReading(
                         text = RecognizedText(text.toLines(input.width, input.height), ENGINE_NAME),
-                        codes = codes.mapNotNull { it.toModel() }.distinct(),
+                        codes = scanning.codesOrNone(),
                     )
                 } catch (e: IOException) {
                     throw RecognitionException("The image cannot be opened", e)
@@ -75,6 +82,13 @@ internal class MlKitRecognitionEngine
                 }
             }
     }
+
+/** Without its codes, a text is still worth keeping. */
+private fun Task<List<Barcode>>.codesOrNone(): List<DetectedCode> {
+    val error = exception ?: return result.mapNotNull { it.toModel() }.distinct()
+    Log.w(TAG, "Codes not read: ${error.javaClass.name}")
+    return emptyList()
+}
 
 private fun Text.toLines(
     width: Int,
