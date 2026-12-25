@@ -68,6 +68,10 @@ internal class BackupDocument
             } catch (e: ErrnoException) {
                 Log.i(TAG, "Unknown free space: ${e.errno}")
                 null
+            } catch (e: FileNotFoundException) {
+                // Not created yet, or an application that does not let the file be read.
+                Log.i(TAG, "Unknown free space: ${e.javaClass.simpleName}")
+                null
             }
 
         /**
