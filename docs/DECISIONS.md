@@ -106,7 +106,17 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
-- **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Elles sont publiées avec les captures et ne font rien échouer : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
+- **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Une valeur lente ne fait rien échouer, une mesure absente si : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
+- **Écarts avec les cibles de performance :** valeurs du commit `73fb393`, le 25 décembre 2026, sur l'**émulateur** de la CI, sans carte graphique. Un téléphone reste à mesurer.
+
+  | Mesure | Cible | Émulateur | Écart |
+  |---|---|---|---|
+  | Démarrage à froid, sans document | 2 s | 1,57 à 3,10 s, médiane 1,97 s | Dépassée 4 fois sur 10 |
+  | Démarrage à froid, 1 000 documents | 2 s | 1,34 à 1,92 s, médiane 1,60 s | Tenue ; documents affichés en 1,84 s, médiane |
+  | Lecture d'une carte de 7 mégapixels, texte et codes | 2 s | 2,15 à 2,96 s, médiane 2,40 s | **Manquée** |
+  | Recherche, 1 000 documents | 300 ms | 31 à 184 ms, 312 ms la première fois | Dépassée une fois sur 10 |
+  | Défilement, 1 000 documents | Fluide | 76 % d'images en retard ; fil principal : médiane 1,4 ms, 90 % sous 17,7 ms | Non concluant sans carte graphique |
+
 - **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
 - **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.
@@ -147,8 +157,8 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
 - **Licences :** la liste vient du plugin Gradle de Google `oss-licenses-plugin`, à partir des bibliothèques réellement placées dans l'APK, y compris celles que contiennent ML Kit et les services Google Play. Seule une version release la contient ; un build debug affiche un texte de remplacement. Le plugin ne lit pas les POM parents : `libphonenumber` et `listenablefuture` sont ajoutés à la main dans `Licenses.kt`, comme les icônes Material Symbols. Son écran tout prêt n'est pas utilisé : il ajouterait une bibliothèque et un autre style.
 - **Espace utilisé :** les images mises de côté, le travail en cours et le dernier export comptent comme fichiers temporaires, car ils s'effacent tout seuls.
-- **Accessibilité :** les visites en images passent chaque écran aux contrôles du scanner d'accessibilité de Google (noms, cibles, contrastes), en clair, en sombre, en police 200 % et en paysage. Une erreur fait échouer la CI. Les avertissements sont dans les captures publiées.
-- **Actions du bas :** elles prennent au plus la moitié de la fenêtre, puis défilent. En paysage, elles cacheraient sinon le contenu.
+- **Accessibilité :** les visites en images passent les écrans principaux aux contrôles du scanner d'accessibilité de Google (noms, cibles, contrastes), en clair, en sombre, en police 200 % et en paysage. Une erreur fait échouer la CI. Les avertissements sont dans les captures publiées.
+- **Actions du bas :** elles prennent au plus la moitié de la fenêtre, puis défilent. En paysage, elles cacheraient sinon le contenu ; elles laissent même leur place au champ tant que le clavier est ouvert.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
 
 ## Lecture et corrections

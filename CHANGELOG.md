@@ -12,9 +12,9 @@ La section d'une version devient telle quelle le texte de sa GitHub Release.
 
 ### Corrigé
 
-- En paysage ou avec une très grande police, les boutons du bas ne cachent plus le contenu, et l'appareil photo du téléphone ne cache plus rien.
-- TalkBack annonce la fin d'un export, les erreurs et les listes vides.
-- Les cadres des lignes laissent plus de place au début du texte.
+- En paysage ou avec une très grande police, les boutons du bas des écrans principaux ne cachent plus le contenu, ni le champ pendant la saisie. En paysage, une marge évite l'appareil photo du téléphone.
+- La fin d'un export, une recherche sans résultat, une liste vide et un import sans fichier lisible sont signalés à TalkBack. Le champ de recherche garde son nom une fois rempli.
+- Les cadres des lignes laissent plus de place au début du texte, et réagissent sur toute leur largeur.
 - La lecture d'une image cherche le texte et les codes en même temps.
 
 ## [0.5.0]
