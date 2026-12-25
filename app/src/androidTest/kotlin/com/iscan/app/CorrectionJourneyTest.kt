@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -26,6 +28,7 @@ import javax.inject.Inject
 
 private const val MAX_TAPS = 3
 private const val OCR_TIMEOUT_MS = 30_000L
+private const val KEYBOARD_TIMEOUT_MS = 15_000L
 private const val WIDTH = 1_700
 private const val HEIGHT = 1_100
 
@@ -59,14 +62,14 @@ class CorrectionJourneyTest {
 
     @Test
     fun correctsTheCompanyInThreeTapsAndNeverLosesIt() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
             scanner.result = context.scanOf(card, width = WIDTH, height = HEIGHT)
             compose.tap("Scanner")
             compose.tap("Carte de visite")
             compose.awaitText("Portes et escaliers")
             // Correcting from the confirmation comes back to it, ready for the next scan.
             compose.tap("Modifier")
-            theArrowOnlyEndsTheTyping()
+            theArrowOnlyEndsTheTyping(screen)
             compose.tap("Terminé")
             compose.awaitText("Scanner le suivant").assertIsDisplayed()
             compose.tap("Voir")
@@ -86,14 +89,31 @@ class CorrectionJourneyTest {
         }
     }
 
-    private fun theArrowOnlyEndsTheTyping() {
+    private fun theArrowOnlyEndsTheTyping(screen: ActivityScenario<MainActivity>) {
         compose.await(hasText("Portes et escaliers") and hasClickAction()).performClick()
+        compose.await(hasSetTextAction())
+        screen.awaitKeyboard(isShown = true)
         compose.await(hasSetTextAction()).performTextInput(" !")
         compose.await(hasContentDescription("Retour")).performClick()
         compose.awaitText("Saisie non enregistrée").assertIsDisplayed()
         compose.tap("Reprendre")
         compose.tap("Annuler")
+        screen.awaitKeyboard(isShown = false)
     }
+
+    /**
+     * The first keyboard of the emulator takes seconds to appear. If it comes after the typing, it moves the image
+     * under the tap on a line.
+     */
+    private fun ActivityScenario<MainActivity>.awaitKeyboard(isShown: Boolean) =
+        compose.waitUntil(KEYBOARD_TIMEOUT_MS) {
+            var height = 0
+            onActivity { activity ->
+                val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                height = insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            }
+            (height > 0) == isShown
+        }
 
     private fun counted(tap: () -> Unit) {
         tap()
