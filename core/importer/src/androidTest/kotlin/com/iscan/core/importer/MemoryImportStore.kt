@@ -8,6 +8,7 @@ import com.iscan.core.model.ImportStore
 import com.iscan.core.model.ImportedImage
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.StepListener
 import com.iscan.core.model.StorageError
 import com.iscan.core.model.StoredImport
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,9 @@ internal class MemoryImportStore : ImportStore {
 
     /** Runs before each creation; an answer replaces it. */
     var onCreate: suspend (String) -> DocumentError? = { null }
+
+    /** Runs before the images are copied. */
+    var onStart: () -> Unit = {}
 
     override fun observe() = import
 
@@ -46,7 +50,10 @@ internal class MemoryImportStore : ImportStore {
         key: String,
         categoryId: Long,
         images: List<ImportedImage>,
+        onStep: StepListener,
     ): Outcome<SavedScan, DocumentError> {
+        onStart()
+        repeat(2 * images.size) { onStep(it + 1, true) }
         onCreate(key)?.let { return Outcome.Failure(it) }
         created += images
         record(ImportResult(key, failure = null))
@@ -66,6 +73,8 @@ internal class MemoryImportStore : ImportStore {
         import.update { it?.copy(state = state) }
         return Outcome.Success(Unit)
     }
+
+    override suspend fun reopen(id: String): Outcome<Unit, StorageError> = close(id, ImportState.RUNNING)
 
     override suspend fun delete(id: String): Outcome<Unit, StorageError> {
         import.value = null

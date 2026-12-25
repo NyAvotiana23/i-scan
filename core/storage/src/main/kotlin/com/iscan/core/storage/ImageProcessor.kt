@@ -96,8 +96,13 @@ internal class ImageProcessor(
         exif: ExifInterface,
         isJpeg: Boolean,
     ) {
-        // Turned, the image takes this memory twice: a very large one loses some resolution.
-        val decoded = decode(source, sizeOf(source).sampleSizeFor(ImageConfig.MAX_DECODED_PIXELS))
+        // Turned, the image takes this memory twice: a very large one loses some resolution. It stays above the
+        // size that every category keeps, except the one that keeps everything.
+        val size = sizeOf(source)
+        val reduced = size.fitInPixels(ImageConfig.MAX_DECODED_PIXELS)
+        val decoded =
+            (if (reduced == size) null else decodeInBands(source, size, reduced))
+                ?: decode(source, size.sampleSizeFor(ImageConfig.MAX_DECODED_PIXELS))
         // EXIF describes a horizontal flip followed by a clockwise rotation.
         val matrix = Matrix()
         if (exif.isFlipped) matrix.postScale(-1f, 1f)

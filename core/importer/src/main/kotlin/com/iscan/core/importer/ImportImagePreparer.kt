@@ -1,6 +1,5 @@
 package com.iscan.core.importer
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -8,7 +7,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.iscan.core.model.StepListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -22,37 +21,38 @@ import kotlin.math.roundToInt
 /** Turns the pages of PDF files into images that `ImageStore` can copy. It reads the other formats by itself. */
 internal class ImportImagePreparer
     @Inject
-    constructor(
-        @param:ApplicationContext private val context: Context,
-    ) {
+    constructor() {
         /**
          * Returns one image per page of [document], in order, or the first file that failed.
          *
          * The pages of PDF files are written in [directory], one at a time in memory. Those already there are
-         * kept: a long book goes on where it was stopped. [onImageReady] receives the number of images ready,
-         * and whether the last one is new.
+         * kept: a long book goes on where it was stopped. [onPageReady] receives the number of them.
          */
         suspend fun prepare(
             plan: ImportPlan,
             document: PlannedDocument,
             directory: File,
-            onImageReady: suspend (count: Int, isNew: Boolean) -> Unit = { _, _ -> },
+            pdfs: PdfSession,
+            onPageReady: StepListener = { _, _ -> },
         ): Outcome<List<ImageUri>, FailedFile> =
             withContext(Dispatchers.IO) {
+                var pdfPages = 0
                 val images = mutableListOf<ImageUri>()
-                PdfSession(context).use { pdfs ->
-                    for (page in document.pages) {
-                        ensureActive()
-                        val file = plan.files[page.file]
-                        val target = File(directory, "${images.size}.jpg")
-                        val isNew = file.format == ImportFormat.PDF && !target.exists()
-                        val result = importing { if (isNew) pdfs.writePage(file.uri, page.page, target) }
-                        if (result is Outcome.Failure) {
-                            return@withContext Outcome.Failure(FailedFile(file.uri, file.name, result.error))
-                        }
-                        images += if (file.format == ImportFormat.PDF) ImageUri(target.toUri().toString()) else file.uri
-                        onImageReady(images.size, isNew)
+                for (page in document.pages) {
+                    ensureActive()
+                    val file = plan.files[page.file]
+                    if (file.format != ImportFormat.PDF) {
+                        images += file.uri
+                        continue
                     }
+                    val target = File(directory, "${images.size}.jpg")
+                    val isNew = !target.exists()
+                    val result = importing { if (isNew) pdfs.writePage(file.uri, page.page, target) }
+                    if (result is Outcome.Failure) {
+                        return@withContext Outcome.Failure(FailedFile(file.uri, file.name, result.error))
+                    }
+                    images += ImageUri(target.toUri().toString())
+                    onPageReady(++pdfPages, isNew)
                 }
                 Outcome.Success(images)
             }
@@ -98,7 +98,7 @@ private fun Bitmap.writeJpegAndRecycle(target: File) {
                 isEncoded
             }
         } catch (e: IOException) {
-            throw ImportException(ImportError.WRITE_FAILED, e)
+            throw writeFailure(target.absoluteFile.parentFile ?: target, e, otherwise = ImportError.WRITE_FAILED)
         } finally {
             // Pixels are outside the Java heap: waiting for the garbage collector could fill the memory.
             recycle()

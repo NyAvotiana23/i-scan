@@ -5,6 +5,7 @@ import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.PreparedBatch
 import com.iscan.core.model.StagingFailure
+import com.iscan.core.model.StepListener
 
 /** Stands for the end of the process: nothing after it runs. */
 internal class Killed : Error("Killed")
@@ -21,9 +22,12 @@ internal class InterruptibleImageStore(
         onStep = { if (it == step) throw Killed() }
     }
 
-    override suspend fun prepare(batch: ImageBatch): Outcome<PreparedBatch, StagingFailure> {
-        onStep(Step.BEFORE_PREPARE)
-        return store.prepare(batch).also { onStep(Step.PREPARED) }
+    override suspend fun prepare(
+        batch: ImageBatch,
+        onStep: StepListener,
+    ): Outcome<PreparedBatch, StagingFailure> {
+        this.onStep(Step.BEFORE_PREPARE)
+        return store.prepare(batch, onStep).also { this.onStep(Step.PREPARED) }
     }
 
     override suspend fun publish(prepared: PreparedBatch): Boolean =

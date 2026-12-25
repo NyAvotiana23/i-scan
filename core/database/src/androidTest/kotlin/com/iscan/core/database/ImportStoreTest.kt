@@ -215,6 +215,37 @@ class ImportStoreTest {
         }
 
     @Test
+    fun aSuspendedImportWaitsThenGoesOnOrIsCancelled() =
+        runTest {
+            begin()
+            db.imports.close(IMPORT, ImportState.SUSPENDED).value()
+            assertEquals(Outcome.Failure(DocumentError.NotFound), create("a"))
+            db.imports.delete(IMPORT).value()
+            assertEquals(
+                ImportState.SUSPENDED,
+                db.imports
+                    .observe()
+                    .first()
+                    ?.state,
+            )
+
+            db.imports.reopen(IMPORT).value()
+            create("a").value()
+            assertEquals(1, codes().size)
+
+            db.imports.close(IMPORT, ImportState.SUSPENDED).value()
+            db.imports.close(IMPORT, ImportState.CANCELLED).value()
+            db.imports.reopen(IMPORT).value()
+            assertEquals(
+                ImportState.CANCELLED,
+                db.imports
+                    .observe()
+                    .first()
+                    ?.state,
+            )
+        }
+
+    @Test
     fun attemptsAreCountedPerDocumentAcrossRestarts() =
         runTest {
             begin()

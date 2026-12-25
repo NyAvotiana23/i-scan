@@ -21,9 +21,9 @@ class FakeImportService(
 
     override suspend fun knownFingerprints(): Set<String> = fingerprints
 
-    override suspend fun start(plan: ImportPlan): Outcome<Unit, StorageError> {
+    override suspend fun start(plan: ImportPlan): Outcome<Boolean, StorageError> {
         refusal?.let { return Outcome.Failure(it) }
-        if (current.value != null) return Outcome.Success(Unit)
+        if (current.value != null) return Outcome.Success(false)
         plans += plan
         current.value =
             ImportRun(
@@ -33,7 +33,7 @@ class FakeImportService(
                 totalImages = plan.documents.sumOf { it.pages.size },
                 report = ImportReport(ignoredFiles = plan.ignoredFiles, failedFiles = plan.failedFiles),
             )
-        return Outcome.Success(Unit)
+        return Outcome.Success(true)
     }
 
     override suspend fun cancel(): Outcome<Unit, StorageError> {
@@ -46,7 +46,14 @@ class FakeImportService(
         return Outcome.Success(Unit)
     }
 
+    override suspend fun retry(): Outcome<Unit, StorageError> {
+        current.update { it?.copy(state = ImportState.RUNNING) }
+        return Outcome.Success(Unit)
+    }
+
     override suspend fun resume() = Unit
+
+    fun suspendForSpace() = current.update { it?.copy(state = ImportState.SUSPENDED) }
 
     fun advance(doneImages: Int) = current.update { it?.copy(doneImages = doneImages) }
 

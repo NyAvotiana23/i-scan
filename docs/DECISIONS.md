@@ -25,10 +25,11 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 ## Import
 
 - **PDF dans un lot :** avec « un fichier » ou « N images », un PDF n'est jamais mélangé à d'autres fichiers. Il termine le groupe d'images en cours, signalé s'il est incomplet. Avec « tout », images et pages se suivent dans un seul document.
+- **Fichiers écartés :** un doublon ou un fichier illisible garde sa place dans le regroupement, puis sort de son document, marqué « incomplet ». Sinon, tous les recto-verso suivants mélangeraient deux cartes. Un fichier retiré à la main ne garde pas de place.
 - **Regroupement par défaut d'une catégorie à pages :** « tout = un document », sauf si le lot ne contient que des PDF : chacun donne alors son document (règle PDF de la section 3.2).
 - **Une seule conversion :** `ImageStore` copie et convertit toutes les images. Le module d'import n'écrit que les pages de PDF.
 - **PDF reçu en flux** (certaines applications de cloud) : `PdfRenderer` demande un vrai fichier. Une copie temporaire est ouverte puis aussitôt supprimée.
-- **Écran d'import :** un seul écran à étapes. Le brouillon complet, aperçu compris, est dans l'état sauvegardé, compressé : rien n'est perdu si Android ferme i-Scan pendant le choix des fichiers.
+- **Écran d'import :** un seul écran à étapes. Le brouillon complet, aperçu compris, est dans un fichier privé, car un très gros lot dépasse l'état sauvegardé d'Android : rien n'est perdu si Android ferme i-Scan pendant le choix des fichiers.
 - **Un import à la fois :** le menu Importer montre l'import en cours, puis son bilan tant qu'il n'a pas été vu.
 - **Fichiers non repris :** doublons, retraits et erreurs sont dans une même liste. Un fichier remis avant toute modification reprend sa place ; après, il arrive à la fin.
 - **Bilan :** si une image échoue, son document n'est pas créé et toutes ses images sont citées.
@@ -36,6 +37,9 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 - **Reprise d'un long PDF :** ses pages déjà écrites sont gardées jusqu'à la création du document. Un arrêt par Android ne fait donc pas tout recommencer.
 - **Fichier qui arrête l'application :** après trois départs sans progrès, il est abandonné et cité dans le bilan.
 - **Lots d'images d'un import :** ils passent par `ImageTransaction`, mais seul l'import les termine. Ils n'apparaissent jamais dans les scans en attente ou récupérés.
+- **« Choisir des photos » :** ouvre le sélecteur de fichiers limité aux images, pas celui des photos d'Android. Ce dernier cache le vrai nom des fichiers, dont dépendent l'ordre, les recto-verso et le JSON.
+- **Téléphone plein :** l'import se met en pause au premier manque de place, au lieu de mettre chaque document en erreur. Il ne reprend qu'à la demande.
+- **Très grandes images à redresser ou convertir :** au-delà de 16 mégapixels, elles sont lues par bandes et ramenées juste sous cette limite, donc au-dessus de la taille gardée par les catégories. Un format qu'Android ne lit pas par bandes est divisé par deux.
 - **Pas de service de premier plan :** l'import n'affiche pas de notification et ne demande pas de permission. Application fermée, Android peut le ralentir ou le mettre en pause ; il reprend ensuite.
 
 ## Export
@@ -139,7 +143,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Renommer un champ libre :** toutes ses valeurs changent ensemble, avec la valeur saisie, et s'annulent ensemble. Une valeur modifiée depuis garde sa modification et reprend seulement l'ancien nom.
 - **Liens :** seules les adresses web s'ouvrent, quel que soit le contenu d'un QR code. « Appeler » ouvre le clavier du téléphone sans lancer l'appel.
 - **Champ libre devenu réutilisable :** sa règle simple cherche son propre nom comme mot-clé ; elle se modifie dans les réglages.
-- **Réglages :** ils n'affichent que ce qui existe. Prompts, modèles d'export, sauvegarde et licences viendront avec leurs étapes.
+- **Réglages :** ils n'affichent que ce qui existe. Sauvegarde et licences viendront avec leurs étapes.
 - **Icônes :** Material Symbols de Google (licence Apache 2.0), copiées une à une dans `:core:ui`. La bibliothèque complète n'est plus maintenue.
 
 ## Lecture et corrections

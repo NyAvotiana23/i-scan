@@ -9,6 +9,8 @@ plugins {
 android {
     // "import" is a reserved word and cannot be part of a package name.
     namespace = "com.iscan.feature.importer"
+    // Android only gives empty methods to unit tests: they must not fail for writing in the log.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

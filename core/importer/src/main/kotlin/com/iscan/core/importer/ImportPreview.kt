@@ -1,5 +1,6 @@
 package com.iscan.core.importer
 
+import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
 import kotlinx.serialization.Serializable
 
@@ -9,8 +10,13 @@ data class DocumentDraft(
     /** Stays the same through every change and is never given again in the same preview. */
     val id: Int,
     val pages: List<SourcePage>,
-    /** Fewer images than the grouping asked for. Splitting, merging or removing pages clears it. */
+    /** Fewer images than the grouping asked for, or a file left out. Splitting, merging or removing pages clears it. */
     val isIncomplete: Boolean,
+    /** Files left out of this document. [ImportPreview.restore] puts them back in it. */
+    val missing: List<
+        @Serializable(with = ImageUriSerializer::class)
+        ImageUri,
+    > = emptyList(),
 )
 
 /**
@@ -74,7 +80,13 @@ data class ImportPreview(
     fun merge(ids: Set<Int>): Outcome<ImportPreview, GroupingError.FaceLimitExceeded> {
         val joined = documents.filter { it.id in ids }
         if (joined.size < 2) return Outcome.Success(this)
-        val merged = DocumentDraft(joined.first().id, joined.flatMap { it.pages }, isIncomplete = false)
+        val merged =
+            DocumentDraft(
+                id = joined.first().id,
+                pages = joined.flatMap { it.pages },
+                isIncomplete = false,
+                missing = joined.flatMap { it.missing },
+            )
         val error = faceLimitError(merged.pages.size, maxFaces)
         return if (error != null) {
             Outcome.Failure(error)
@@ -90,7 +102,8 @@ data class ImportPreview(
         editDocumentOf(page) { it.copy(pages = it.pages - page, isIncomplete = false) }
 
     /**
-     * Adds the pages of [file] that are not in the preview, as new documents at the end.
+     * Adds the pages of [file] that are not in the preview: in the document that it was left out of, if there
+     * is still room, else as new documents at the end.
      *
      * This brings back a duplicate or something removed. As in [groupFiles], pages that exceed the face
      * limit need [pdfPagesPerDocument].
@@ -101,6 +114,10 @@ data class ImportPreview(
     ): Outcome<ImportPreview, GroupingError> {
         val present = documents.flatMapTo(mutableSetOf()) { it.pages }
         val missing = file.pages.filterNot { it in present }
+        val home = documents.find { file.uri in it.missing }
+        if (home != null && faceLimitError(home.pages.size + missing.size, maxFaces) == null) {
+            return Outcome.Success(copy(documents = documents.map { if (it === home) it.with(file, missing) else it }))
+        }
         val error = pdfSplitError(listOf(file.copy(pageCount = missing.size)), maxFaces, pdfPagesPerDocument)
         return when {
             error is GroupingError.PdfSplitRequired -> Outcome.Failure(error.copy(files = listOf(file)))
@@ -113,7 +130,9 @@ data class ImportPreview(
         val added =
             groups
                 .filter { it.pages.isNotEmpty() }
-                .mapIndexed { index, group -> DocumentDraft(nextId + index, group.pages, group.isIncomplete) }
+                .mapIndexed { index, group ->
+                    DocumentDraft(nextId + index, group.pages, group.isIncomplete, group.missing)
+                }
         return copy(documents = documents + added, nextId = nextId + added.size)
     }
 
@@ -127,4 +146,19 @@ data class ImportPreview(
                     .map { if (page in it.pages) change(it) else it }
                     .filter { it.pages.isNotEmpty() },
         )
+}
+
+/** Puts [file] back at the place that its name gives it. */
+private fun DocumentDraft.with(
+    file: ImportFile,
+    added: List<SourcePage>,
+): DocumentDraft {
+    val name = NaturalName(file.name)
+    val index = pages.indexOfFirst { NaturalName(it.file.name) > name }.let { if (it < 0) pages.size else it }
+    val stillMissing = missing - file.uri
+    return copy(
+        pages = pages.take(index) + added + pages.drop(index),
+        isIncomplete = isIncomplete && stillMissing.isNotEmpty(),
+        missing = stillMissing,
+    )
 }

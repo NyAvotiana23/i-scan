@@ -19,14 +19,17 @@ interface ImportService {
     /** Fingerprints of the files whose documents are still in the library. */
     suspend fun knownFingerprints(): Set<String>
 
-    /** Returns once [plan] is safe. Does nothing if an import is in progress or its report was not dismissed. */
-    suspend fun start(plan: ImportPlan): Outcome<Unit, StorageError>
+    /** Returns once [plan] is safe, or false if there is already an import, or a report not dismissed yet. */
+    suspend fun start(plan: ImportPlan): Outcome<Boolean, StorageError>
 
     /** Stops the import in progress. The documents already created are kept, and none is left incomplete. */
     suspend fun cancel(): Outcome<Unit, StorageError>
 
     /** Forgets a finished import, once its report has been read. */
     suspend fun dismiss(): Outcome<Unit, StorageError>
+
+    /** Continues an import suspended because the phone was full. */
+    suspend fun retry(): Outcome<Unit, StorageError>
 
     /** Continues an interrupted import. Call it when the application starts. */
     suspend fun resume()

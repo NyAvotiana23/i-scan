@@ -38,7 +38,11 @@ class PdfThumbnails(
             val result =
                 drawing.withLock {
                     if (isClosed.get()) return@withLock null
-                    importing { session.open(page.file.uri).renderPage(page.index, longSidePx) }
+                    importing {
+                        // A long batch would otherwise end with every file open.
+                        session.keepOnly { it == page.file.uri }
+                        session.open(page.file.uri).renderPage(page.index, longSidePx)
+                    }
                 }
             closeIfIdle()
             (result as? Outcome.Success)?.value?.also { cache.put(page, it) }

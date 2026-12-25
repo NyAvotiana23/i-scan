@@ -9,6 +9,9 @@ internal object ImportConfig {
     /** Beyond that many starts without any progress, a document is probably what stops the application. */
     const val MAX_ATTEMPTS = 3
 
+    /** Below this, a failed copy is explained by a full phone, as in the image store. */
+    const val MIN_FREE_BYTES = 20L * 1024 * 1024
+
     /** Enough to find the signature of a PDF, which may follow up to 1024 bytes of something else. */
     const val HEADER_BYTES = 1_032
 

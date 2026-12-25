@@ -106,6 +106,13 @@
     <string name="import_stop_title">Arrêter l’import ?</string>
     <string name="import_stop_message">Les documents déjà importés sont conservés.</string>
     <string name="import_continue">Continuer</string>
+    <string name="import_suspended_title">Import en pause : téléphone plein</string>
+    <string name="import_suspended">%1$s. Libérez de la place sur le téléphone, puis touchez « Reprendre ». Les documents déjà importés sont conservés.</string>
+    <string name="import_retry">Reprendre</string>
+    <string name="import_other">Un autre import est en cours, ou son bilan n’a pas été lu. Vos choix sont gardés : relancez cet import ensuite.</string>
+    <string name="import_keep_open">Lot trop grand pour qu’Android garde l’accès à tous les fichiers (limite : %1$d). Gardez i-Scan ouvert jusqu’à la fin de l’import.</string>
+    <string name="import_lose_title">Changer de catégorie ou de fichiers ?</string>
+    <string name="import_lose">Perdre les modifications</string>
 
     <string name="import_finished_title">Import terminé</string>
     <string name="import_stopped_title">Import arrêté</string>
@@ -131,7 +138,8 @@
     <string name="import_error_pdf_damaged">PDF abîmé. Récupérez une autre copie du fichier.</string>
     <string name="import_error_heic">Ce téléphone ne sait pas lire le HEIC. Convertissez l’image en JPEG.</string>
     <string name="import_error_memory">Mémoire insuffisante. Fermez d’autres applications, puis réessayez.</string>
-    <string name="import_error_write">Enregistrement impossible. Libérez de la place sur le téléphone, puis réessayez.</string>
+    <string name="import_error_space">Téléphone plein. Libérez de la place, puis réessayez.</string>
+    <string name="import_error_write">Enregistrement impossible. Refaites l’import de ce fichier.</string>
     <string name="import_error_category">La catégorie a changé pendant l’import. Refaites l’import de ce fichier.</string>
     <string name="import_error_document">Une autre image du même document a échoué. Refaites l’import des deux.</string>
     <string name="import_error_interrupted">Ce fichier a arrêté l’application plusieurs fois. Essayez avec une copie plus légère.</string>
