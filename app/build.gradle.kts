@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     androidTestImplementation(testFixtures(project(":core:scanner")))
+    androidTestImplementation(libs.androidx.work.runtime)
     androidTestImplementation(libs.androidx.core.ktx)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
