@@ -40,8 +40,7 @@ android {
         debug {
             // Lets a debug build live next to the real application and its data.
             applicationIdSuffix = ".debug"
-            // x86_64 is only there for the emulator.
-            ndk.abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            ndk.abiFilters += setOf("arm64-v8a", "armeabi-v7a")
         }
         release {
             isMinifyEnabled = true
@@ -49,14 +48,6 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             ndk.abiFilters += setOf("arm64-v8a", "armeabi-v7a")
             signingConfig = signingConfigs.findByName("release")
-        }
-        // The release code as R8 leaves it, on the emulator of the CI. Never published.
-        create("minified") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".minified"
-            matchingFallbacks += "release"
-            ndk.abiFilters += "x86_64"
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }

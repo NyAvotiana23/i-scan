@@ -108,7 +108,7 @@ class ScreenshotTest {
 
     @Test
     fun landscape() {
-        // The emulator ignores the rotation asked by a test.
+        // A rotation asked by a test can be ignored.
         automation.shell("wm size 2400x1080")
         tour("paysage")
     }
