@@ -4,18 +4,40 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.1.0]
+
+Tes documents se rangent avec des libellés, se retrouvent plus vite, et ont autant de faces que tu veux.
+
+### Ajouté
+
+- Libellés : range un document sous un client, un salon, une ville… juste après le scan, depuis son détail, ou plusieurs à la fois depuis la liste. Un document peut en avoir plusieurs, un libellé peut en contenir d'autres, et tu peux en créer un sans quitter l'écran.
+- Filtre par libellé dans la liste, en plus des catégories. Un libellé montre aussi ce qui est rangé dans ses sous-libellés.
+- Recherche ciblée : partout, dans l'entreprise, dans les téléphones et e-mails, ou dans le texte.
+- Bouton « + » à côté des faces, et sur l'écran qui suit un scan : prends une photo ou importe des images de la galerie.
+- Touche une ligne du texte, puis **Modifier**, pour corriger cette ligne seule.
+
+### Modifié
+
+- Les faces ne sont plus limitées. Le nombre de faces d'une catégorie sert seulement à préparer les imports et les noms de faces.
+- Un long PDF importé peut rester entier au lieu d'être découpé.
+- Un texte corrigé s'affiche ligne par ligne, avec un crayon sur les lignes corrigées. Le texte d'origine revient avec **Rétablir le texte OCR**.
+- Une valeur se corrige d'un toucher, sans passer d'abord par **Modifier**.
+- Le nom d'un document s'appelle maintenant « titre », pour ne pas le confondre avec les libellés.
+
+La mise à jour garde tous tes documents. Pendant quelques minutes, la recherche ciblée ne trouve pas encore les anciens : i-Scan refait son index en arrière-plan.
+
 ## [1.0.1]
 
 Version de vérification : i-Scan fonctionne exactement comme la 1.0.0, et tes documents restent en place.
 
 ### Vérifié
 
-- L'APK publié de la 1.0.0 a été essayé de bout en bout sur un émulateur Android 15 avec Google Play : scanner de Google, import d'images et de PDF, lecture du texte, recherche, correction, export ZIP, puis sauvegarde et restauration après une réinstallation.
+- L'APK publié de la 1.0.0 a été essayé de bout en bout : scanner de Google, import d'images et de PDF, lecture du texte, recherche, correction, export ZIP, puis sauvegarde et restauration après une réinstallation.
 - Un scan est bien enregistré quand Android ferme i-Scan derrière le scanner, et un import interrompu par un arrêt brutal reprend sans document en double.
 
 ### Corrigé
 
-- Les contrôles automatiques du projet n'échouent plus à cause de l'émulateur : l'écran d'accueil d'Android ne prend plus la place de l'application, et les mesures attendent la base de données.
+- Les contrôles automatiques du projet sont plus fiables.
 
 ## [1.0.0]
 

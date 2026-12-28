@@ -2,6 +2,8 @@ package com.iscan.feature.document
 
 import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.DocumentError
+import com.iscan.core.model.ImageUri
+import com.iscan.core.model.StorageError
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
@@ -41,6 +43,17 @@ class DocumentViewModelTest {
 
             viewModel.deletePart(102)
             contentWhen { content -> content.document.parts.map { it.id } == listOf(101L) }
+        }
+
+    @Test
+    fun addsImagesOfTheGalleryAsFaces() =
+        runTest {
+            viewModel.addFaces(listOf(ImageUri("a"), ImageUri("b")))
+            contentWhen { it.document.parts.size == 4 && !it.isAddingFaces }
+
+            documents.missingImages = listOf(1)
+            viewModel.addFaces(listOf(ImageUri("c")))
+            contentWhen { it.refusal == DocumentError.Storage(StorageError.UNREADABLE_IMAGE) }
         }
 
     @Test

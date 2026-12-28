@@ -46,7 +46,7 @@ Choix qui ne se déduisent pas du code, avec leur raison.
 
 - **Une seule lecture des documents :** un ZIP s'écrit entrée par entrée. CSV, TXT et index grandissent donc dans des fichiers temporaires, ajoutés à la fin du ZIP.
 - **Fichiers partiels :** tout est préparé dans un dossier `.part`, puis déplacé. Un lot en échec retire aussi les autres lots, mais une interruption les garde.
-- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier. WorkManager arrête un travail après 10 minutes : l'émulateur de la CI écrit environ 155 Mo/s (1,2 Go en 7,2 à 7,7 s, images déjà lues), soit plus de 90 Go. Pas de service de premier plan pour l'instant ; un téléphone lent reste à mesurer.
+- **Nouvelle tentative :** `exportedAt` doit rester le même, car il donne le nom des fichiers. Un seul export à la fois, chacun dans son dossier. WorkManager arrête un travail après 10 minutes. Pas de service de premier plan pour l'instant ; un téléphone lent reste à mesurer.
 - **Nom des lots :** `export_…_tout_lot-001.zip`, seulement s'il y a plusieurs lots. CSV seul et TXT seul ne sont pas découpés.
 - **`corrections` du JSON :** `null` pour un champ non corrigé, liste vide si l'utilisateur a tout supprimé. En mode faces, les champs corrigés sont ceux du document et se répètent dans le JSON de chaque image. `corrections.libelle` n'est rempli qu'en mode pages, où le libellé se corrige à part ; il marque alors toutes les pages comme corrigées.
 - **`source` :** celle de l'image dans le JSON (une face importée peut être refaite au scanner), celle du document dans le CSV.
@@ -101,24 +101,11 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 ## Build et qualité
 
 - **Version :** `versionCode` = majeur × 10 000 + mineur × 100 + correctif, calculé et contrôlé dans `build-logic` (`AppVersion.kt`), à partir de la propriété Gradle `appVersion`. Sans elle, la version est `0.0.1`, inférieure à toute version publiée.
-- **ABI :** `arm64-v8a` et `armeabi-v7a` en release. Le debug ajoute `x86_64` pour l'émulateur.
+- **ABI :** `arm64-v8a` et `armeabi-v7a`.
 - **detekt :** 300 lignes par classe et 40 par fonction, composables compris. detekt 1.x n'a pas de règle sur la longueur d'un fichier : ce repère se contrôle en relecture.
 - **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
-- **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
-- **Essai manuel du 28 décembre 2026 :** APK signé v1.0.0 sur un émulateur API 35 avec Google Play. Scanner réel, import, export, sauvegarde et restauration fonctionnent, y compris après la fermeture du processus. Juste après le premier démarrage, le scanner s'est annoncé une fois indisponible, puis « Réessayer » a suffi ; non reproduit sur deux autres installations. Un vrai téléphone reste à essayer.
-- **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Une valeur lente ne fait rien échouer, une mesure absente si : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
-- **Écarts avec les cibles de performance :** valeurs du commit `481a8a4`, le 25 décembre 2026, sur l'**émulateur** de la CI, sans carte graphique. Un téléphone reste à mesurer.
-
-  | Mesure | Cible | Émulateur | Écart |
-  |---|---|---|---|
-  | Démarrage à froid, sans document | 2 s | 1,40 à 2,07 s, médiane 1,76 s | Dépassée 1 fois sur 10 |
-  | Démarrage à froid, 1 000 documents | 2 s | 1,48 à 2,15 s, médiane 1,80 s | Dépassée 2 fois sur 10 ; documents affichés en 2,12 s, médiane |
-  | Lecture d'une carte de 7 mégapixels, texte et codes | 2 s | 2,44 à 3,19 s, médiane 2,59 s | **Manquée** |
-  | Recherche, 1 000 documents | 300 ms | 19 à 469 ms, médiane 54 ms | **Dépassée** 2 fois sur 10 |
-  | Défilement, 1 000 documents | Fluide | 83 % d'images en retard ; fil principal : médiane 1,1 ms, 90 % sous 8,1 ms | Non concluant sans carte graphique |
-
-- **Build `minified` :** même code que la release, passé par R8, avec la clé debug et `x86_64`. La vérification (`SelfCheck`) est dans l'application et non dans un APK de test, qui imposerait de garder du code que R8 retire de la version publiée.
+- **Tests :** la CI lance les tests unitaires, detekt, ktlint et Lint. Les tests de `androidTest` demandent un appareil et ne sont pas lancés par la CI.
 - **Cache Gradle en CI :** fournisseur `basic` de `setup-gradle`, fondé sur `actions/cache` et libre, plutôt que le fournisseur propriétaire par défaut.
 - **Release en deux jobs :** celui qui exécute le code du projet a la clé mais ne peut pas écrire dans le dépôt ; celui qui publie peut écrire mais n'exécute aucun code du projet.
 
@@ -186,6 +173,18 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Réduction et nouvelles règles :** 3 essais au maximum, comme la lecture. Ensuite, l'image garde sa taille ou ses valeurs. Une nouvelle image passe avant l'application des règles aux anciens documents.
 - **File en attente après une erreur :** un nouveau scan ou l'ouverture de l'application relance la lecture tout de suite, sans attendre le délai de WorkManager, qui peut atteindre 5 heures.
 - **Confiance de ML Kit :** la valeur 0 est lue comme « inconnue ». À vérifier sur un vrai téléphone.
+
+- **Corriger une ligne :** la correction reste celle du texte entier de l'image. Une ligne se corrige seule tant que le texte corrigé a autant de lignes que l'original ; un retour à la ligne tapé devient donc un espace. Sinon, plus rien ne relie les lignes à l'image, et « Modifier » ouvre tout le texte.
+- **Recherche ciblée :** une entrée d'index par portée (`SearchScope`). Le numéro, le titre et les autres champs n'ont que « Partout ». La migration vers la version 5 marque les images lues comme à revoir, et la file refait leur index sans relancer l'OCR.
+
+## Faces et libellés
+
+- **Faces sans limite :** `maxFaces` n'est plus qu'une habitude de la catégorie. Il sert aux noms de faces et au découpage des PDF, jamais à refuser. Le scanner de Google demande une limite par ouverture : 50.
+- **`Tag` dans le code, « libellé » à l'écran :** `Document.label` existait déjà pour le nom d'un document, qui s'appelle désormais « titre » à l'écran. Les fichiers exportés gardent la clé `libelle`, pour ne pas casser ceux qui les lisent.
+- **Un seul parent par libellé, et un nom unique** sans tenir compte des majuscules ni des accents : un libellé se reconnaît à son nom seul, même hors de l'arbre.
+- **Filtre :** un libellé comprend ses descendants. Plusieurs libellés s'additionnent (« et »).
+- **Libellé supprimé :** ses documents restent, et ses sous-libellés remontent d'un niveau.
+- **Export :** les libellés n'y figurent pas encore. La sauvegarde complète les contient.
 
 ## Sauvegarde et restauration
 

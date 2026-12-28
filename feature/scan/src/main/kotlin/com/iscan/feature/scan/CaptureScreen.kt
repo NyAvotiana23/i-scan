@@ -59,6 +59,8 @@ internal fun CaptureScreen(
                         onView = { onView(document.id) },
                         onCorrect = { onCorrect(document.id, current.firstPartId) },
                         onFinish = { onFinish(document.id) },
+                        onScanFaces = { viewModel.scanNext(document, isSameDocument = true) },
+                        onImportFaces = { viewModel.importFaces(document, it) },
                     ),
             )
         }
@@ -72,8 +74,8 @@ internal fun CaptureScreen(
                 problem = current,
                 onRetryScan = viewModel::retryPreparation,
                 onRetrySave = viewModel::save,
-                onLeave = viewModel::leaveScan,
-                onDiscard = viewModel::discardScan,
+                onLeave = { viewModel.leaveScan() },
+                onDiscard = { viewModel.leaveScan(isDiscarded = true) },
             )
         }
 

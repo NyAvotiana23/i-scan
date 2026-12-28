@@ -41,18 +41,11 @@ sealed interface Grouping {
 
 /** Why files cannot be grouped as asked. */
 sealed interface GroupingError {
-    /** [allowed] is empty when the category has a single face. */
     data class ImagesPerDocumentOutOfRange(
         val allowed: IntRange,
     ) : GroupingError
 
-    /** One document would have [count] faces. */
-    data class FaceLimitExceeded(
-        val limit: Int,
-        val count: Int,
-    ) : GroupingError
-
-    /** Ask how many pages of these PDF files, too long for the category, go in each document. */
+    /** Ask how many pages of these PDF files, longer than usual for the category, go in each document. */
     data class PdfSplitRequired(
         val files: List<ImportFile>,
         val allowed: IntRange,
@@ -68,12 +61,13 @@ sealed interface GroupingError {
  *
  * PDF files, alone or mixed with images:
  * - [Grouping.OneFilePerDocument] and [Grouping.ImagesPerDocument]: a PDF is never mixed with other files.
- *   It gives one document, or several of [pdfPagesPerDocument] pages when it exceeds the face limit.
+ *   It gives one document, or several of [pdfPagesPerDocument] pages when it is longer than the usual document.
  * - [Grouping.ImagesPerDocument] only counts images. A PDF ends the group in progress, so that images on
  *   both sides of it never meet; that group is marked incomplete if images are missing.
  * - [Grouping.AllInOneDocument]: images and PDF pages follow each other in a single document.
  *
- * [pdfPagesPerDocument] is only used for the PDF files that exceed the face limit.
+ * [pdfPagesPerDocument] is only used for the PDF files longer than the usual number of faces: such a file can be a
+ * stack of cards. [WHOLE_PDF] keeps it in one document.
  *
  * Files in [leftOut] take their place in a group, then leave it: without them, every pair of front and back
  * that follows would mix two cards. Their group is marked incomplete, and disappears if nothing is left.
@@ -94,11 +88,11 @@ fun groupFiles(
             }
 
             is Grouping.ImagesPerDocument -> {
-                imageCountError(grouping.count, maxFaces) ?: pdfSplitError(imported, maxFaces, pdfPagesPerDocument)
+                imageCountError(grouping.count) ?: pdfSplitError(imported, maxFaces, pdfPagesPerDocument)
             }
 
             Grouping.AllInOneDocument -> {
-                faceLimitError(imported.sumOf { it.pageCount }, maxFaces)
+                null
             }
         }
     if (error != null) return Outcome.Failure(error)
@@ -118,6 +112,9 @@ fun groupFiles(
         }
     return Outcome.Success(ImportPreview(emptyList(), maxFaces).plus(groups))
 }
+
+/** Answer to [GroupingError.PdfSplitRequired]: the whole file is one document. */
+const val WHOLE_PDF = 0
 
 /** Pages of a future document. */
 internal data class PageGroup(
@@ -144,12 +141,14 @@ internal fun splitPages(
     pages: List<SourcePage>,
     maxFaces: Int?,
     pagesPerDocument: Int?,
-): List<PageGroup> =
-    if (maxFaces == null || pagesPerDocument == null || pages.size <= maxFaces) {
+): List<PageGroup> {
+    val count = pagesPerDocument?.takeUnless { it == WHOLE_PDF }
+    return if (maxFaces == null || count == null || pages.size <= maxFaces) {
         listOf(PageGroup(pages))
     } else {
-        pages.chunked(pagesPerDocument).map { PageGroup(it, isIncomplete = it.size < pagesPerDocument) }
+        pages.chunked(count).map { PageGroup(it, isIncomplete = it.size < count) }
     }
+}
 
 internal fun pdfSplitError(
     files: List<ImportFile>,
@@ -161,22 +160,14 @@ internal fun pdfSplitError(
     val allowed = 1..maxFaces
     return when (pagesPerDocument) {
         null -> GroupingError.PdfSplitRequired(tooLong, allowed)
+        WHOLE_PDF -> null
         !in allowed -> GroupingError.PdfSplitOutOfRange(allowed)
         else -> null
     }
 }
 
-internal fun faceLimitError(
-    count: Int,
-    maxFaces: Int?,
-): GroupingError.FaceLimitExceeded? =
-    if (maxFaces != null && count > maxFaces) GroupingError.FaceLimitExceeded(maxFaces, count) else null
-
-private fun imageCountError(
-    count: Int,
-    maxFaces: Int?,
-): GroupingError? {
-    val allowed = ImportConfig.MIN_IMAGES_PER_DOCUMENT..(maxFaces ?: Int.MAX_VALUE)
+private fun imageCountError(count: Int): GroupingError? {
+    val allowed = ImportConfig.MIN_IMAGES_PER_DOCUMENT..Int.MAX_VALUE
     return if (count in allowed) null else GroupingError.ImagesPerDocumentOutOfRange(allowed)
 }
 

@@ -8,6 +8,7 @@ import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.DraftRepository
 import com.iscan.core.model.FieldRef
+import com.iscan.core.model.ImageContent
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 import com.iscan.core.model.ValueRepository
@@ -150,7 +151,11 @@ internal class EditorViewModel
             val value = editor.input.value
             return when (val target = editor.target) {
                 is EditTarget.Text -> {
-                    storeText(target, value)
+                    storeText(target) { value }
+                }
+
+                is EditTarget.Line -> {
+                    storeText(target.text) { it.withLine(target.index, value) }
                 }
 
                 EditTarget.Label -> {
@@ -171,16 +176,14 @@ internal class EditorViewModel
             }
         }
 
+        /** The text is made from the one saved now: another line may have been corrected meanwhile. */
         private suspend fun storeText(
             target: EditTarget.Text,
-            text: String,
+            change: (ImageContent) -> String?,
         ): CorrectionOutcome {
             val image = contents.observe(documentId).first()?.imageOf(target)
-            return if (image == null) {
-                Outcome.Failure(CorrectionError.NotFound)
-            } else {
-                contents.correctText(image.imageId, text)
-            }
+            val text = image?.let(change) ?: return Outcome.Failure(CorrectionError.NotFound)
+            return contents.correctText(image.imageId, text)
         }
 
         private suspend fun storeValue(
@@ -213,6 +216,17 @@ internal class EditorViewModel
                 }
         }
     }
+
+/** Text with another line at [index], or null when there is no such line. */
+private fun ImageContent.withLine(
+    index: Int,
+    line: String,
+): String? {
+    val lines = lineTexts?.toMutableList()?.takeIf { index in it.indices } ?: return null
+    // A line break would shift every line below it.
+    lines[index] = line.replace('\n', ' ')
+    return lines.joinToString("\n")
+}
 
 /** Field whose format can be checked. */
 internal val EditTarget.field: FieldRef?

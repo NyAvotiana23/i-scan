@@ -31,7 +31,7 @@ class DocumentRepositoryTest {
             assertEquals(listOf(listOf("recto"), listOf("verso")), db.contentOf(card))
             assertEquals(listOf(1, 2), card.parts.map { it.position })
             assertEquals(OcrStatus.PENDING, card.ocrStatus)
-            assertEquals(0, card.scanLimit)
+            assertEquals(50, card.scanLimit)
         }
 
     @Test
@@ -44,19 +44,13 @@ class DocumentRepositoryTest {
         }
 
     @Test
-    fun neverExceedsTheFaceLimit() =
+    fun aDocumentHasAsManyFacesAsNeeded() =
         runTest {
-            val category = db.category("carte").id
-            val card = db.scan(category, "a", "b")
+            val card = db.scan(db.category("carte").id, "a", "b", "c")
 
-            val created = db.documents.create(category, db.uris("a", "b", "c"))
-            val added = db.documents.addParts(card.id, db.uris("c"))
+            db.documents.addParts(card.id, db.uris("d")).value()
 
-            assertEquals(Outcome.Failure(DocumentError.FaceLimitExceeded(2, emptyList())), created)
-            val error = (added as Outcome.Failure).error as DocumentError.FaceLimitExceeded
-            assertEquals(listOf("carte-001"), error.documents.map { it.code })
-            assertEquals(listOf(listOf("a"), listOf("b")), db.contentOf(db.document(card.id)))
-            assertEquals("carte-002", db.scan(category, "a").code)
+            assertEquals(listOf("a", "b", "c", "d").map(::listOf), db.contentOf(db.document(card.id)))
         }
 
     @Test
@@ -157,18 +151,13 @@ class DocumentRepositoryTest {
         }
 
     @Test
-    fun movingIsRefusedAsAWholeWhenADocumentIsTooLong() =
+    fun aLongDocumentCanMoveToACategoryWithFaces() =
         runTest {
-            val book = db.category("livre").id
-            val short = db.scan(book, "a")
-            val long = db.scan(book, "a", "b", "c")
+            val long = db.scan(db.category("livre").id, "a", "b", "c")
 
-            val result = db.documents.changeCategory(setOf(short.id, long.id), db.category("carte").id)
+            db.documents.changeCategory(setOf(long.id), db.category("carte").id).value()
 
-            val error = (result as Outcome.Failure).error as DocumentError.FaceLimitExceeded
-            assertEquals(2, error.limit)
-            assertEquals(listOf("livre-002"), error.documents.map { it.code })
-            assertEquals("livre-001", db.document(short.id).code)
+            assertEquals("carte-001", db.document(long.id).code)
         }
 
     @Test

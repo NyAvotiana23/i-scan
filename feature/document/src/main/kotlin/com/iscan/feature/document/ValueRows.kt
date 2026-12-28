@@ -57,15 +57,11 @@ internal fun FieldSection(
                 value = value,
                 actions = actions,
                 modifier =
-                    if (isCorrecting) {
-                        Modifier.clickable(
-                            onClickLabel = stringResource(R.string.document_correct),
-                            role = Role.Button,
-                            onClick = edit,
-                        )
-                    } else {
-                        Modifier
-                    },
+                    Modifier.clickable(
+                        onClickLabel = stringResource(R.string.document_correct),
+                        role = Role.Button,
+                        onClick = edit,
+                    ),
             ) {
                 if (isCorrecting) {
                     ValueMenu(value, field.field, actions)

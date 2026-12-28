@@ -60,13 +60,9 @@ data class Document(
     val ocrStatus: OcrStatus
         get() = OcrStatus.of(parts.flatMap { it.images }.map { it.ocrStatus })
 
-    /** How many parts the scanner may add now; zero when the document is full. */
+    /** How many parts the scanner may add at once. */
     val scanLimit: Int
-        get() =
-            when (category.settings.organization) {
-                Organization.FACES -> (category.settings.maxFaces - parts.size).coerceAtLeast(0)
-                Organization.PAGES -> category.settings.pagesPerSession
-            }
+        get() = category.settings.scanLimit
 }
 
 /** A face or a page. */
@@ -118,12 +114,6 @@ sealed interface DocumentError {
     data object NotFound : DocumentError
 
     data object NoImage : DocumentError
-
-    /** [documents] is empty when the refused document was never created. */
-    data class FaceLimitExceeded(
-        val limit: Int,
-        val documents: List<DocumentReference>,
-    ) : DocumentError
 
     /** A document keeps at least one face or page: delete the document instead. */
     data object LastPart : DocumentError

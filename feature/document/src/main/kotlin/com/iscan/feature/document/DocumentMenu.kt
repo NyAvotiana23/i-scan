@@ -60,7 +60,7 @@ internal fun DocumentMenu(
     }
 }
 
-/** Scans that change the face or page on screen, or add one. */
+/** Scans that change the face or page on screen. */
 @Composable
 private fun PartItems(
     document: Document,
@@ -73,11 +73,6 @@ private fun PartItems(
     }
     MenuItem(UiR.drawable.ui_add_photo_alternate, stringResource(R.string.document_add_image)) {
         onChoose(MenuAction.Scan { it.addImage(partId) })
-    }
-    if (!document.isBook && document.scanLimit > 0) {
-        MenuItem(UiR.drawable.ui_document_scanner, stringResource(R.string.document_add_face)) {
-            onChoose(MenuAction.Scan { it.addParts(document.id) })
-        }
     }
     HorizontalDivider()
 }

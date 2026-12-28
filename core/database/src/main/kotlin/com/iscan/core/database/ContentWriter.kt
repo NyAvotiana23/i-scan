@@ -2,10 +2,15 @@ package com.iscan.core.database
 
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldSheet
+import com.iscan.core.model.FieldType
+import com.iscan.core.model.FieldValues
 import com.iscan.core.model.Organization
 import com.iscan.core.model.PartContent
+import com.iscan.core.model.SearchScope
 
 // What must be computed again after a change. Call these functions inside the transaction of the change.
+
+private val CONTACT_FIELDS = setOf(FieldRef.BuiltIn(FieldType.PHONE), FieldRef.BuiltIn(FieldType.EMAIL))
 
 /** Finds the values of an image again, in its original text and in its corrected one. */
 internal suspend fun IScanDatabase.extractValues(
@@ -47,16 +52,17 @@ internal suspend fun IScanDatabase.refresh(
     val content = loadContent(documentId, partId.takeUnless { isInFaces })?.toModel(rules) ?: return
     val title = listOfNotNull(documents().reference(documentId)?.toModel()?.code, content.label)
     if (isInFaces) {
-        // One entry for everything, so that a word of each face can be searched together.
         search().deleteAll(documentId)
-        val texts = content.parts.flatMap(::textsOf) + content.sheets.flatMap(rules::textsOf)
-        index(documentId, partId = null, title + texts)
+        index(documentId, partId = null, title, SearchScope.EVERYTHING)
+        index(documentId, partId = null, content.parts.flatMap(::textsOf), SearchScope.TEXT)
+        content.sheets.forEach { sheet -> indexValues(documentId, partId = null, rules, sheet) }
     } else {
         search().delete(documentId, partId = null)
-        index(documentId, partId = null, title)
+        index(documentId, partId = null, title, SearchScope.EVERYTHING)
         content.parts.zip(content.sheets).forEach { (part, sheet) ->
             search().delete(documentId, part.partId)
-            index(documentId, part.partId, textsOf(part) + rules.textsOf(sheet))
+            index(documentId, part.partId, textsOf(part), SearchScope.TEXT)
+            indexValues(documentId, part.partId, rules, sheet)
         }
     }
 }
@@ -65,19 +71,32 @@ private suspend fun IScanDatabase.index(
     documentId: Long,
     partId: Long?,
     texts: List<String>,
-) = search().insert(
-    SearchEntryEntity(documentId = documentId, partId = partId, content = searchable(texts.joinToString("\n"))),
-)
+    scope: SearchScope,
+) {
+    if (texts.isEmpty()) return
+    val content = searchable(texts.joinToString("\n"))
+    search().insert(SearchEntryEntity(documentId = documentId, partId = partId, content = content, scope = scope))
+}
+
+private suspend fun IScanDatabase.indexValues(
+    documentId: Long,
+    partId: Long?,
+    rules: ReadingRules,
+    sheet: FieldSheet,
+) {
+    val (contacts, others) = (sheet.fields + sheet.freeFields).partition { it.field in CONTACT_FIELDS }
+    index(documentId, partId, sheet.companies.map { it.value }, SearchScope.COMPANY)
+    index(documentId, partId, contacts.flatMap(rules::textsOf), SearchScope.CONTACT)
+    index(documentId, partId, others.flatMap(rules::textsOf), SearchScope.EVERYTHING)
+}
 
 private fun textsOf(part: PartContent): List<String> =
     part.images.flatMap { image -> listOf(image.text) + image.codes.map { it.content } }
 
-private fun ReadingRules.textsOf(sheet: FieldSheet): List<String> =
-    sheet.companies.map { it.value } +
-        (sheet.fields + sheet.freeFields).flatMap { group ->
-            val name = (group.field as? FieldRef.Free)?.name
-            listOfNotNull(name) + group.values.flatMap { searchForms(group.field, it.value) }
-        }
+private fun ReadingRules.textsOf(group: FieldValues): List<String> {
+    val name = (group.field as? FieldRef.Free)?.name
+    return listOfNotNull(name) + group.values.flatMap { searchForms(group.field, it.value) }
+}
 
 /** Computes the label from the corrections, or from the first readable line. */
 private suspend fun IScanDatabase.refreshLabel(documentId: Long) {

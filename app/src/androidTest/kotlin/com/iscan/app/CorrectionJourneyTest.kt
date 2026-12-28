@@ -89,6 +89,28 @@ class CorrectionJourneyTest {
         }
     }
 
+    @Test
+    fun correctsATouchedLine() {
+        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+            scanner.result = context.scanOf(card, width = WIDTH, height = HEIGHT)
+            compose.tap("Scanner")
+            compose.tap("Carte de visite")
+            compose.awaitText("Portes et escaliers")
+            compose.tap("Voir")
+            compose.await(hasContentDescription("Copier Portes et escaliers"))
+
+            compose.tapImage(companyLine, WIDTH.toFloat() / HEIGHT)
+            compose.await(hasText("Utiliser comme…"))
+            compose.tap("Modifier")
+            compose.await(hasSetTextAction() and hasText("Menuiserie Dupont")).performTextInput(" fils")
+            screen.awaitKeyboard(isShown = true)
+            compose.tap("Enregistrer")
+
+            compose.scrollTo(hasText("Menuiserie Dupont fils"))
+            compose.await(hasText("Menuiserie Dupont fils")).assertIsDisplayed()
+        }
+    }
+
     private fun theArrowOnlyEndsTheTyping(screen: ActivityScenario<MainActivity>) {
         compose.await(hasText("Portes et escaliers") and hasClickAction()).performClick()
         compose.await(hasSetTextAction())
@@ -102,7 +124,7 @@ class CorrectionJourneyTest {
     }
 
     /**
-     * The first keyboard of the emulator takes seconds to appear. If it comes after the typing, it moves the image
+     * The first keyboard can take seconds to appear. If it comes after the typing, it moves the image
      * under the tap on a line.
      */
     private fun ActivityScenario<MainActivity>.awaitKeyboard(isShown: Boolean) =

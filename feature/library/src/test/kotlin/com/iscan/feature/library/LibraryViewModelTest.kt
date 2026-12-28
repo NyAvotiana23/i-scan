@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.BatchId
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.PendingScan
+import com.iscan.core.model.SearchScope
+import com.iscan.core.model.Tag
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
 import com.iscan.core.ui.testing.FakeScanRecovery
 import com.iscan.core.ui.testing.FakeSearchRepository
+import com.iscan.core.ui.testing.FakeTagRepository
 import com.iscan.core.ui.testing.MainDispatcherRule
 import com.iscan.core.ui.testing.sampleCategory
 import com.iscan.core.ui.testing.sampleDocument
@@ -39,6 +42,13 @@ class LibraryViewModelTest {
             PendingScan(BatchId("a"), DocumentError.NotFound),
             PendingScan(BatchId("b"), DocumentError.CategoryNotFound),
         )
+    private val tags =
+        FakeTagRepository(
+            Tag(1, "Clients", parentId = null),
+            Tag(2, "Lyon", parentId = 1),
+            Tag(3, "Urgent", parentId = null),
+            assignments = mapOf(1L to setOf(2L), 2L to setOf(1L, 3L)),
+        )
     private val viewModel by lazy {
         LibraryViewModel(
             SavedStateHandle(),
@@ -46,6 +56,7 @@ class LibraryViewModelTest {
             FakeCategoryRepository(card, flyer, empty),
             recovery,
             FakeSearchRepository(documents),
+            tags,
         )
     }
 
@@ -64,7 +75,7 @@ class LibraryViewModelTest {
     @Test
     fun filtersByCategory() =
         runTest {
-            viewModel.filterBy(flyer.id)
+            viewModel.query.filterBy(flyer.id)
 
             assertEquals(listOf(3L), stateWhen { it.documents.size == 1 }.documents.map { it.id })
         }
@@ -72,14 +83,42 @@ class LibraryViewModelTest {
     @Test
     fun searchesInsideTheChosenCategory() =
         runTest {
-            viewModel.search("carte-002")
+            viewModel.query.search("carte-002")
             assertEquals(listOf(2L), stateWhen { it.query == "carte-002" }.documents.map { it.id })
 
-            viewModel.filterBy(flyer.id)
+            viewModel.query.filterBy(flyer.id)
             assertEquals(emptyList<Long>(), stateWhen { it.filter == flyer.id }.documents.map { it.id })
 
-            viewModel.search("")
+            viewModel.query.search("")
             assertEquals(listOf(3L), stateWhen { it.query.isEmpty() }.documents.map { it.id })
+        }
+
+    @Test
+    fun filtersByTagWithItsChildrenAndByAllOfThem() =
+        runTest {
+            viewModel.query.toggleTag(1)
+            val tagged = stateWhen { it.isFiltered }
+            assertEquals(listOf(2L, 1L), tagged.documents.map { it.id })
+            assertEquals(listOf("Clients", "Urgent"), tagged.tags.namesOf(2))
+
+            viewModel.query.toggleTag(3)
+            assertEquals(listOf(2L), stateWhen { it.tags.chosen.size == 2 }.documents.map { it.id })
+
+            // A deleted tag no longer hides anything.
+            tags.delete(3)
+            assertEquals(listOf(2L, 1L), stateWhen { it.tags.all.size == 2 }.documents.map { it.id })
+
+            viewModel.query.showAll()
+            assertEquals(3, stateWhen { !it.isFiltered }.documents.size)
+        }
+
+    @Test
+    fun searchesInOneKindOfInformation() =
+        runTest {
+            viewModel.query.search("carte-002")
+            viewModel.query.searchIn(SearchScope.COMPANY)
+
+            assertEquals(emptyList<Long>(), stateWhen { it.scope == SearchScope.COMPANY }.documents.map { it.id })
         }
 
     @Test
@@ -132,7 +171,7 @@ class LibraryViewModelTest {
         runTest {
             viewModel.toggle(1)
             assertEquals(listOf(flyer, empty), stateWhen { it.isSelecting }.moveTargets)
-            documents.refusal = DocumentError.FaceLimitExceeded(1, emptyList())
+            documents.refusal = DocumentError.NotFound
 
             viewModel.moveSelection(flyer.id)
 

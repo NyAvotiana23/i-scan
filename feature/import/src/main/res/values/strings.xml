@@ -47,7 +47,6 @@
     <string name="import_page_options">Options de %1$s</string>
     <string name="import_edit_images">Modifier les images</string>
     <string name="import_merge_next">Fusionner avec le suivant</string>
-    <string name="import_merge_impossible">Fusion impossible : %1$s au maximum</string>
     <string name="import_split_here">Séparer à partir d’ici</string>
     <string name="import_remove">Retirer de l’import</string>
     <string name="import_done">Terminé</string>
@@ -63,14 +62,10 @@
     </plurals>
     <string name="import_group_all">Tout = un seul document</string>
     <string name="import_group_all_help">Images et pages de PDF se suivent.</string>
-    <string name="import_pdf_pages_label">Pages par document pour les PDF trop longs</string>
+    <string name="import_pdf_pages_label">Pages par document pour les longs PDF</string>
+    <string name="import_pdf_whole">PDF entier</string>
     <string name="import_grouping_warning">Vos modifications de l’aperçu seront perdues.</string>
     <string name="import_apply">Appliquer</string>
-    <string name="import_too_many_title">Trop d’images pour un seul document</string>
-    <plurals name="import_too_many">
-        <item quantity="one">Cette catégorie accepte %1$d face par document, et vous avez choisi %2$d images. Changez le regroupement, en haut.</item>
-        <item quantity="other">Cette catégorie accepte %1$d faces par document, et vous avez choisi %2$d images. Changez le regroupement, en haut.</item>
-    </plurals>
     <string name="import_grouping_outdated_title">Regroupement à revoir</string>
     <string name="import_grouping_outdated">La catégorie a changé. Choisissez un autre regroupement, en haut.</string>
     <string name="import_split_title">Combien de pages par document ?</string>
@@ -79,8 +74,8 @@
         <item quantity="other">%1$s : %2$d pages</item>
     </plurals>
     <plurals name="import_split_message">
-        <item quantity="one">Cette catégorie accepte %1$d face par document. Le PDF sera découpé en plusieurs documents.</item>
-        <item quantity="other">Cette catégorie accepte %1$d faces par document. Le PDF sera découpé en plusieurs documents.</item>
+        <item quantity="one">Un document de cette catégorie a %1$d face d’habitude. Découpez le PDF en plusieurs documents, ou gardez-le entier.</item>
+        <item quantity="other">Un document de cette catégorie a %1$d faces d’habitude. Découpez le PDF en plusieurs documents, ou gardez-le entier.</item>
     </plurals>
 
     <string name="import_left_out_title">Fichiers non repris</string>

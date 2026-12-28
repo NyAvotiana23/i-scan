@@ -22,7 +22,13 @@ Chaque image scannée est lue en arrière-plan, sans bloquer le scan suivant. La
 
 - i-Scan retient le texte, les QR codes et les champs reconnus : entreprise, téléphone, e-mail, site, SIRET, etc. Les réglages permettent d'en ajouter.
 - L'entreprise est la première ligne lisible d'une carte. Elle reste « À vérifier » jusqu'à ta confirmation, car l'OCR peut se tromper.
-- Tout se corrige. Tes corrections sont enregistrées à part : relancer l'OCR ne les remplace pas, et le texte d'origine reste consultable.
+- Tout se corrige. Tes corrections sont enregistrées à part : relancer l'OCR ne les remplace pas, et le texte d'origine se rétablit d'un toucher.
+
+## Ranger et retrouver
+
+- Un document a autant de faces que nécessaire. Le « + » à côté des faces prend une photo ou importe des images.
+- Les libellés rangent les documents de toutes les catégories. Un document peut en avoir plusieurs, et un libellé peut en contenir d'autres.
+- La liste se filtre par catégorie et par libellé. La recherche porte sur tout, ou seulement sur l'entreprise, les téléphones et e-mails, ou le texte.
 
 ## Importer des scans existants
 
@@ -84,7 +90,6 @@ Contrôles lancés par la CI :
 ```bash
 ./gradlew :build-logic:ktlintCheck :build-logic:detekt :build-logic:test
 ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug
-./gradlew connectedDebugAndroidTest   # avec un téléphone ou un émulateur
 ```
 
 `./gradlew ktlintFormat` corrige la plupart des erreurs de mise en forme.

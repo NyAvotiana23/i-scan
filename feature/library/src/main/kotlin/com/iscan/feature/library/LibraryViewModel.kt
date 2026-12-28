@@ -12,7 +12,11 @@ import com.iscan.core.model.DocumentSummary
 import com.iscan.core.model.PendingScan
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.SearchRepository
+import com.iscan.core.model.SearchScope
+import com.iscan.core.model.Tag
+import com.iscan.core.model.TagRepository
 import com.iscan.core.model.errorOrNull
+import com.iscan.core.model.withDescendants
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -26,8 +30,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val FILTER = "filter"
-private const val QUERY = "query"
 private const val SELECTION = "selection"
 private const val STOP_DELAY_MS = 5_000L
 
@@ -41,6 +43,9 @@ internal data class LibraryState(
     val query: String,
     val selection: Set<Long>,
     val refusal: DocumentError?,
+    /** Where [query] is searched. */
+    val scope: SearchScope,
+    val tags: TagFilter,
 ) {
     /** Only the categories worth filtering, plus the current one so that it can be left. */
     val filters: List<Category>
@@ -49,6 +54,9 @@ internal data class LibraryState(
     /** Without any document, there is nothing to search. */
     val canSearch: Boolean
         get() = query.isNotEmpty() || categories.any { it.documentCount > 0 }
+
+    val isFiltered: Boolean
+        get() = filter != null || tags.chosen.isNotEmpty()
 
     val isSelecting: Boolean
         get() = selection.isNotEmpty()
@@ -61,10 +69,31 @@ internal data class LibraryState(
         }
 }
 
+/** Tags, and those that the documents must have. */
+internal data class TagFilter(
+    val all: List<Tag>,
+    private val assignments: Map<Long, Set<Long>>,
+    /** A document must have each of them, or a tag under it. */
+    val chosen: Set<Long>,
+) {
+    private val accepted = chosen.map(all::withDescendants)
+
+    fun accepts(documentId: Long): Boolean {
+        val own = assignments[documentId].orEmpty()
+        return accepted.all { tags -> tags.any { it in own } }
+    }
+
+    fun namesOf(documentId: Long): List<String> {
+        val own = assignments[documentId] ?: return emptyList()
+        return all.filter { it.id in own }.map { it.name }
+    }
+}
+
 private data class Results(
     val documents: List<DocumentSummary>,
     val filter: Long?,
     val query: String,
+    val scope: SearchScope,
 )
 
 internal data class InterruptedScans(
@@ -82,31 +111,46 @@ internal class LibraryViewModel
         categories: CategoryRepository,
         private val recovery: ScanRecovery,
         search: SearchRepository,
+        tags: TagRepository,
     ) : ViewModel() {
-        private val filter: StateFlow<Long?> = savedState.getStateFlow(FILTER, null)
         private val selection: StateFlow<LongArray> = savedState.getStateFlow(SELECTION, longArrayOf())
         private val refusal = MutableStateFlow<DocumentError?>(null)
 
-        /** What is typed, at once. [state] follows as soon as the results are there. */
-        val query: StateFlow<String> = savedState.getStateFlow(QUERY, "")
+        /** What the user asked for, at once. [state] follows as soon as the results are there. */
+        val query = LibraryQuery(savedState, onChange = ::clearSelection)
 
         private val results: Flow<Results> =
-            combine(filter, query, ::Pair).flatMapLatest { (categoryId, text) ->
-                search.search(text, categoryId).map { Results(it, categoryId, text) }
+            combine(query.category, query.text, query.scope, ::Triple).flatMapLatest { (categoryId, text, where) ->
+                search.search(text, categoryId, where).map { Results(it, categoryId, text, where) }
+            }
+
+        private val tagFilter: Flow<TagFilter> =
+            combine(tags.observeAll(), tags.observeAssignments(), query.tags) { all, assignments, chosen ->
+                // A tag deleted since then would hide every document.
+                TagFilter(all, assignments, chosen.filterTo(HashSet()) { id -> all.any { it.id == id } })
             }
 
         /** Null while loading. */
         val state: StateFlow<LibraryState?> =
-            combine(results, categories.observeAll(), selection, refusal) { found, all, selected, error ->
+            combine(
+                results,
+                categories.observeAll(),
+                selection,
+                refusal,
+                tagFilter,
+            ) { found, all, selected, error, tagged ->
+                val shown = found.documents.filter { tagged.accepts(it.id) }
                 // A document deleted elsewhere, or that the search hides, leaves the selection.
-                val present = if (selected.isEmpty()) emptySet() else found.documents.mapTo(HashSet()) { it.id }
+                val present = if (selected.isEmpty()) emptySet() else shown.mapTo(HashSet()) { it.id }
                 LibraryState(
-                    documents = found.documents,
+                    documents = shown,
                     categories = all,
                     filter = found.filter,
                     query = found.query,
                     selection = selected.filterTo(LinkedHashSet()) { it in present },
                     refusal = error,
+                    scope = found.scope,
+                    tags = tagged,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
@@ -126,16 +170,6 @@ internal class LibraryViewModel
 
         fun dismissRecovered() {
             viewModelScope.launch { recovery.dismissRecovered() }
-        }
-
-        fun filterBy(categoryId: Long?) {
-            clearSelection()
-            savedState[FILTER] = categoryId
-        }
-
-        fun search(text: String) {
-            clearSelection()
-            savedState[QUERY] = text
         }
 
         fun toggle(documentId: Long) {

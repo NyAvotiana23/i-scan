@@ -36,6 +36,7 @@ import com.iscan.core.model.FieldValues
 import com.iscan.core.model.ImageContent
 import com.iscan.core.model.LineRef
 import com.iscan.core.model.OcrStatus
+import com.iscan.core.ui.DocumentTags
 import com.iscan.core.ui.HelpText
 import com.iscan.core.ui.SectionTitle
 import com.iscan.core.ui.documentLabel
@@ -83,6 +84,10 @@ internal fun ContentPanel(
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
         state.unfinished?.let { target ->
             item(key = "unfinished") { UnfinishedNotice { actions.edit(target) } }
+        }
+        // A book has them over its list of pages.
+        if (!state.isBook) {
+            item(key = "tags") { DocumentTags(state.content.documentId, Modifier.padding(horizontal = PANEL_PADDING)) }
         }
         item(key = "status") { ReadingStatus(state.image) }
         state.sheet?.let { sheet -> fieldItems(state, sheet, actions) }

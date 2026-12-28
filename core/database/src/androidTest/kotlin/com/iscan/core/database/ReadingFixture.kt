@@ -10,6 +10,7 @@ import com.iscan.core.model.OcrTask
 import com.iscan.core.model.ReadingSettings
 import com.iscan.core.model.RecognizedText
 import com.iscan.core.model.RelativeBox
+import com.iscan.core.model.SearchScope
 import com.iscan.core.model.SettingsRepository
 import com.iscan.core.model.TextLine
 import com.iscan.core.model.ValueId
@@ -92,7 +93,10 @@ internal class ReadingFixture(
         sheet: Int = 0,
     ): ValueId = valuesOf(id, field, sheet).first().id
 
-    suspend fun find(query: String): List<String> = search.search(query).first().map { it.code }
+    suspend fun find(
+        query: String,
+        scope: SearchScope = SearchScope.EVERYTHING,
+    ): List<String> = search.search(query, scope = scope).first().map { it.code }
 
     private suspend fun valuesOf(
         id: Long,

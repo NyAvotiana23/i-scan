@@ -37,7 +37,6 @@ internal class DraftActions(
     val onRemove: () -> Unit,
     /** Null for the last document. */
     val onMerge: (() -> Unit)?,
-    val canMerge: Boolean,
 )
 
 @Composable
@@ -59,7 +58,7 @@ internal fun DraftRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             DraftTexts(document, number, category, Modifier.weight(1f))
-            DraftMenu(document, number, category, actions)
+            DraftMenu(document, number, actions)
             handle()
         }
         DraftImages(document.pages)
@@ -118,7 +117,6 @@ private fun DraftImages(pages: List<SourcePage>) {
 private fun DraftMenu(
     document: DocumentDraft,
     number: Int,
-    category: Category,
     actions: DraftActions,
 ) {
     var isOpen by remember { mutableStateOf(false) }
@@ -137,16 +135,7 @@ private fun DraftMenu(
                 MenuItem(stringResource(R.string.import_edit_images)) { close(actions.onOpen) }
             }
             actions.onMerge?.let { merge ->
-                val text =
-                    if (actions.canMerge) {
-                        stringResource(R.string.import_merge_next)
-                    } else {
-                        stringResource(
-                            R.string.import_merge_impossible,
-                            partCount(category.settings.maxFaces, category),
-                        )
-                    }
-                MenuItem(text, enabled = actions.canMerge) { close(merge) }
+                MenuItem(stringResource(R.string.import_merge_next)) { close(merge) }
             }
             MenuItem(stringResource(R.string.import_remove)) { close(actions.onRemove) }
         }

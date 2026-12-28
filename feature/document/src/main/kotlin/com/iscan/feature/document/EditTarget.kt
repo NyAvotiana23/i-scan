@@ -16,6 +16,13 @@ internal sealed interface EditTarget {
         val position: Int,
     ) : EditTarget
 
+    /** One line of [text], the others staying as they are. */
+    data class Line(
+        val text: Text,
+        /** Place of the line in the text, from 0. */
+        val index: Int,
+    ) : EditTarget
+
     /** Only for a document in pages. */
     data object Label : EditTarget
 
@@ -51,6 +58,10 @@ internal data class EditInput(
     }
 }
 
+/** Text of an image that is typed, as a whole or in part. */
+internal val EditTarget.text: EditTarget.Text?
+    get() = this as? EditTarget.Text ?: (this as? EditTarget.Line)?.text
+
 internal val EditTarget.hasName: Boolean
     get() = this is EditTarget.NewFreeField || (this is EditTarget.Value && field is FieldRef.Free)
 
@@ -59,6 +70,7 @@ internal val EditTarget.draftKey: String
     get() =
         when (this) {
             is EditTarget.Text -> "text:$partId:$position"
+            is EditTarget.Line -> "line:${text.partId}:${text.position}:$index"
             EditTarget.Label -> "label"
             is EditTarget.NewValue -> "add:$partId:${field.draftKey}"
             is EditTarget.NewFreeField -> "free:$partId"
@@ -85,6 +97,7 @@ private val FieldRef.draftKey: String
 internal fun DocumentContent.inputOf(target: EditTarget): EditInput? =
     when (target) {
         is EditTarget.Text -> imageOf(target)?.let { EditInput(it.text) }
+        is EditTarget.Line -> imageOf(target.text)?.lineTexts?.getOrNull(target.index)?.let { EditInput(it) }
         EditTarget.Label -> EditInput(label.orEmpty())
         is EditTarget.NewValue -> EditInput("")
         is EditTarget.NewFreeField -> EditInput("", name = "")
@@ -107,7 +120,16 @@ private fun DocumentContent.valueOf(target: EditTarget.Value): FieldValue? =
 internal fun DocumentContent.editTargets(): Sequence<EditTarget> =
     sequence {
         yield(EditTarget.Label)
-        parts.forEach { part -> part.images.indices.forEach { yield(EditTarget.Text(part.partId, it)) } }
+        parts.forEach { part ->
+            part.images.forEachIndexed { position, image ->
+                val text = EditTarget.Text(part.partId, position)
+                yield(text)
+                image.lineTexts
+                    .orEmpty()
+                    .indices
+                    .forEach { yield(EditTarget.Line(text, it)) }
+            }
+        }
         sheets.forEach { sheet ->
             // In faces, a value belongs to the document but is typed over one of its faces.
             val partIds = if (sheet.partId == null) parts.map { it.partId } else listOf(sheet.partId)
@@ -144,6 +166,10 @@ internal fun DocumentContent.partIdOf(target: EditTarget): Long? =
     when (target) {
         is EditTarget.Text -> {
             target.partId
+        }
+
+        is EditTarget.Line -> {
+            target.text.partId
         }
 
         EditTarget.Label -> {

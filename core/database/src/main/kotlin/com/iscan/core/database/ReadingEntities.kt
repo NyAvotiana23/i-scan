@@ -1,11 +1,13 @@
 package com.iscan.core.database
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import com.iscan.core.model.RelativeBox
+import com.iscan.core.model.SearchScope
 
 /** What the engine read on an image. Corrections are saved elsewhere: see [CorrectionEntity]. */
 @Entity(
@@ -93,7 +95,10 @@ internal data class ExtractedFieldEntity(
     val isFromCorrection: Boolean,
 )
 
-/** Text to search: one row per document, plus one per page in pages, so that a book is not indexed as a whole. */
+/**
+ * Text to search: one row per scope for a document, or for each page in pages, so that a book is not indexed as a
+ * whole.
+ */
 @Entity(
     tableName = "SearchEntry",
     foreignKeys = [
@@ -118,4 +123,5 @@ internal data class SearchEntryEntity(
     val partId: Long?,
     /** In the form of [searchable]. */
     val content: String,
+    @ColumnInfo(defaultValue = "EVERYTHING") val scope: SearchScope = SearchScope.EVERYTHING,
 )

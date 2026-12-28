@@ -80,7 +80,22 @@ class CaptureViewModelTest {
             viewModel.scanNext(viewModel.saved)
             viewModel.scan()
             assertEquals("carte-002", viewModel.saved.code)
-            assertEquals(listOf(2, 2), pageLimits)
+            assertEquals(listOf(50, 50), pageLimits)
+        }
+
+    @Test
+    fun addsFacesFromTheConfirmationAndComesBackToIt() =
+        runTest {
+            val viewModel = viewModel(savedState(ScanTarget.NEW_DOCUMENT, card.id))
+            viewModel.scan()
+
+            viewModel.scanNext(viewModel.saved, isSameDocument = true)
+            viewModel.scan()
+            assertEquals(4, viewModel.saved.parts.size)
+
+            viewModel.importFaces(viewModel.saved, listOf(ImageUri("c")))
+            assertEquals(5, viewModel.saved.parts.size)
+            assertEquals(1, documents.all.value.size)
         }
 
     @Test
@@ -174,7 +189,7 @@ class CaptureViewModelTest {
             viewModel.scan()
             assertEquals(emptyList<BatchId>(), recovery.discarded)
 
-            viewModel.discardScan()
+            viewModel.leaveScan(isDiscarded = true)
 
             assertEquals(listOf(batch), recovery.discarded)
             assertEquals(CaptureState.Closed, viewModel.state.value)
@@ -263,15 +278,20 @@ class CaptureViewModelTest {
         }
 
     @Test
-    fun addsOnlyTheMissingFaces() =
+    fun addsFacesToADocumentThenCloses() =
         runTest {
-            documents.all.value = listOf(sampleDocument(1, card, partCount = 1), sampleDocument(2, card, partCount = 2))
-            viewModel(savedState(ScanTarget.MORE_PARTS, 1)).openScanner()
-            assertEquals(listOf(1), pageLimits)
+            documents.all.value = listOf(sampleDocument(1, card, partCount = 2))
+            val viewModel = viewModel(savedState(ScanTarget.MORE_PARTS, 1))
 
-            val full = viewModel(savedState(ScanTarget.MORE_PARTS, 2))
-            full.prepare { error("The scanner must stay closed") }
-            assertEquals(CaptureState.TargetMissing, full.state.value)
+            viewModel.scan()
+
+            assertEquals(
+                4,
+                documents.all.value
+                    .single()
+                    .parts.size,
+            )
+            assertEquals(CaptureState.Closed, viewModel.state.value)
         }
 
     private class FakeStorage : StorageMonitor {

@@ -136,6 +136,7 @@ private fun valueLabel(
 ): String =
     when (target) {
         is EditTarget.Text -> stringResource(R.string.document_text)
+        is EditTarget.Line -> stringResource(R.string.document_line)
         EditTarget.Label -> stringResource(R.string.document_label)
         is EditTarget.NewFreeField -> stringResource(R.string.document_free_value)
         else -> target.field?.let { fieldTitle(it, sheet) }.orEmpty()

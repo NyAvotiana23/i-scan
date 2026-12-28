@@ -1,7 +1,6 @@
 package com.iscan.feature.category
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.iscan.core.model.CategoryError
 import com.iscan.core.ui.documentCodes
@@ -30,7 +29,6 @@ internal fun categoryErrorMessage(
     when (error) {
         is CategoryError.MaxFacesOutOfRange -> rangeMessage(error.allowed)
         is CategoryError.PagesPerSessionOutOfRange -> rangeMessage(error.allowed)
-        is CategoryError.FaceLimitExceeded -> faceLimitMessage(error)
         is CategoryError.Storage -> stringResource(storageErrorText(error.cause))
         is CategoryError.NotEmpty -> stringResource(R.string.category_error_not_empty, documentCodes(blockingDocuments))
         else -> stringResource(simpleErrorText(error))
@@ -52,15 +50,6 @@ private fun simpleErrorText(error: CategoryError): Int =
 @Composable
 private fun rangeMessage(allowed: IntRange): String =
     stringResource(R.string.category_error_range, allowed.first, allowed.last)
-
-@Composable
-private fun faceLimitMessage(error: CategoryError.FaceLimitExceeded): String =
-    pluralStringResource(
-        R.plurals.category_error_face_limit,
-        error.limit,
-        error.limit,
-        documentCodes(error.documents.map { it.code }),
-    )
 
 /** Text fields that can show an error of their own. */
 internal enum class CategoryField { NAME, PREFIX, FOLDER }

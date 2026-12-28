@@ -37,25 +37,20 @@ class GroupingTest {
     }
 
     @Test
-    fun `the number of images per document stays between two and the face limit`() {
-        val expected = GroupingError.ImagesPerDocumentOutOfRange(2..3)
-        for (count in listOf(0, 1, 4)) {
+    fun `a group has at least two images, and may exceed the usual number of faces`() {
+        val expected = GroupingError.ImagesPerDocumentOutOfRange(2..Int.MAX_VALUE)
+        for (count in listOf(0, 1)) {
             assertEquals(expected, groupFiles(listOf(a), faces(3), Grouping.ImagesPerDocument(count)).error())
         }
-        val single = groupFiles(listOf(a), faces(1), Grouping.ImagesPerDocument(2)).error()
-        assertTrue((single as GroupingError.ImagesPerDocumentOutOfRange).allowed.isEmpty())
+        assertEquals(1, groupFiles(listOf(a, b, c), faces(1), Grouping.ImagesPerDocument(3)).value().documents.size)
         assertEquals(1, groupFiles(listOf(a), pages, Grouping.ImagesPerDocument(30)).value().documents.size)
     }
 
     @Test
-    fun `everything in one document respects the face limit`() {
+    fun `everything fits in one document`() {
         val files = listOf(a, b, c)
         assertEquals(1, groupFiles(files, pages, Grouping.AllInOneDocument).value().documents.size)
-        assertEquals(1, groupFiles(files, faces(3), Grouping.AllInOneDocument).value().documents.size)
-        assertEquals(
-            GroupingError.FaceLimitExceeded(limit = 2, count = 3),
-            groupFiles(files, faces(), Grouping.AllInOneDocument).error(),
-        )
+        assertEquals(1, groupFiles(files, faces(), Grouping.AllInOneDocument).value().documents.size)
     }
 
     @Test
@@ -81,7 +76,7 @@ class GroupingTest {
     }
 
     @Test
-    fun `a pdf above the face limit must be split`() {
+    fun `a pdf longer than usual is split or kept whole`() {
         val long = samplePdf("p.pdf", 5)
         val files = listOf(a, long)
 
@@ -99,6 +94,8 @@ class GroupingTest {
             preview.names,
         )
         assertEquals(listOf(false, false, false, true), preview.documents.map { it.isIncomplete })
+        val whole = groupFiles(files, faces(), Grouping.OneFilePerDocument, pdfPagesPerDocument = WHOLE_PDF).value()
+        assertEquals(listOf(1, 5), whole.documents.map { it.pages.size })
     }
 
     @Test

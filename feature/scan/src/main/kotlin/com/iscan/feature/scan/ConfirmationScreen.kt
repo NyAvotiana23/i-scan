@@ -14,14 +14,21 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,11 +38,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iscan.core.model.Document
+import com.iscan.core.model.ImageUri
 import com.iscan.core.model.OcrStatus
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Part
+import com.iscan.core.ui.AddFaceSheet
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.PrimaryAction
+import com.iscan.core.ui.TagSuggestions
 import com.iscan.core.ui.Thumbnail
 import com.iscan.core.ui.documentLabel
 import com.iscan.core.ui.R as UiR
@@ -48,6 +58,8 @@ internal class ConfirmationActions(
     val onView: () -> Unit,
     val onCorrect: () -> Unit,
     val onFinish: () -> Unit,
+    val onScanFaces: () -> Unit,
+    val onImportFaces: (List<ImageUri>) -> Unit,
 )
 
 /** Shown after each saved scan: one tap opens the scanner for the next one. */
@@ -58,6 +70,7 @@ internal fun ConfirmationScreen(
     actions: ConfirmationActions,
 ) {
     val isBook = document.category.settings.organization == Organization.PAGES
+    var isAddingFace by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = actions.onFinish)
     Scaffold(
         bottomBar = {
@@ -86,7 +99,28 @@ internal fun ConfirmationScreen(
             if (missingImages.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) { TagSuggestions(document.id, Modifier.padding(bottom = 8.dp)) }
             items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) }
+            // A book has its own button at the bottom.
+            if (!isBook) item(key = "add") { AddFaceTile { isAddingFace = true } }
+        }
+    }
+    if (isAddingFace) {
+        AddFaceSheet(actions.onScanFaces, actions.onImportFaces, onDismiss = { isAddingFace = false })
+    }
+}
+
+/** As large as the faces beside it, since it is where the next one will be. */
+@Composable
+private fun AddFaceTile(onClick: () -> Unit) {
+    OutlinedCard(onClick, Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_RATIO)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(painterResource(UiR.drawable.ui_add), null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(UiR.string.ui_add_face), textAlign = TextAlign.Center)
         }
     }
 }

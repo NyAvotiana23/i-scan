@@ -28,7 +28,7 @@ data class DocumentDraft(
 @Serializable
 data class ImportPreview(
     val documents: List<DocumentDraft>,
-    /** Null when the category has no limit. */
+    /** Usual number of faces of the category, null in pages. Only a PDF longer than that can be cut. */
     val maxFaces: Int?,
     private val nextId: Int = 0,
 ) {
@@ -77,9 +77,9 @@ data class ImportPreview(
     }
 
     /** Joins documents, in the order of the list, in place of the first one. */
-    fun merge(ids: Set<Int>): Outcome<ImportPreview, GroupingError.FaceLimitExceeded> {
+    fun merge(ids: Set<Int>): ImportPreview {
         val joined = documents.filter { it.id in ids }
-        if (joined.size < 2) return Outcome.Success(this)
+        if (joined.size < 2) return this
         val merged =
             DocumentDraft(
                 id = joined.first().id,
@@ -87,13 +87,8 @@ data class ImportPreview(
                 isIncomplete = false,
                 missing = joined.flatMap { it.missing },
             )
-        val error = faceLimitError(merged.pages.size, maxFaces)
-        return if (error != null) {
-            Outcome.Failure(error)
-        } else {
-            val others = joined.drop(1).toSet()
-            Outcome.Success(copy(documents = (documents - others).map { if (it.id == merged.id) merged else it }))
-        }
+        val others = joined.drop(1).toSet()
+        return copy(documents = (documents - others).map { if (it.id == merged.id) merged else it })
     }
 
     fun removeDocument(id: Int): ImportPreview = copy(documents = documents.filterNot { it.id == id })
@@ -102,11 +97,11 @@ data class ImportPreview(
         editDocumentOf(page) { it.copy(pages = it.pages - page, isIncomplete = false) }
 
     /**
-     * Adds the pages of [file] that are not in the preview: in the document that it was left out of, if there
-     * is still room, else as new documents at the end.
+     * Adds the pages of [file] that are not in the preview: in the document that it was left out of, else as
+     * new documents at the end.
      *
-     * This brings back a duplicate or something removed. As in [groupFiles], pages that exceed the face
-     * limit need [pdfPagesPerDocument].
+     * This brings back a duplicate or something removed. As in [groupFiles], more pages than usual need
+     * [pdfPagesPerDocument].
      */
     fun restore(
         file: ImportFile,
@@ -115,7 +110,7 @@ data class ImportPreview(
         val present = documents.flatMapTo(mutableSetOf()) { it.pages }
         val missing = file.pages.filterNot { it in present }
         val home = documents.find { file.uri in it.missing }
-        if (home != null && faceLimitError(home.pages.size + missing.size, maxFaces) == null) {
+        if (home != null) {
             return Outcome.Success(copy(documents = documents.map { if (it === home) it.with(file, missing) else it }))
         }
         val error = pdfSplitError(listOf(file.copy(pageCount = missing.size)), maxFaces, pdfPagesPerDocument)

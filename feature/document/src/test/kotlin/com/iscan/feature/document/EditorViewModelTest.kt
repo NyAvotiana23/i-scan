@@ -3,6 +3,7 @@ package com.iscan.feature.document
 import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
+import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.FieldType
 import com.iscan.core.model.FieldValues
@@ -62,6 +63,32 @@ class EditorViewModelTest {
             assertNull(viewModel.state.value)
             assertTrue(drafts.drafts.isEmpty())
         }
+
+    @Test
+    fun correctsOneLineAndKeepsTheOthers() =
+        runTest {
+            contents.correctText(IMAGE, "Menuiserie\nDupond\nLyon")
+            contents.content.update { content -> content?.withOriginalText("Menuiserie\nDupond\nLyon") }
+            contents.calls.clear()
+            val viewModel = viewModel()
+            viewModel.open(EditTarget.Line(text, index = 1))
+            assertEquals(
+                "Dupond",
+                viewModel.state.value
+                    ?.input
+                    ?.value,
+            )
+
+            viewModel.type(EditInput("Dupont\nfils"))
+            assertEquals(mapOf("line:$PART:0:1" to "Dupont\nfils"), drafts.drafts)
+            viewModel.save()
+
+            assertTrue(viewModel.messages.first() is ContentMessage.Saved)
+            assertEquals(listOf("correctText $IMAGE Menuiserie\nDupont fils\nLyon"), contents.calls)
+        }
+
+    private fun DocumentContent.withOriginalText(text: String) =
+        copy(parts = parts.map { part -> part.copy(images = part.images.map { it.copy(originalText = text) }) })
 
     @Test
     fun findsAnInterruptedTypingAgainAfterARestart() =

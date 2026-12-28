@@ -145,9 +145,6 @@ internal class RoomDocumentRepository
                 if (found.size != documentIds.size) return@change Outcome.Failure(DocumentError.NotFound)
                 // A document already there keeps its number.
                 val moved = found.filter { it.categoryId != categoryId }
-                database.faceLimitExceeded(settings, moved.map { it.id })?.let {
-                    return@change Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, it))
-                }
                 val currentRules = rules.current()
                 moved.forEach { document ->
                     val before = database.loadContent(document.id)

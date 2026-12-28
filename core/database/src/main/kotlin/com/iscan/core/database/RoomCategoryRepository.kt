@@ -74,7 +74,7 @@ internal class RoomCategoryRepository
                 val error =
                     CategoryRules.validate(settings)
                         ?: database.findConflict(settings, id)
-                        ?: database.findBlockingDocuments(current.toModel(), settings)
+                        ?: frozenIdentity(current.toModel(), settings)
                 if (error != null) return@writeSafely Outcome.Failure(error)
                 val saved = current.category
                 categories.update(
@@ -150,14 +150,12 @@ private suspend fun IScanDatabase.findConflict(
     }
 
 /** Finds what the documents of the category, present or deleted, forbid to change. */
-private suspend fun IScanDatabase.findBlockingDocuments(
+private fun frozenIdentity(
     current: Category,
     settings: CategorySettings,
 ): CategoryError? {
     val old = current.settings
     val hasNewIdentity =
         settings.organization != old.organization || settings.prefix != old.prefix || settings.folder != old.folder
-    if (hasNewIdentity && current.isIdentityFrozen) return CategoryError.IdentityFrozen
-    return faceLimitExceeded(settings, documents().idsIn(current.id))
-        ?.let { CategoryError.FaceLimitExceeded(settings.maxFaces, it) }
+    return CategoryError.IdentityFrozen.takeIf { hasNewIdentity && current.isIdentityFrozen }
 }

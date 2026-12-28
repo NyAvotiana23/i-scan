@@ -87,6 +87,31 @@ class ContentViewModelTest {
         }
 
     @Test
+    fun showsTheCorrectedLinesAndEditsOneOrAll() =
+        runTest {
+            val text = EditTarget.Text(partId = 101, position = 0)
+            contents.lines.value = mapOf(IMAGE to sampleLines("Menuiserie", "Dupont"))
+            contents.correctText(IMAGE, "Menuiserie\nDurand")
+            viewModel.showImage(IMAGE)
+            viewModel.toggle(LineRef(IMAGE, 0, 1))
+
+            val one = stateWhen { it.lines.isEditable && it.lines.selection.size == 1 }.lines
+            assertEquals("Durand", one.selectedText)
+            assertEquals(setOf(LineRef(IMAGE, 0, 1)), one.manual)
+            assertEquals(EditTarget.Line(text, 1), one.editTarget(text))
+
+            viewModel.toggle(LineRef(IMAGE, 0, 0))
+            assertEquals(text, stateWhen { it.lines.selection.size == 2 }.lines.editTarget(text))
+
+            // With one more line, nothing tells which is which: the text is corrected as a whole.
+            contents.correctText(IMAGE, "Menuiserie\nDurand\nLyon")
+            viewModel.toggle(LineRef(IMAGE, 0, 0))
+            val moved = stateWhen { !it.lines.isEditable && it.lines.selection.size == 1 }.lines
+            assertEquals("Dupont", moved.selectedText)
+            assertEquals(text, moved.editTarget(text))
+        }
+
+    @Test
     fun saysThatThereIsNothingToUndo() =
         runTest {
             viewModel.correct(Correction.Undo())

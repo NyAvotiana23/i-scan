@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.BatchId
+import com.iscan.core.model.SearchScope
 import com.iscan.core.ui.BottomActions
 import com.iscan.core.ui.CategoryPickerDialog
 import com.iscan.core.ui.DeleteDialog
@@ -32,13 +33,14 @@ import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.MessageState
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.RefusalDialog
+import com.iscan.core.ui.TagPicker
 import com.iscan.core.ui.documentErrorMessage
 import com.iscan.core.ui.isTypingInShortWindow
 import com.iscan.core.ui.R as UiR
 
 private const val HEIGHT_BELOW_NOTICES = 0.6f
 
-private enum class LibraryDialog { DELETE, MOVE }
+internal enum class LibraryDialog { DELETE, MOVE, TAGS }
 
 @Composable
 internal fun LibraryScreen(
@@ -57,13 +59,12 @@ internal fun LibraryScreen(
     Scaffold(
         topBar = {
             if (isSelecting) {
-                SelectionTopBar(
-                    count = state?.selection.orEmpty().size,
-                    onClose = viewModel::clearSelection,
-                    onExport = { links.onExport(state?.selection.orEmpty()) },
-                    onMove = { dialog = LibraryDialog.MOVE },
-                    onDelete = { dialog = LibraryDialog.DELETE },
-                )
+                SelectionTopBar(state?.selection.orEmpty().size, viewModel::clearSelection) {
+                    SelectionAction(UiR.drawable.ui_file_export, R.string.library_export) {
+                        links.onExport(state?.selection.orEmpty())
+                    }
+                    SelectionActions(onChoose = { dialog = it })
+                }
             } else if (!isTypingInShortWindow()) {
                 LibraryTopBar(links)
             }
@@ -94,9 +95,9 @@ private fun LibraryContent(
     val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
     var discarding by rememberSaveable { mutableStateOf<String?>(null) }
     Column(modifier.fillMaxSize()) {
-        if (state.canSearch) SearchField(viewModel)
+        if (state.canSearch) SearchField(viewModel.query)
         if (state.filters.isNotEmpty()) {
-            CategoryFilters(state.filters, state.filter, viewModel::filterBy)
+            LibraryFilters(state, viewModel.query)
         }
         LibraryList(state, interrupted, viewModel, onDocument, onDiscard = { discarding = it.value })
     }
@@ -136,9 +137,9 @@ private fun LibraryList(
         items(state.documents, key = { it.id }) { document ->
             DocumentRow(
                 document = document,
+                tags = state.tags.namesOf(document.id),
                 isSelected = document.id in state.selection,
-                isSelecting = state.isSelecting,
-                onOpen = onDocument,
+                onOpen = onDocument.takeUnless { state.isSelecting },
                 onToggle = viewModel::toggle,
                 modifier = Modifier.animateItem(),
             )
@@ -172,8 +173,12 @@ private fun EmptyLibrary(
 ) {
     when {
         state.query.isNotBlank() -> {
-            val isFiltered = state.filter != null
-            val help = if (isFiltered) R.string.library_no_result_filtered else R.string.library_no_result_message
+            val help =
+                when {
+                    state.isFiltered -> R.string.library_no_result_filtered
+                    state.scope != SearchScope.EVERYTHING -> R.string.library_no_result_scope
+                    else -> R.string.library_no_result_message
+                }
             MessageState(
                 icon = UiR.drawable.ui_search,
                 // Without the words typed: TalkBack would repeat it at each letter.
@@ -183,9 +188,9 @@ private fun EmptyLibrary(
             )
         }
 
-        state.filter != null -> {
+        state.isFiltered -> {
             MessageState(
-                icon = UiR.drawable.ui_category,
+                icon = UiR.drawable.ui_label,
                 title = stringResource(R.string.library_empty_filter_title),
                 message = stringResource(R.string.library_empty_filter_message),
                 modifier = modifier,
@@ -226,6 +231,10 @@ private fun LibraryDialogs(
                 },
                 onDismiss = onDismiss,
             )
+        }
+
+        dialog == LibraryDialog.TAGS && count > 0 -> {
+            TagPicker(state.selection, onDismiss)
         }
 
         dialog == LibraryDialog.MOVE && count > 0 -> {

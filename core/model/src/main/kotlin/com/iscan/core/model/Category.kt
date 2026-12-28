@@ -2,7 +2,7 @@ package com.iscan.core.model
 
 /** How the images of a document are divided. */
 enum class Organization {
-    /** A limited number of faces. */
+    /** Sides of the same object, as many as needed. */
     FACES,
 
     /** Unlimited pages, scanned in sessions. */
@@ -34,7 +34,7 @@ data class CategorySettings(
     /** Folder of this category in the exports. */
     val folder: String,
     val icon: CategoryIcon = CategoryIcon.DOCUMENT,
-    /** Only used with [Organization.FACES]. */
+    /** Usual number of faces, only with [Organization.FACES]. It guides the imports, and never limits a document. */
     val maxFaces: Int = CategoryRules.DEFAULT_MAX_FACES,
     /** Optional names, in face order. A missing or blank entry means that the face has no name. */
     val faceNames: List<String> = emptyList(),
@@ -42,11 +42,11 @@ data class CategorySettings(
     val pagesPerSession: Int = CategoryRules.DEFAULT_PAGES_PER_SESSION,
     val quality: ImageQuality = ImageQuality.STANDARD,
 ) {
-    /** Page limit to give to the scanner for a new document. */
+    /** Page limit to give to the scanner each time it opens. More can always be added afterwards. */
     val scanLimit: Int
         get() =
             when (organization) {
-                Organization.FACES -> maxFaces
+                Organization.FACES -> CategoryRules.FACES_PER_SCAN
                 Organization.PAGES -> pagesPerSession
             }
 }
@@ -104,12 +104,6 @@ sealed interface CategoryError {
 
     /** Organization, prefix or folder changed after the first document. */
     data object IdentityFrozen : CategoryError
-
-    /** The new face limit is lower than what these documents contain. */
-    data class FaceLimitExceeded(
-        val limit: Int,
-        val documents: List<DocumentReference>,
-    ) : CategoryError
 
     data class NotEmpty(
         val documentCount: Int,

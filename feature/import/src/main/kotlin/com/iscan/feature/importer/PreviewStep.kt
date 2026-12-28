@@ -241,20 +241,10 @@ private fun DraftList(
                     onOpen = { onOpen(document.id) },
                     onRemove = { viewModel.edit { it.removeDocument(document.id) } },
                     onMerge =
-                        next?.let { { viewModel.edit { it.merging(document.id, next.id) } } },
-                    canMerge =
-                        preview.maxFaces.let {
-                            it == null || document.pages.size + (next?.pages?.size ?: 0) <= it
-                        },
+                        next?.let { { viewModel.edit { it.merge(setOf(document.id, next.id)) } } },
                 ),
             modifier = rowModifier,
             handle = handle,
         )
     }
 }
-
-/** The menu only offers this below the face limit; a refusal changes nothing. */
-private fun ImportPreview.merging(
-    first: Int,
-    second: Int,
-): ImportPreview = (merge(setOf(first, second)) as? Outcome.Success)?.value ?: this

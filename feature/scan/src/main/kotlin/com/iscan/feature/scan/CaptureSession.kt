@@ -2,6 +2,7 @@ package com.iscan.feature.scan
 
 import androidx.lifecycle.SavedStateHandle
 import com.iscan.core.model.BatchId
+import com.iscan.core.model.DocumentSource
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.SavedScan
 
@@ -14,6 +15,8 @@ private const val DOCUMENT = "savedDocument"
 private const val MISSING_IMAGES = "missingImages"
 private const val FIRST_PART = "firstPartId"
 private const val LOW_SPACE = "ignoresLowSpace"
+private const val SOURCE = "source"
+private const val CONFIRMED = "wasConfirmed"
 
 /** What must survive if Android kills the application behind the scanner. Starts with the values of the route. */
 internal class CaptureSession(
@@ -69,8 +72,20 @@ internal class CaptureSession(
             savedState[LOW_SPACE] = value
         }
 
-    fun startBatch() {
+    /** Where [images] come from. */
+    val source: DocumentSource
+        get() = savedState[SOURCE] ?: DocumentSource.SCAN
+
+    /** The confirmation has been shown: what is added from it comes back to it. */
+    var wasConfirmed: Boolean
+        get() = savedState[CONFIRMED] ?: false
+        set(value) {
+            savedState[CONFIRMED] = value
+        }
+
+    fun startBatch(source: DocumentSource) {
         savedState[BATCH] = BatchId.random().value
+        savedState[SOURCE] = source
     }
 
     fun aimAt(
