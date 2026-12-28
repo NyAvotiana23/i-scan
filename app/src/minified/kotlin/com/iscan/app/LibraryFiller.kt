@@ -19,6 +19,8 @@ internal class LibraryFiller(
     ) {
         val connection = BundledSQLiteDriver().open(context.getDatabasePath("i-scan.db").path)
         try {
+            // The application may still be writing: without this, the first conflict would end the measure.
+            connection.execSQL("PRAGMA busy_timeout = 30000")
             copyFiles(connection.fileNameOf(documentId), copies)
             connection.execSQL("BEGIN IMMEDIATE")
             statements(documentId, copies).forEach(connection::execSQL)

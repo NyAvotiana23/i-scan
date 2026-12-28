@@ -18,7 +18,11 @@ cold_starts() {
 }
 
 step() {
-  adb shell am instrument -w -e step "$1" $APP/com.iscan.app.PerformanceCheck | grep -E "_MS|rror|xception|crash"
+  adb logcat -c
+  adb shell am instrument -w -e step "$1" $APP/com.iscan.app.PerformanceCheck > step.txt
+  grep -E "_MS|rror|xception|crash" step.txt
+  # Sans le journal, la cause d'un arrêt serait perdue.
+  if ! grep -q "_MS" step.txt; then adb logcat -d -b crash,main | grep -E "AndroidRuntime|DEBUG|Ocr|SQLite" | tail -n 60; fi
 }
 
 scrolling() {

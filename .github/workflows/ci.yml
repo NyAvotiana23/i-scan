@@ -90,9 +90,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          # Le lanceur de l'émulateur se bloque parfois : son message d'erreur prendrait le focus de l'application.
+          # Le lanceur de l'émulateur se bloque parfois : son message d'erreur prend le focus de l'application, même
+          # avec hide_error_dialogs. Aucun test ne s'en sert : il est désactivé.
           script: |
             adb shell settings put global hide_error_dialogs 1
+            adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
             sh .github/scripts/check-minified.sh
             ./gradlew connectedDebugAndroidTest --continue
             sh .github/scripts/measure.sh
