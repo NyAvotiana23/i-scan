@@ -4,6 +4,17 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.2.0]
+
+Les libellés suivent tes documents dans les exports.
+
+### Ajouté
+
+- L'écran qui suit un scan précise que les libellés sont facultatifs.
+- Colonne **Libellés** (`libelles`) dans le CSV, et liste `libelles` dans les fichiers JSON. Un libellé rangé dans un autre s'écrit avec lui : `Salons › Lyon`.
+
+Si tu avais choisi tes colonnes, ou si un modèle d'export a les siennes, ton choix ne change pas : coche **Libellés** dans les colonnes du CSV.
+
 ## [1.1.0]
 
 Tes documents se rangent avec des libellés, se retrouvent plus vite, et ont autant de faces que tu veux.

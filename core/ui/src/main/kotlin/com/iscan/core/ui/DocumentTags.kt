@@ -50,7 +50,7 @@ fun TagSuggestions(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionTitle(stringResource(R.string.ui_tags))
+        SectionTitle(stringResource(R.string.ui_tags_optional))
         HelpText(stringResource(R.string.ui_tags_suggestion_help))
         TagChips(documentId, Modifier, viewModel) {
             val assigned = state?.assignments?.get(documentId).orEmpty()

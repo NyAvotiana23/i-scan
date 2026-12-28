@@ -34,6 +34,7 @@ internal class ExportRow(
             Provided.ADDED_ON -> document.addedAt.toLocalDate().toString()
             Provided.SOURCE -> document.source.name
             Provided.LABEL -> document.label
+            Provided.TAGS -> document.tags.joinValues()
             Provided.PATH -> path()
             else -> readContent(column)
         }

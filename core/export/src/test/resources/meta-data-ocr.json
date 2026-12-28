@@ -4,6 +4,7 @@
   "categorie": { "nom": "Flyer", "prefixe": "flyer", "organisation": "FACES" },
   "numero": 1,
   "libelle": "boulangerie-martin",
+  "libelles": ["Clients", "Salons › Lyon"],
   "partie": "face-1",
   "partie_nom": "Recto",
   "image": 1,

@@ -78,6 +78,7 @@ private val headers =
         ExportColumn.Provided.ADDED_ON to "date_ajout",
         ExportColumn.Provided.SOURCE to "source",
         ExportColumn.Provided.LABEL to "libelle",
+        ExportColumn.Provided.TAGS to "libelles",
         ExportColumn.Provided.COMPANY to "entreprise",
         ExportColumn.Provided.PART to "partie",
         ExportColumn.Provided.CODES to "codes_qr",

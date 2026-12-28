@@ -107,9 +107,10 @@ class DocumentMappingTest {
         val sheet = read.sheets.single().copy(partId = part.partId, companies = listOf(manual("Un"), manual("Deux")))
         val content = read.copy(parts = listOf(part), sheets = listOf(sheet), correctedAt = CORRECTED_AT)
 
-        val exported = ExportedDocument(book, content, emptyMap(), CORRECTED_AT).toExport(40)
+        val exported = ExportedDocument(book, content, emptyMap(), CORRECTED_AT, listOf("Clients")).toExport(40)
 
         assertEquals(CORRECTED_AT, exported.labelModifiedAt?.toInstant())
+        assertEquals(listOf("Clients"), exported.tags)
         assertEquals(ExportEdits(), exported.edits)
         val edits = exported.parts.single().edits
         assertEquals(listOf("Un", "Deux"), edits.companies.map { it.value })

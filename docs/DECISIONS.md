@@ -184,7 +184,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Un seul parent par libellé, et un nom unique** sans tenir compte des majuscules ni des accents : un libellé se reconnaît à son nom seul, même hors de l'arbre.
 - **Filtre :** un libellé comprend ses descendants. Plusieurs libellés s'additionnent (« et »).
 - **Libellé supprimé :** ses documents restent, et ses sous-libellés remontent d'un niveau.
-- **Export :** les libellés n'y figurent pas encore. La sauvegarde complète les contient.
+- **Export :** `libelles` est une colonne du CSV et une liste dans `index.json` et `meta-data-ocr.json`, à côté de `libelle`, le titre. Chaque libellé est écrit avec ses parents (`Salons › Lyon`). Un choix de colonnes déjà enregistré ne change pas : la colonne s'y ajoute à la main. Le TXT ne les contient pas.
 
 ## Sauvegarde et restauration
 

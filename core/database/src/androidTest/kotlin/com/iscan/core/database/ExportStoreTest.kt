@@ -91,6 +91,21 @@ internal class ExportStoreTest {
         }
 
     @Test
+    fun givesTheTagsWithTheirParents() =
+        runBlocking {
+            val tags = RoomTagRepository(rule.database)
+            val document = rule.scan(rule.category("flyer").id, "a")
+            val salons = tags.create("Salons").value()
+            val lyon = tags.create("Lyon", salons).value()
+            val clients = tags.create("Clients").value()
+            listOf(lyon, clients).forEach { tags.assign(setOf(document.id), it, isAssigned = true).value() }
+
+            val exported = store.documents(listOf(document.id)).first()
+
+            assertEquals(listOf("Clients", "Salons › Lyon"), exported.tags)
+        }
+
+    @Test
     fun findsTheFieldsTypedByTheUser() =
         runBlocking {
             val document = rule.scan(rule.category("flyer").id, "a")

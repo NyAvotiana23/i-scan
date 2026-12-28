@@ -43,6 +43,8 @@ data class ExportedDocument(
     val readings: Map<Long, ImageReading>,
     /** When the user typed the label, in pages only. */
     val labelCorrectedAt: Instant?,
+    /** Its tags, see [pathOf]. */
+    val tags: List<String> = emptyList(),
 )
 
 /** How an image was read. Its text is in [ImageContent]. */

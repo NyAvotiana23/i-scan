@@ -105,6 +105,7 @@ private val COLUMN_TITLES =
         Provided.ADDED_ON to R.string.export_column_added_on,
         Provided.SOURCE to R.string.export_column_source,
         Provided.LABEL to R.string.export_column_label,
+        Provided.TAGS to R.string.export_column_tags,
         Provided.COMPANY to R.string.export_column_company,
         Provided.PART to R.string.export_column_part,
         Provided.EMAILS to R.string.export_column_emails,
