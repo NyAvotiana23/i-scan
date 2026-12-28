@@ -106,6 +106,7 @@ Vérifiées le 2026-12-24 sur `maven.google.com`, `repo1.maven.org`, `plugins.gr
 - **Android Lint :** tout avertissement est une erreur. Seules sont désactivées les règles qui signalent qu'une version plus récente existe, car leur résultat dépend de la date et non du code.
 - **Couleurs :** palette fixe « encre et papier », sans couleurs dynamiques, pour garder une identité propre.
 - **Tests instrumentés :** émulateur API 35 dans GitHub Actions.
+- **Essai manuel du 28 décembre 2026 :** APK signé v1.0.0 sur un émulateur API 35 avec Google Play. Scanner réel, import, export, sauvegarde et restauration fonctionnent, y compris après la fermeture du processus. Juste après le premier démarrage, le scanner s'est annoncé une fois indisponible, puis « Réessayer » a suffi ; non reproduit sur deux autres installations. Un vrai téléphone reste à essayer.
 - **Mesures de performance :** `.github/scripts/measure.sh` mesure à chaque PR le démarrage, l'OCR, la recherche et le défilement de la version passée par R8. Une valeur lente ne fait rien échouer, une mesure absente si : un émulateur sans carte graphique ne dit pas si un téléphone est assez rapide.
 - **Écarts avec les cibles de performance :** valeurs du commit `481a8a4`, le 25 décembre 2026, sur l'**émulateur** de la CI, sans carte graphique. Un téléphone reste à mesurer.
 
