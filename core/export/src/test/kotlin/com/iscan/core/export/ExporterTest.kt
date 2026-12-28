@@ -64,6 +64,10 @@ class ExporterTest {
                 """"nombre_max_faces":null}]""",
             index["categories"].toString(),
         )
+        assertEquals(
+            listOf("""["Clients","Salons › Lyon"]""", "[]"),
+            index.getValue("documents").jsonArray.map { it.jsonObject["libelles"].toString() },
+        )
         val paths = index.getValue("documents").jsonArray.flatMap { it.jsonObject.getValue("images") as JsonArray }
         assertEquals(
             images,

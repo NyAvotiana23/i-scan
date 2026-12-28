@@ -64,6 +64,7 @@ internal val BAKERY =
         addedAt = ADDED_AT,
         parts = listOf(ExportPart(1, listOf(BAKERY_IMAGE), "Recto", BAKERY_FIELDS)),
         edits = ExportEdits(companies = listOf(ExportCompany("Boulangerie Martin", ValueOrigin.OCR, toVerify = true))),
+        tags = listOf("Clients", "Salons › Lyon"),
     )
 
 internal fun image(

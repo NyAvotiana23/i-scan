@@ -36,6 +36,7 @@ internal fun ExportedDocument.toExport(labelLength: Int): ExportDocument {
         parts = parts,
         edits = if (isInPages) ExportEdits() else edits(sheet = null, content.parts, content.correctedAt),
         labelModifiedAt = labelCorrectedAt?.takeIf { isInPages }?.inZoneOf(document),
+        tags = tags,
     )
 }
 

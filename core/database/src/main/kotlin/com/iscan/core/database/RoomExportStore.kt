@@ -11,6 +11,8 @@ import com.iscan.core.model.FieldRef
 import com.iscan.core.model.ImageReading
 import com.iscan.core.model.ImageStore
 import com.iscan.core.model.Organization
+import com.iscan.core.model.pathOf
+import com.iscan.core.model.tree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -109,8 +111,19 @@ internal class RoomExportStore
                     content = snapshot.toModel(current),
                     readings = snapshot.results.mapValues { (imageId, result) -> readingOf(imageId, result) },
                     labelCorrectedAt = snapshot.label?.let { Instant.ofEpochMilli(it.state.modifiedAt) },
+                    tags = tagsOf(id),
                 )
             }
+        }
+
+        private suspend fun tagsOf(documentId: Long): List<String> {
+            val assigned = database.tags().tagIdsOf(documentId).toSet()
+            val all = database.tags().all().map { it.toModel() }
+            return all
+                .tree()
+                .map { it.tag }
+                .filter { it.id in assigned }
+                .map(all::pathOf)
         }
 
         private suspend fun readingOf(

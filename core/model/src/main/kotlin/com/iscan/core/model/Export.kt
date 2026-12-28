@@ -36,6 +36,7 @@ sealed interface ExportColumn {
         ADDED_ON,
         SOURCE,
         LABEL,
+        TAGS,
         COMPANY,
         PART,
         EMAILS,

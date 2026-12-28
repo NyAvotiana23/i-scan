@@ -44,6 +44,7 @@ internal class MetadataReport(
                 putJsonObject("categorie") { putIdentity(document.category) }
                 put("numero", document.number)
                 put("libelle", document.label)
+                put("libelles", strings(document.tags))
                 put("partie", document.partKey(part))
                 put("partie_nom", part.name)
                 put("image", image.number)
@@ -130,6 +131,7 @@ internal fun indexEntry(
         put("categorie", document.category.prefix)
         put("numero", document.number)
         put("libelle", document.label)
+        put("libelles", strings(document.tags))
         put("ajoute_le", document.addedAt.toIso())
         put("chemin", document.path)
         putJsonArray("images") {

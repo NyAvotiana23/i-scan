@@ -19,6 +19,7 @@ private val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
  * @property name folder name, such as `20261205_flyer-001_boulangerie-martin`.
  * @property label the last part of [name], already corrected if the user changed it.
  * @property source how the document was created. An image may differ, see [ExportImage.source].
+ * @property tags « libellés » of the document, each after its parents, such as `Salons › Lyon`.
  * @property edits used when the category is organised in faces. In pages, each part has its own.
  * @property labelModifiedAt when the user typed [label], in pages only: in faces it follows the company.
  */
@@ -33,6 +34,7 @@ data class ExportDocument(
     val parts: List<ExportPart>,
     val edits: ExportEdits = ExportEdits(),
     val labelModifiedAt: OffsetDateTime? = null,
+    val tags: List<String> = emptyList(),
 ) {
     init {
         requireSafeName(name)

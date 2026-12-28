@@ -83,6 +83,9 @@ internal interface TagDao {
     @Query("SELECT * FROM DocumentTag")
     fun observeAssignments(): Flow<List<DocumentTagEntity>>
 
+    @Query("SELECT tagId FROM DocumentTag WHERE documentId = :documentId")
+    suspend fun tagIdsOf(documentId: Long): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun assign(assignments: List<DocumentTagEntity>)
 

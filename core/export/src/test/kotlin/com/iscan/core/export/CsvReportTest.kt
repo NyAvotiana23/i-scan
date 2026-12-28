@@ -13,16 +13,17 @@ class CsvReportTest {
     @Test
     fun `writes the default columns in order`() {
         val expected =
-            "\uFEFFdocument_id;categorie;numero;date_ajout;source;libelle;entreprise;partie;emails;telephones;sites;" +
-                "siret;siren;tva;adresses;reseaux_sociaux;codes_qr;stand;champs_libres;texte_face_1;texte_face_2;" +
-                "texte_page;corrige_manuellement;statut_ocr;chemin\r\n"
+            "\uFEFFdocument_id;categorie;numero;date_ajout;source;libelle;libelles;entreprise;partie;emails;" +
+                "telephones;sites;siret;siren;tva;adresses;reseaux_sociaux;codes_qr;stand;champs_libres;" +
+                "texte_face_1;texte_face_2;texte_page;corrige_manuellement;statut_ocr;chemin\r\n"
         assertEquals(expected, CsvReport(request(customFields = listOf(STAND)), maxFaces = 2).header())
     }
 
     @Test
     fun `writes one row per document in faces`() {
         val expected =
-            "flyer-001;Flyer;1;2026-12-05;SCAN;boulangerie-martin;Boulangerie Martin (à vérifier);face-1 | face-2;;" +
+            "flyer-001;Flyer;1;2026-12-05;SCAN;boulangerie-martin;Clients | Salons › Lyon;" +
+                "Boulangerie Martin (à vérifier);face-1 | face-2;;" +
                 "01 23 45 67 89;https://exemple.fr;;;;;;https://exemple.fr;B12;;" +
                 "\"Boulangerie Martin\n01 23 45 67 89\";Dos;;non;TERMINE;" +
                 "flyers/20261205_flyer-001_boulangerie-martin\r\n"
@@ -33,7 +34,7 @@ class CsvReportTest {
     @Test
     fun `writes one row per page in pages`() {
         val path = "livres/20261205_livre-001_salon"
-        val start = "livre-001;Livre de salon;1;2026-12-05;IMPORT;salon"
+        val start = "livre-001;Livre de salon;1;2026-12-05;IMPORT;salon;"
         val expected =
             "$start;Alpha | Beta;page-001;;;;;;;;;;Hall=4;;Page une;oui;TERMINE;$path/page-001\r\n" +
                 "$start;;page-002;;;;;;;;;;;;;non;SANS_TEXTE;$path/page-002\r\n"
