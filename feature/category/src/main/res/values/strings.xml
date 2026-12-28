@@ -3,8 +3,8 @@
     <string name="category_list_title">Catégories</string>
     <string name="category_edit">Modifier</string>
     <plurals name="category_faces">
-        <item quantity="one">%1$d face au maximum</item>
-        <item quantity="other">%1$d faces au maximum</item>
+        <item quantity="one">%1$d face d’habitude</item>
+        <item quantity="other">%1$d faces d’habitude</item>
     </plurals>
     <string name="category_pages">Pages</string>
     <plurals name="category_documents">
@@ -19,11 +19,11 @@
     <string name="category_name_example">Comme Brochure ou Catalogue.</string>
     <string name="category_organization">Organisation</string>
     <string name="category_organization_faces">Faces</string>
-    <string name="category_organization_faces_help">Un nombre limité de côtés : carte, flyer, dépliant.</string>
+    <string name="category_organization_faces_help">Les côtés d’un même objet : carte, flyer, dépliant.</string>
     <string name="category_organization_pages">Pages</string>
     <string name="category_organization_pages_help">Autant de pages que nécessaire, en plusieurs fois : livre, catalogue.</string>
-    <string name="category_max_faces">Nombre maximum de faces</string>
-    <string name="category_max_faces_help">Un document peut toujours en avoir moins.</string>
+    <string name="category_max_faces">Nombre de faces habituel</string>
+    <string name="category_max_faces_help">Sans limite : un document peut toujours en avoir plus ou moins.</string>
     <string name="category_visible">Proposer au moment de scanner</string>
     <string name="category_visible_help">Sinon, la catégorie et ses documents restent accessibles depuis l’accueil.</string>
 
@@ -66,9 +66,16 @@
     <string name="category_error_missing">Cette catégorie n’existe plus. Revenez à la liste.</string>
     <string name="category_error_pending_scans">Un scan de cette catégorie est en attente. Enregistrez-le ou abandonnez-le d’abord, depuis la liste des documents.</string>
     <string name="category_error_built_in">Les catégories fournies ne peuvent pas être supprimées. Vous pouvez les masquer du scan.</string>
-    <plurals name="category_error_face_limit">
-        <item quantity="one">Impossible de passer à %1$d face : %2$s en contiennent plus. Retirez des faces de ces documents ou gardez une limite plus haute.</item>
-        <item quantity="other">Impossible de passer à %1$d faces : %2$s en contiennent plus. Retirez des faces de ces documents ou gardez une limite plus haute.</item>
-    </plurals>
     <string name="category_error_not_empty">Seule une catégorie vide peut être supprimée. Déplacez ou supprimez d’abord : %1$s.</string>
+
+    <string name="tag_new">Nouveau libellé</string>
+    <string name="tag_edit">Modifier le libellé</string>
+    <string name="tag_name">Nom du libellé</string>
+    <string name="tag_parent">Ranger dans</string>
+    <string name="tag_no_parent">Aucun autre libellé</string>
+    <string name="tag_delete">Supprimer le libellé</string>
+    <string name="tag_delete_title">Supprimer « %1$s » ?</string>
+    <string name="tag_delete_message">Les documents restent. Les libellés rangés dedans remontent d’un niveau.</string>
+    <string name="tag_empty_title">Aucun libellé</string>
+    <string name="tag_empty_message">Un libellé regroupe des documents de toutes les catégories : un client, un salon, une ville… Il peut en contenir d’autres.</string>
 </resources>

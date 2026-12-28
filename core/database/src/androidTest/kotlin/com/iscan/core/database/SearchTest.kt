@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Organization
+import com.iscan.core.model.SearchScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -49,6 +50,26 @@ class SearchTest {
                 assertEquals(it, listOf("carte-001"), reading.find(it))
             }
             assertEquals(listOf("carte-001"), reading.find("  "))
+        }
+
+    @Test
+    fun searchesInOneKindOfInformation() =
+        runTest {
+            val card = db.scan(db.category("carte").id, "a")
+            reading.read(card, "Hall quatre\n01 23 45 67 89\ncontact@bois.fr")
+            reading.values.addValue(card.id, null, FieldRef.Company, "Martin").value()
+
+            val found =
+                listOf("martin", "0123456789", "contact@bois", "quatre", "carte-001").associateWith { query ->
+                    SearchScope.entries.filter { reading.find(query, it).isNotEmpty() }
+                }
+
+            val everywhere = SearchScope.EVERYTHING
+            assertEquals(listOf(everywhere, SearchScope.COMPANY), found["martin"])
+            assertEquals(listOf(everywhere, SearchScope.CONTACT), found["0123456789"])
+            assertEquals(listOf(everywhere, SearchScope.CONTACT, SearchScope.TEXT), found["contact@bois"])
+            assertEquals(listOf(everywhere, SearchScope.TEXT), found["quatre"])
+            assertEquals(listOf(everywhere), found["carte-001"])
         }
 
     @Test
@@ -99,7 +120,7 @@ class SearchTest {
                 reading.read(document, front, "contact@societe$number.fr")
             }
 
-            // Measured on an emulator, so only reported: the target of 300 ms is for a phone.
+            // Only reported: the target of 300 ms depends on the phone.
             val (found, first) = measureTimedValue { reading.search.search("entreprise 999").first() }
             val again = measureTime { reading.search.search("contact paix").first() }
 

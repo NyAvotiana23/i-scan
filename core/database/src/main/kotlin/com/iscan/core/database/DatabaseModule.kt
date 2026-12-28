@@ -17,6 +17,7 @@ import com.iscan.core.model.OcrTaskStore
 import com.iscan.core.model.PromptRepository
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.SearchRepository
+import com.iscan.core.model.TagRepository
 import com.iscan.core.model.ValueRepository
 import dagger.Binds
 import dagger.Module
@@ -67,6 +68,13 @@ internal interface DatabaseModule {
             @ApplicationContext context: Context,
         ): IScanDatabase = openDatabase(context, IScanDatabase.FILE_NAME)
     }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface TagModule {
+    @Binds
+    fun tagRepository(repository: RoomTagRepository): TagRepository
 }
 
 @Module

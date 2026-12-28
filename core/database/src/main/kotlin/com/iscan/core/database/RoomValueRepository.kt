@@ -11,6 +11,7 @@ import com.iscan.core.model.LineRef
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 import com.iscan.core.model.ValueRepository
+import com.iscan.core.model.correctedLines
 import javax.inject.Inject
 
 internal class RoomValueRepository
@@ -145,15 +146,20 @@ private fun FieldRef.isUnnamed() = this is FieldRef.Free && name.isBlank()
 
 private fun FieldRef.trimmed(): FieldRef = if (this is FieldRef.Free) FieldRef.Free(name.trim()) else this
 
-/** The chosen lines in reading order, each with its part. */
+/** The chosen lines in reading order, each with its part. A line corrected by the user gives its new text. */
 private suspend fun IScanDatabase.linesOf(
     content: ContentSnapshot,
     chosen: Set<LineRef>,
 ): List<Pair<Long, OcrLineEntity>> =
     content.parts.flatMap { part ->
         part.images.filter { image -> chosen.any { it.imageId == image.id } }.flatMap { image ->
-            reading()
-                .lines(image.id)
+            val lines = reading().lines(image.id)
+            val original = content.results[image.id]?.text.orEmpty()
+            val texts =
+                correctedLines(original, content.textCorrection(image.id)?.state?.value)
+                    ?.takeIf { it.size == lines.size }
+            lines
+                .mapIndexed { index, line -> line.copy(text = texts?.get(index) ?: line.text) }
                 .filter { LineRef(image.id, it.block, it.line) in chosen }
                 .map { part.part.id to it }
         }

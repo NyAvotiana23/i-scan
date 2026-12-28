@@ -13,6 +13,14 @@ data class CategoryEditRoute(
     val categoryId: Long? = null,
 )
 
+/** « Libellés » */
+@Serializable
+data object TagListRoute
+
+fun NavGraphBuilder.tagListScreen(onBack: () -> Unit) {
+    composable<TagListRoute> { TagListScreen(onBack) }
+}
+
 fun NavGraphBuilder.categoryListScreen(
     onBack: () -> Unit,
     onCategory: (Long) -> Unit,

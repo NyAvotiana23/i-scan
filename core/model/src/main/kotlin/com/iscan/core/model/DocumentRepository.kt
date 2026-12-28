@@ -56,7 +56,7 @@ interface DocumentRepository {
         partIds: List<Long>,
     ): Outcome<Unit, DocumentError>
 
-    /** Moves documents to another category, where each gets a new number; refuses all of them if one is too long. */
+    /** Moves documents to another category, where each gets a new number. */
     suspend fun changeCategory(
         documentIds: Set<Long>,
         categoryId: Long,

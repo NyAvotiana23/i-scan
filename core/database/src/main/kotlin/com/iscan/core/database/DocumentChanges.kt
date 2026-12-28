@@ -1,12 +1,9 @@
 package com.iscan.core.database
 
 import com.iscan.core.model.BatchChange
-import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.DocumentError
-import com.iscan.core.model.DocumentReference
 import com.iscan.core.model.DocumentSource
 import com.iscan.core.model.ImageOrigin
-import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.StoredImage
 
@@ -44,53 +41,27 @@ private suspend fun IScanDatabase.createDocument(
     change: BatchChange.NewDocument,
     new: NewImages,
 ): Outcome<AppliedChange, DocumentError> {
-    val settings = categories().find(change.categoryId)?.toModel()?.settings
-    return when {
-        settings == null -> {
-            Outcome.Failure(DocumentError.CategoryNotFound)
-        }
-
-        settings.isExceededBy(new.images.size) -> {
-            Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, emptyList()))
-        }
-
-        else -> {
-            val document =
-                DocumentEntity(
-                    categoryId = change.categoryId,
-                    number = counters().next(change.categoryId),
-                    label = null,
-                    addedAt = new.createdAtMillis,
-                    zoneId = change.zoneId,
-                    source = new.source,
-                )
-            val id = documents().insert(document)
-            Outcome.Success(AppliedChange(id, insertParts(id, lastPosition = 0, new)))
-        }
-    }
+    if (categories().find(change.categoryId) == null) return Outcome.Failure(DocumentError.CategoryNotFound)
+    val document =
+        DocumentEntity(
+            categoryId = change.categoryId,
+            number = counters().next(change.categoryId),
+            label = null,
+            addedAt = new.createdAtMillis,
+            zoneId = change.zoneId,
+            source = new.source,
+        )
+    val id = documents().insert(document)
+    return Outcome.Success(AppliedChange(id, insertParts(id, lastPosition = 0, new)))
 }
 
 private suspend fun IScanDatabase.addParts(
     documentId: Long,
     new: NewImages,
 ): Outcome<AppliedChange, DocumentError> {
-    val document = documents().find(listOf(documentId)).firstOrNull()
-    val settings = document?.let { categories().find(it.categoryId) }?.toModel()?.settings
+    if (documents().find(listOf(documentId)).isEmpty()) return Outcome.Failure(DocumentError.NotFound)
     val count = parts().partsOf(documentId).size
-    return when {
-        settings == null -> {
-            Outcome.Failure(DocumentError.NotFound)
-        }
-
-        settings.isExceededBy(count + new.images.size) -> {
-            val reference = listOfNotNull(documents().reference(documentId)?.toModel())
-            Outcome.Failure(DocumentError.FaceLimitExceeded(settings.maxFaces, reference))
-        }
-
-        else -> {
-            Outcome.Success(AppliedChange(documentId, insertParts(documentId, lastPosition = count, new)))
-        }
-    }
+    return Outcome.Success(AppliedChange(documentId, insertParts(documentId, lastPosition = count, new)))
 }
 
 private suspend fun IScanDatabase.addImage(
@@ -114,26 +85,6 @@ private suspend fun IScanDatabase.replacePart(
     keepCorrections(part, correctedText, newImageId)
     return Outcome.Success(AppliedChange(part.documentId, partId, replaced))
 }
-
-/** Returns those of [documentIds] that are too long for [settings], or null when all of them fit. */
-internal suspend fun IScanDatabase.faceLimitExceeded(
-    settings: CategorySettings,
-    documentIds: Collection<Long>,
-): List<DocumentReference>? =
-    when (settings.organization) {
-        Organization.PAGES -> {
-            null
-        }
-
-        Organization.FACES -> {
-            documents()
-                .longerThan(settings.maxFaces, documentIds)
-                .map { it.toModel() }
-                .takeIf { it.isNotEmpty() }
-        }
-    }
-
-private fun CategorySettings.isExceededBy(partCount: Int) = organization == Organization.FACES && partCount > maxFaces
 
 /** Adds one part per image and returns the last one. */
 private suspend fun IScanDatabase.insertParts(

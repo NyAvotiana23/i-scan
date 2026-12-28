@@ -30,6 +30,7 @@ import com.iscan.core.model.Document
 import com.iscan.core.model.Part
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.BottomActions
+import com.iscan.core.ui.DocumentTags
 import com.iscan.core.ui.PrimaryAction
 import com.iscan.core.ui.Thumbnail
 import com.iscan.core.ui.R as UiR
@@ -85,6 +86,7 @@ internal fun PageListScreen(
                     }
                 }
             }
+            item(key = "tags", span = { GridItemSpan(maxLineSpan) }) { DocumentTags(document.id) }
             items(document.parts, key = { it.id }) { part ->
                 PageCell(part, document.partName(part)) { actions.onPage(part.id) }
             }

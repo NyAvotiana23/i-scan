@@ -7,7 +7,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -15,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.Document
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Part
+import com.iscan.core.ui.AddFaceSheet
 import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.LoadingState
 import com.iscan.core.ui.MessageState
@@ -72,6 +76,7 @@ private fun DocumentViews(
     // Kept here to find the same page again after closing one.
     val pageListState = rememberLazyGridState()
     val document = state.document
+    var isAddingFace by rememberSaveable { mutableStateOf(false) }
     val menu: @Composable (Long?) -> Unit = { partId ->
         DocumentMenu(document, partId) { action ->
             when (action) {
@@ -95,9 +100,12 @@ private fun DocumentViews(
         }
 
         DocumentView.IMAGES -> {
-            val actions = ViewerActions(navigation::back, onCorrect = navigation::correct, menu = { menu(it) })
-            ViewerScreen(document, navigation.openedPage, navigation.isCorrecting, models, actions)
+            val actions = ViewerActions(navigation::back, navigation::correct, { isAddingFace = true }) { menu(it) }
+            ViewerScreen(state, navigation.openedPage, navigation.isCorrecting, models, actions)
         }
+    }
+    if (isAddingFace) {
+        AddFaceSheet({ scans.addParts(document.id) }, viewModel::addFaces, onDismiss = { isAddingFace = false })
     }
     LabelEditor(models)
     DocumentDialogs(state, navigation.dialog, viewModel, onDismiss = { navigation.dialog = null })

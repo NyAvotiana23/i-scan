@@ -51,17 +51,7 @@ fun documentErrorMessage(error: DocumentError): String =
         DocumentError.NoImage -> stringResource(R.string.ui_error_no_image)
         DocumentError.LastPart -> stringResource(R.string.ui_error_last_part)
         DocumentError.OrderOutdated -> stringResource(R.string.ui_error_order_outdated)
-        is DocumentError.FaceLimitExceeded -> faceLimitMessage(error)
         is DocumentError.Storage -> storageErrorMessage(error)
-    }
-
-@Composable
-private fun faceLimitMessage(error: DocumentError.FaceLimitExceeded): String =
-    if (error.documents.isEmpty()) {
-        pluralStringResource(R.plurals.ui_error_face_limit, error.limit, error.limit)
-    } else {
-        val codes = documentCodes(error.documents.map { it.code })
-        pluralStringResource(R.plurals.ui_error_face_limit_documents, error.limit, error.limit, codes)
     }
 
 @Composable

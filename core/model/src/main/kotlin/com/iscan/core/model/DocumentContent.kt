@@ -88,6 +88,10 @@ data class ImageContent(
     /** Text to show, search and export. */
     val text: String
         get() = correctedText ?: originalText.orEmpty()
+
+    /** See [correctedLines]. */
+    val lineTexts: List<String>?
+        get() = correctedLines(originalText.orEmpty(), correctedText)
 }
 
 data class PartContent(

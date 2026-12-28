@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -85,7 +87,7 @@ class MainJourneyTest {
             scanner.result = context.scanOf(front)
             compose.tap("Scanner le suivant")
             compose.awaitText("carte-002 · 1 face", substring = true).assertIsDisplayed()
-            assertEquals(listOf(2, 2), scanner.pageLimits)
+            assertEquals(listOf(50, 50), scanner.pageLimits)
 
             compose.tap("Terminer")
             compose.awaitText("carte-001", substring = true).assertIsDisplayed()
@@ -93,6 +95,32 @@ class MainJourneyTest {
 
             compose.awaitText("Modifier").assertIsDisplayed()
             compose.awaitText("Face 1").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun addsFacesAndTagsThenFiltersTheList() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scanner.result = context.scanOf(front, back)
+            compose.tap("Scanner")
+            compose.tap("Flyer")
+            compose.awaitText("flyer-001 · 2 faces", substring = true)
+            compose.tap("Ajouter un libellé")
+            compose.await(hasSetTextAction()).performTextInput("Salon du bois")
+            compose.tap("Créer « Salon du bois »")
+            compose.tap("Terminé")
+            compose.awaitText("Salon du bois").assertIsDisplayed()
+
+            compose.tap("Voir")
+            compose.await(hasContentDescription("Ajouter une face")).performClick()
+            compose.tap("Prendre une photo")
+            compose.awaitText("Face 4").assertIsDisplayed()
+
+            Espresso.pressBack()
+            compose.tap("Libellés")
+            compose.await(hasText("Salon du bois") and hasAnyAncestor(isDialog())).performClick()
+            compose.tap("Terminé")
+            compose.awaitText("flyer-001", substring = true).assertIsDisplayed()
         }
     }
 

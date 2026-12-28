@@ -170,6 +170,20 @@ interface DraftRepository {
     ): Outcome<Unit, StorageError>
 }
 
+/** Where to search. The constant names are saved: never rename one. */
+enum class SearchScope {
+    /** Also what no other scope holds, such as the number of the document or a SIRET. */
+    EVERYTHING,
+
+    COMPANY,
+
+    /** Phone numbers and e-mail addresses. */
+    CONTACT,
+
+    /** What is written on the images, corrections included, and in the codes. */
+    TEXT,
+}
+
 interface SearchRepository {
     /**
      * Emits the documents that contain every word of [query], newest first, corrections included.
@@ -178,5 +192,6 @@ interface SearchRepository {
     fun search(
         query: String,
         categoryId: Long? = null,
+        scope: SearchScope = SearchScope.EVERYTHING,
     ): Flow<List<DocumentSummary>>
 }

@@ -5,6 +5,7 @@ import com.iscan.core.model.DocumentSummary
 import com.iscan.core.model.DraftRepository
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.SearchRepository
+import com.iscan.core.model.SearchScope
 import com.iscan.core.model.StorageError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ internal class RoomSearchRepository
         override fun search(
             query: String,
             categoryId: Long?,
+            scope: SearchScope,
         ): Flow<List<DocumentSummary>> {
             val expressions = searchExpressions(query)
             val summaries = documents.observeSummaries(categoryId)
@@ -32,13 +34,16 @@ internal class RoomSearchRepository
                 // Only signs, such as « ? »: no word can match.
                 expressions.isEmpty() -> flowOf(emptyList())
 
-                else -> combine(summaries, matches(expressions)) { all, ids -> all.filter { it.id in ids } }
+                else -> combine(summaries, matches(expressions, scope)) { all, ids -> all.filter { it.id in ids } }
             }.distinctUntilChanged().flowOn(Dispatchers.Default)
         }
 
         /** The words can be on different pages, thus in different entries: each is searched on its own. */
-        private fun matches(expressions: List<String>): Flow<Set<Long>> =
-            combine(expressions.map { database.search().observeMatches(it) }) { found ->
+        private fun matches(
+            expressions: List<String>,
+            scope: SearchScope,
+        ): Flow<Set<Long>> =
+            combine(expressions.map { database.search().observeMatches(it, scope) }) { found ->
                 found.map { it.toSet() }.reduce(Set<Long>::intersect)
             }
     }

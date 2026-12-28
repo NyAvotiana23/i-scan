@@ -44,23 +44,6 @@ internal interface DocumentDao {
     )
     suspend fun reference(id: Long): DocumentReferenceRow?
 
-    @Query("SELECT id FROM Document WHERE categoryId = :categoryId")
-    suspend fun idsIn(categoryId: Long): List<Long>
-
-    @Query(
-        """
-        SELECT Document.id, Counter.prefix, Document.number
-        FROM Document JOIN Counter ON Counter.categoryId = Document.categoryId
-        WHERE Document.id IN (:ids)
-            AND (SELECT COUNT(*) FROM Part WHERE Part.documentId = Document.id) > :limit
-        ORDER BY Document.addedAt, Document.id
-        """,
-    )
-    suspend fun longerThan(
-        limit: Int,
-        ids: Collection<Long>,
-    ): List<DocumentReferenceRow>
-
     @Insert
     suspend fun insert(document: DocumentEntity): Long
 

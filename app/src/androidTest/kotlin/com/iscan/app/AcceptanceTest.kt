@@ -179,7 +179,7 @@ class AcceptanceTest {
             assertEquals(PAGES, imagesOf(export("livre", waitForOcr = false)).size)
             watch.cancelAndJoin()
             assertTrue("Memory grew by ${peak - before} bytes", peak - before < MAX_MEMORY_GROWTH_BYTES)
-            // Ends the reading of two hundred pages, which takes minutes on an emulator.
+            // Ends the reading of two hundred pages, which can take minutes.
             documents.delete(setOf(book))
             Unit
         }

@@ -8,6 +8,9 @@ object CategoryRules {
     val MAX_FACES_RANGE = 1..20
     const val DEFAULT_MAX_FACES = 2
 
+    /** Faces that the scanner takes at once. A document has no limit: the scanner can be opened again. */
+    const val FACES_PER_SCAN = 50
+
     val PAGES_PER_SESSION_RANGE = 5..50
     const val DEFAULT_PAGES_PER_SESSION = 20
 

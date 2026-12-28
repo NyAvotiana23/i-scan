@@ -126,7 +126,7 @@
     <string name="export_column_number">Numéro</string>
     <string name="export_column_added_on">Date d’ajout</string>
     <string name="export_column_source">Source</string>
-    <string name="export_column_label">Libellé</string>
+    <string name="export_column_label">Titre</string>
     <string name="export_column_company">Entreprise</string>
     <string name="export_column_part">Face ou page</string>
     <string name="export_column_emails">E-mails</string>

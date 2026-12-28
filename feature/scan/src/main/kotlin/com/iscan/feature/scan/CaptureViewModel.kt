@@ -7,6 +7,7 @@ import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.Document
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.DocumentRepository
+import com.iscan.core.model.DocumentSource
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Organization
 import com.iscan.core.model.Outcome
@@ -76,7 +77,7 @@ internal class CaptureViewModel
         }
 
         fun onScannerOpened() {
-            session.startBatch()
+            session.startBatch(DocumentSource.SCAN)
             session.step = CaptureSession.Step.SCANNING
             mutableState.value = CaptureState.Scanning
         }
@@ -124,14 +125,10 @@ internal class CaptureViewModel
             }
         }
 
-        /** Deletes the images that could not be saved. */
-        fun discardScan() {
-            state.value.pendingBatch?.let { batch -> viewModelScope.launch { recovery.discard(batch) } }
-            leaveScan()
-        }
-
-        /** Images already kept on the phone stay there: the home screen offers to save them. */
-        fun leaveScan() {
+        /** Images already kept on the phone stay there for the home screen, which offers to save them. */
+        fun leaveScan(isDiscarded: Boolean = false) {
+            val batch = state.value.pendingBatch
+            if (isDiscarded && batch != null) viewModelScope.launch { recovery.discard(batch) }
             session.images = emptyList()
             if (session.saved == null) {
                 mutableState.value = CaptureState.Closed
@@ -141,14 +138,30 @@ internal class CaptureViewModel
             }
         }
 
-        /** Opens the scanner again: next document of the same category, or next pages of the same book. */
-        fun scanNext(document: Document) {
+        /** Opens the scanner again: next document of the same category, or more faces or pages of the same one. */
+        fun scanNext(
+            document: Document,
+            isSameDocument: Boolean = document.category.settings.organization == Organization.PAGES,
+        ) {
             following?.cancel()
-            when (document.category.settings.organization) {
-                Organization.FACES -> session.aimAt(ScanTarget.NEW_DOCUMENT, document.category.id)
-                Organization.PAGES -> session.aimAt(ScanTarget.MORE_PARTS, document.id)
+            if (isSameDocument) {
+                session.aimAt(ScanTarget.MORE_PARTS, document.id)
+            } else {
+                session.aimAt(ScanTarget.NEW_DOCUMENT, document.category.id)
             }
             retryPreparation(session.ignoresLowSpace)
+        }
+
+        /** Adds images of the gallery to the same document. */
+        fun importFaces(
+            document: Document,
+            images: List<ImageUri>,
+        ) {
+            following?.cancel()
+            session.aimAt(ScanTarget.MORE_PARTS, document.id)
+            session.startBatch(DocumentSource.IMPORT)
+            session.images = images
+            save()
         }
 
         private suspend fun showSaved() {
@@ -157,13 +170,15 @@ internal class CaptureViewModel
             val document = updates.first()
             // Faces added from the detail screen: go straight back to it.
             val isSingleAddition =
-                session.target == ScanTarget.MORE_PARTS &&
+                !session.wasConfirmed &&
+                    session.target == ScanTarget.MORE_PARTS &&
                     document?.category?.settings?.organization == Organization.FACES &&
                     missing.isEmpty()
             if (document == null || isSingleAddition) {
                 mutableState.value = CaptureState.Closed
                 return
             }
+            session.wasConfirmed = true
             mutableState.value = CaptureState.Saved(document, missing, session.firstPartId)
             // The text is read while the confirmation is shown: its label can then be corrected.
             following?.cancel()
@@ -219,8 +234,8 @@ private suspend fun CaptureSession.saveImages(documents: DocumentRepository): Ou
     val batch = batchId
     val image = images.firstOrNull() ?: return Outcome.Failure(DocumentError.NoImage)
     return when (target) {
-        ScanTarget.NEW_DOCUMENT -> documents.create(id, images, batchId = batch)
-        ScanTarget.MORE_PARTS -> documents.addParts(id, images, batchId = batch)
+        ScanTarget.NEW_DOCUMENT -> documents.create(id, images, source, batch)
+        ScanTarget.MORE_PARTS -> documents.addParts(id, images, source, batch)
         ScanTarget.MORE_IMAGES -> documents.addImage(id, image, batchId = batch).withoutDocument()
         ScanTarget.REPLACE_PART -> documents.replacePart(id, image, batchId = batch).withoutDocument()
     }

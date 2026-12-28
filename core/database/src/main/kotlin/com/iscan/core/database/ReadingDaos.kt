@@ -3,6 +3,7 @@ package com.iscan.core.database
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
+import com.iscan.core.model.SearchScope
 import kotlinx.coroutines.flow.Flow
 
 /** Text of the images of a document, or of one of its parts when `partId` is not null. */
@@ -87,13 +88,16 @@ internal interface SearchDao {
     @Query("DELETE FROM SearchEntry WHERE documentId = :documentId")
     suspend fun deleteAll(documentId: Long)
 
-    /** Emits the documents that contain [expression], in the syntax of FTS4. */
+    /** Emits the documents that contain [expression], in the syntax of FTS4, in the entries of [scope]. */
     @Query(
         """
         SELECT DISTINCT SearchEntry.documentId
         FROM SearchIndex JOIN SearchEntry ON SearchEntry.id = SearchIndex.rowid
-        WHERE SearchIndex MATCH :expression
+        WHERE SearchIndex MATCH :expression AND (:scope = 'EVERYTHING' OR SearchEntry.scope = :scope)
         """,
     )
-    fun observeMatches(expression: String): Flow<List<Long>>
+    fun observeMatches(
+        expression: String,
+        scope: SearchScope,
+    ): Flow<List<Long>>
 }

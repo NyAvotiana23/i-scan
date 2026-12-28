@@ -33,13 +33,14 @@ import com.iscan.core.ui.R as UiR
 /** Faces of a document, or one page of a book: the image, and under it what was read, to consult or to correct. */
 @Composable
 internal fun ViewerScreen(
-    document: Document,
+    viewed: DocumentState.Content,
     /** Where to start; null starts with the first face. */
     firstPartId: Long?,
     isCorrecting: Boolean,
     models: ContentModels,
     actions: ViewerActions,
 ) {
+    val document = viewed.document
     val slides = remember(document) { document.slides() }
     val firstSlide = slides.indexOfFirst { it.part.id == firstPartId }.coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = firstSlide) { slides.size }
@@ -49,14 +50,13 @@ internal fun ViewerScreen(
     val typing = editor?.takeIf { it.target != EditTarget.Label }
 
     LaunchedEffect(current.image.id) { models.content.showImage(current.image.id) }
-    ShowEditedImage(typing?.target, state, slides, pagerState)
+    FollowChanges(document, typing?.target, state, slides, pagerState)
     val onBack = backAction(typing != null, state.lines.selection.isNotEmpty(), models, actions.onBack)
     Scaffold(
         topBar = {
             // In a short window, its room goes to the field: « Annuler » is there to go back.
             if (typing == null || !isShortWindow()) {
-                val own = ViewerActions(onBack, actions.onCorrect, actions.menu)
-                ViewerTopBar(document, current, isCorrecting, models, own)
+                ViewerTopBar(document, current, isCorrecting, models, actions.copy(onBack = onBack))
             }
         },
         bottomBar = {
@@ -70,7 +70,8 @@ internal fun ViewerScreen(
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             tabs = {
                 // The keyboard leaves little room, and another face would not be the one being typed.
-                if (!document.isBook && typing == null) FaceTabs(document, slides, current.part, pagerState)
+                val add = actions.onAddFace.takeUnless { viewed.isAddingFaces }
+                if (!document.isBook && typing == null) FaceBar(document, slides, current.part, pagerState, add)
             },
             image = { SlidePager(document, slides, pagerState, layer.takeIf { typing == null }, it) },
             panel = { ViewerPanel(document, current, isCorrecting, models, it) },
@@ -202,12 +203,7 @@ private fun ViewerBottomBar(
             SelectionBar(
                 lines = state.lines,
                 sheet = state.content?.sheetOf(slide.part.id),
-                onUse = models.content::useSelection,
-                onNewField = { text ->
-                    models.content.clearSelection()
-                    models.editor.open(EditTarget.NewFreeField(slide.part.id), proposed = text)
-                },
-                onClear = models.content::clearSelection,
+                actions = selectionActions(state.lines, slide, models),
             )
         }
 
@@ -228,6 +224,24 @@ private fun ViewerBottomBar(
     }
 }
 
+private fun selectionActions(
+    lines: ImageLines,
+    slide: Slide,
+    models: ContentModels,
+) = SelectionActions(
+    onUse = models.content::useSelection,
+    onNewField = { text ->
+        models.content.clearSelection()
+        models.editor.open(EditTarget.NewFreeField(slide.part.id), proposed = text)
+    },
+    onEdit = {
+        val text = EditTarget.Text(slide.part.id, slide.part.images.indexOf(slide.image))
+        models.editor.open(lines.editTarget(text))
+        models.content.clearSelection()
+    },
+    onClear = models.content::clearSelection,
+)
+
 /** « Back », from the system or from the arrow: ends the typing, then the selection, then leaves. */
 @Composable
 private fun backAction(
@@ -246,6 +260,18 @@ private fun backAction(
     return onBack
 }
 
+@Composable
+private fun FollowChanges(
+    document: Document,
+    target: EditTarget?,
+    state: ContentState,
+    slides: List<Slide>,
+    pagerState: PagerState,
+) {
+    if (!document.isBook) ShowNewFace(document, slides, pagerState)
+    ShowEditedImage(target, state, slides, pagerState)
+}
+
 /** An interrupted edit can be about another face than the one on screen. */
 @Composable
 private fun ShowEditedImage(
@@ -257,8 +283,14 @@ private fun ShowEditedImage(
     LaunchedEffect(target) {
         val current = slides.getOrNull(pagerState.currentPage)
         val index =
-            if (target is EditTarget.Text) {
-                slides.indexOfFirst { it.image.id == state.content?.imageOf(target)?.imageId }
+            if (target?.text != null) {
+                slides.indexOfFirst {
+                    it.image.id ==
+                        target.text
+                            ?.let { text ->
+                                state.content?.imageOf(text)
+                            }?.imageId
+                }
             } else {
                 val partId = target?.let { state.content?.partIdOf(it) }
                 if (partId == current?.part?.id) -1 else slides.indexOfFirst { it.part.id == partId }

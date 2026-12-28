@@ -47,7 +47,7 @@ class CategoryRepositoryTest {
                 listOf(Organization.FACES, Organization.FACES, Organization.PAGES),
                 all.map { it.settings.organization },
             )
-            assertEquals(listOf(2, 2, 20), all.map { it.settings.scanLimit })
+            assertEquals(listOf(50, 50, 20), all.map { it.settings.scanLimit })
             assertTrue(all.all { it.isBuiltIn && !it.isHidden && !it.isIdentityFrozen })
         }
 
@@ -112,20 +112,12 @@ class CategoryRepositoryTest {
         }
 
     @Test
-    fun theFaceLimitCannotGoBelowAnExistingDocument() =
+    fun theUsualNumberOfFacesCanGoBelowAnExistingDocument() =
         runTest {
             val flyer = db.category("flyer")
-            assertEquals(Outcome.Success(Unit), db.categories.update(flyer.id, flyer.settings.copy(maxFaces = 6)))
-            db.scan(flyer.id, "a", "b")
-            val long = db.scan(flyer.id, "a", "b", "c", "d")
+            db.scan(flyer.id, "a", "b", "c", "d")
 
-            val refused = db.categories.update(flyer.id, flyer.settings.copy(maxFaces = 3))
-
-            val error = (refused as Outcome.Failure).error as CategoryError.FaceLimitExceeded
-            assertEquals(3, error.limit)
-            assertEquals(listOf(long.id to "flyer-002"), error.documents.map { it.id to it.code })
-            assertEquals(6, db.category("flyer").settings.maxFaces)
-            assertEquals(Outcome.Success(Unit), db.categories.update(flyer.id, flyer.settings.copy(maxFaces = 4)))
+            assertEquals(Outcome.Success(Unit), db.categories.update(flyer.id, flyer.settings.copy(maxFaces = 1)))
         }
 
     @Test

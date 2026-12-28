@@ -9,9 +9,11 @@ import com.iscan.core.model.ExportContent
 import com.iscan.core.model.ImportResult
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.OcrStatus
+import com.iscan.core.model.OcrTask
 import com.iscan.core.model.PresetOptions
 import com.iscan.core.model.PromptDefaults
 import com.iscan.core.model.SavedScan
+import com.iscan.core.model.SearchScope
 import com.iscan.core.model.StoredImport
 import com.iscan.core.model.documentCode
 import kotlinx.coroutines.flow.first
@@ -66,7 +68,7 @@ class MigrationTest {
                     .observeSummaries(null)
                     .first()
                     .single()
-            val found = database.search().observeMatches("\"flyer 007*\"").first()
+            val found = database.search().observeMatches("\"flyer 007*\"", SearchScope.EVERYTHING).first()
             val waiting = database.ocrTasks().nextToRead()
             val saved = database.savedBatches().find("batch")?.toModel()
             database.close()
@@ -131,7 +133,7 @@ class MigrationTest {
 
             val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
             val image = checkNotNull(database.images().find(5))
-            val found = database.search().observeMatches("\"salon*\"").first()
+            val found = database.search().observeMatches("\"salon*\"", SearchScope.EVERYTHING).first()
             database.imports().insert(ImportBatchEntity("import", ImportState.RUNNING, "plan"))
             database.imports().insert(ImportedDocumentEntity("import-0", "import"))
             val import =
@@ -188,6 +190,47 @@ class MigrationTest {
             assertEquals(listOf(ImportResult("import-0", null)), import.results)
         }
 
+    /** Tags can be given, and what was read in version 4 is searched again to be divided by scope. */
+    @Test
+    fun aLibraryOfTheFourthVersionReceivesTheTagsAndANewIndex() =
+        runTest {
+            helper.createDatabase(4).apply {
+                execSQL(
+                    "INSERT INTO Category VALUES " +
+                        "(1, 'Livre', 'livre', 'BOOK', 'PAGES', 2, '', 50, 'MAXIMUM', 1, 0, 2)",
+                )
+                execSQL("INSERT INTO Counter VALUES (1, 'livre', 'livres', 1)")
+                execSQL(
+                    "INSERT INTO Document VALUES (4, 1, 1, 'Salon', 1796477550000, 'Europe/Paris', 'SCAN', 'Salon')",
+                )
+                execSQL("INSERT INTO Part VALUES (6, 4, 1)")
+                execSQL(
+                    "INSERT INTO ScanImage VALUES (5, 6, 1, 'a.jpg', 2100, 2970, 'SCAN', 'DONE', 0, 1, 0, 0, " +
+                        "NULL, NULL, NULL)",
+                )
+                execSQL("INSERT INTO OcrResult VALUES (5, 'Salon', 'test', 1796477550000)")
+                execSQL("INSERT INTO SearchEntry VALUES (1, 4, 6, 'livre-001 salon')")
+                execSQL("INSERT INTO SearchIndex(SearchIndex) VALUES('rebuild')")
+                close()
+            }
+
+            val database = openDatabase(instrumentation.targetContext, MIGRATED_DATABASE)
+            val before = database.search().observeMatches("\"salon*\"", SearchScope.EVERYTHING).first()
+            val tasks = RoomOcrTaskStore(database, RulesProvider(database, FakeSettings()))
+            val task = tasks.next()
+            tasks.extract(imageId = 5)
+            val after = database.search().observeMatches("\"salon*\"", SearchScope.TEXT).first()
+            val tags = RoomTagRepository(database)
+            val tag = tags.create("Clients").value()
+            tags.assign(setOf(4), tag, isAssigned = true).value()
+            val assignments = tags.observeAssignments().first()
+            database.close()
+            assertEquals(listOf(4L), before)
+            assertEquals(OcrTask.Extract(5), task)
+            assertEquals(listOf(4L), after)
+            assertEquals(mapOf(4L to setOf(tag)), assignments)
+        }
+
     /** The provided prompt is there, and the new tables accept a choice of the user. */
     private suspend fun IScanDatabase.checkExports(categoryId: Long) {
         val prompts = RoomPromptRepository(this, instrumentation.targetContext)
@@ -233,11 +276,11 @@ class MigrationTest {
     private suspend fun IScanDatabase.readSearchAndDelete(imageId: Long) {
         RoomOcrTaskStore(this, RulesProvider(this, FakeSettings()))
             .saveReading(imageId, recognized("Salon du bois\n01 23 45 67 89"), codes = emptyList())
-        assertEquals(listOf(4L), search().observeMatches("\"bois*\"").first())
+        assertEquals(listOf(4L), search().observeMatches("\"bois*\"", SearchScope.EVERYTHING).first())
 
         documents().delete(setOf(4))
 
-        assertEquals(emptyList<Long>(), search().observeMatches("\"bois*\"").first())
-        assertEquals(emptyList<Long>(), search().observeMatches("\"livre 001*\"").first())
+        assertEquals(emptyList<Long>(), search().observeMatches("\"bois*\"", SearchScope.EVERYTHING).first())
+        assertEquals(emptyList<Long>(), search().observeMatches("\"livre 001*\"", SearchScope.EVERYTHING).first())
     }
 }

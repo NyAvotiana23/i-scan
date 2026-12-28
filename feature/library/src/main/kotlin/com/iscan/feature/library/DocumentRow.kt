@@ -41,9 +41,10 @@ private val THUMBNAIL_SIZE = 64.dp
 @Composable
 internal fun DocumentRow(
     document: DocumentSummary,
+    tags: List<String>,
     isSelected: Boolean,
-    isSelecting: Boolean,
-    onOpen: (Long) -> Unit,
+    /** Null while selecting: a tap then selects. */
+    onOpen: ((Long) -> Unit)?,
     onToggle: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -56,15 +57,15 @@ internal fun DocumentRow(
                 .fillMaxWidth()
                 .background(background)
                 .combinedClickable(
-                    onClickLabel = if (isSelecting) toggleLabel else stringResource(R.string.library_open),
+                    onClickLabel = if (onOpen == null) toggleLabel else stringResource(R.string.library_open),
                     role = Role.Button,
                     onLongClickLabel = toggleLabel,
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onToggle(document.id)
                     },
-                    onClick = { if (isSelecting) onToggle(document.id) else onOpen(document.id) },
-                ).semantics { if (isSelecting) selected = isSelected }
+                    onClick = { (onOpen ?: onToggle)(document.id) },
+                ).semantics { if (onOpen == null) selected = isSelected }
                 .heightIn(min = 80.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -74,13 +75,14 @@ internal fun DocumentRow(
             Thumbnail(document.thumbnail, Modifier.size(THUMBNAIL_SIZE))
             if (isSelected) SelectedMark(Modifier.align(Alignment.BottomEnd))
         }
-        DocumentTexts(document, Modifier.weight(1f))
+        DocumentTexts(document, tags, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun DocumentTexts(
     document: DocumentSummary,
+    tags: List<String>,
     modifier: Modifier = Modifier,
 ) {
     val date = remember(document.addedAt) { formatDate(document.addedAt) }
@@ -99,6 +101,7 @@ private fun DocumentTexts(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (tags.isNotEmpty()) TagNames(tags)
         // Without a label, the title already gives the state.
         if (document.label != null && document.ocrStatus != OcrStatus.DONE) {
             Text(
@@ -110,6 +113,24 @@ private fun DocumentTexts(
                     },
             )
         }
+    }
+}
+
+@Composable
+private fun TagNames(names: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(UiR.drawable.ui_label),
+            contentDescription = stringResource(UiR.string.ui_tags),
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = names.joinToString(),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

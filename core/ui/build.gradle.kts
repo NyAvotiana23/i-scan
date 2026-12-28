@@ -1,6 +1,8 @@
 plugins {
     id("iscan.android.library")
     id("iscan.android.compose")
+    // Tags are chosen from several screens, with the same view model.
+    id("iscan.hilt")
 }
 
 android {
@@ -14,6 +16,8 @@ dependencies {
     // Categories, documents and errors are part of the component signatures.
     api(project(":core:model"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.hilt.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
 
     // The Compose compiler also runs on the fixtures and needs its runtime.

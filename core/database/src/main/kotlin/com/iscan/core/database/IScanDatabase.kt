@@ -34,6 +34,8 @@ import androidx.room3.migration.Migration
         CategoryPromptEntity::class,
         ExportPresetEntity::class,
         PresetCategoryEntity::class,
+        TagEntity::class,
+        DocumentTagEntity::class,
     ],
     version = IScanDatabase.VERSION,
     autoMigrations = [
@@ -42,6 +44,8 @@ import androidx.room3.migration.Migration
         AutoMigration(from = 2, to = 3),
         // Prompts and presets of the exports. ProvidedPrompt fills the first table.
         AutoMigration(from = 3, to = 4),
+        // Tags, and the search in one kind of information.
+        AutoMigration(from = 4, to = 5, spec = AddTags::class),
     ],
 )
 @Suppress("TooManyFunctions") // One accessor per group of queries: it holds no logic.
@@ -84,8 +88,10 @@ internal abstract class IScanDatabase : RoomDatabase() {
 
     abstract fun presets(): ExportPresetDao
 
+    abstract fun tags(): TagDao
+
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val FILE_NAME = "i-scan.db"
         val MIGRATIONS = emptyList<Migration>()
     }

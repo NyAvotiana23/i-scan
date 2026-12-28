@@ -3,8 +3,8 @@
     <string name="library_title">Documents</string>
     <string name="library_empty_title">Aucun document</string>
     <string name="library_empty_message">Vos cartes de visite, flyers et livres de salon apparaîtront ici. Appuyez sur Scanner pour commencer.</string>
-    <string name="library_empty_filter_title">Rien dans cette catégorie</string>
-    <string name="library_empty_filter_message">Choisissez une autre catégorie en haut de l’écran.</string>
+    <string name="library_empty_filter_title">Rien avec ces filtres</string>
+    <string name="library_empty_filter_message">Changez les filtres en haut de l’écran, ou appuyez sur Tous.</string>
     <string name="library_scan">Scanner</string>
     <string name="library_import">Importer</string>
     <string name="library_export">Exporter</string>
@@ -14,8 +14,15 @@
     <string name="library_search_clear">Effacer la recherche</string>
     <string name="library_no_result_title">Aucun résultat</string>
     <string name="library_no_result_message">Vérifiez l’orthographe, ou essayez avec moins de mots. Un document en attente de lecture n’apparaît pas encore.</string>
-    <string name="library_no_result_filtered">La recherche se limite à la catégorie choisie. Appuyez sur Tous pour chercher partout.</string>
+    <string name="library_no_result_filtered">La recherche se limite aux filtres choisis. Appuyez sur Tous pour les retirer.</string>
+    <string name="library_no_result_scope">La recherche se limite à une partie des informations. Appuyez sur Partout pour l’étendre.</string>
+    <string name="library_scope_everything">Partout</string>
+    <string name="library_scope_company">Entreprise</string>
+    <string name="library_scope_contact">Téléphone, e-mail</string>
+    <string name="library_scope_text">Texte</string>
     <string name="library_filter_all">Tous</string>
+    <string name="library_filter_tags">Filtrer par libellé</string>
+    <string name="library_filter_tags_help">Un libellé affiche aussi ce qui est rangé dans ses sous-libellés. Avec plusieurs, seuls les documents qui les ont tous restent.</string>
     <string name="library_open">Ouvrir</string>
     <string name="library_select">Sélectionner</string>
     <string name="library_unselect">Désélectionner</string>

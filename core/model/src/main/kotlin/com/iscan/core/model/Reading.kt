@@ -19,6 +19,19 @@ data class TextLine(
     val box: RelativeBox,
 )
 
+/**
+ * Text of each line of [original], as corrected in [corrected].
+ *
+ * Null once the user has added or removed lines: nothing tells any more which one is where on the image.
+ */
+fun correctedLines(
+    original: String,
+    corrected: String?,
+): List<String>? {
+    val lines = original.split('\n')
+    return if (corrected == null) lines else corrected.split('\n').takeIf { it.size == lines.size }
+}
+
 /** What the text engine found on one image. */
 data class RecognizedText(
     /** In reading order. Empty when the image has no text. */

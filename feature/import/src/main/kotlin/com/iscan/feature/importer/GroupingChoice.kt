@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.iscan.core.importer.Grouping
 import com.iscan.core.importer.GroupingError
+import com.iscan.core.importer.WHOLE_PDF
 import com.iscan.core.model.CategorySettings
 import com.iscan.core.model.Organization
 import com.iscan.core.ui.HelpText
@@ -36,6 +38,9 @@ import kotlinx.serialization.json.Json
 import com.iscan.core.ui.R as UiR
 
 private const val MIN_IMAGES = 2
+
+/** Enough for a leaflet. A larger document is made with « tout », or by joining documents in the preview. */
+private const val MAX_IMAGE_CHIPS = 8
 
 private val GROUPING_SAVER =
     Saver<Grouping, String>({ Json.encodeToString(it) }, { Json.decodeFromString<Grouping>(it) })
@@ -60,7 +65,9 @@ internal fun GroupingDialog(
                 GroupingOptions(grouping, settings, onSelect = { grouping = it })
                 if (hasLongPdf && grouping != Grouping.AllInOneDocument) {
                     HelpText(stringResource(R.string.import_pdf_pages_label), Modifier.padding(top = 8.dp))
-                    NumberChips(1..settings.maxFaces, pdfPages, onSelect = { pdfPages = it })
+                    NumberChips(1..settings.maxFaces, pdfPages, onSelect = { pdfPages = it }) {
+                        WholePdfChip(pdfPages == WHOLE_PDF) { pdfPages = WHOLE_PDF }
+                    }
                 }
                 if (draft.isEdited) {
                     Text(
@@ -90,8 +97,8 @@ private fun GroupingOptions(
         isSelected = selected == Grouping.OneFilePerDocument,
         onSelect = { onSelect(Grouping.OneFilePerDocument) },
     )
-    // Only faces have a limit to choose a number from; pages follow each other in one document.
-    if (settings.organization == Organization.FACES && settings.maxFaces >= MIN_IMAGES) {
+    // Pages follow each other in one document.
+    if (settings.organization == Organization.FACES) {
         val count = (selected as? Grouping.ImagesPerDocument)?.count
         RadioRow(
             title = stringResource(R.string.import_group_images),
@@ -99,8 +106,12 @@ private fun GroupingOptions(
             isSelected = count != null,
             onSelect = { onSelect(Grouping.ImagesPerDocument(count ?: MIN_IMAGES)) },
         )
-        if (count != null && settings.maxFaces > MIN_IMAGES) {
-            NumberChips(MIN_IMAGES..settings.maxFaces, count) { onSelect(Grouping.ImagesPerDocument(it)) }
+        if (count != null) {
+            NumberChips(
+                MIN_IMAGES..maxOf(settings.maxFaces, MAX_IMAGE_CHIPS),
+                count,
+                onSelect = { onSelect(Grouping.ImagesPerDocument(it)) },
+            )
         }
     }
     RadioRow(
@@ -116,6 +127,7 @@ private fun NumberChips(
     range: IntRange,
     selected: Int?,
     onSelect: (Int) -> Unit,
+    extra: @Composable () -> Unit = {},
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         range.forEach { number ->
@@ -126,7 +138,21 @@ private fun NumberChips(
                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             )
         }
+        extra()
     }
+}
+
+@Composable
+private fun WholePdfChip(
+    isSelected: Boolean,
+    onSelect: () -> Unit,
+) {
+    FilterChip(
+        selected = isSelected,
+        onClick = onSelect,
+        label = { Text(stringResource(R.string.import_pdf_whole)) },
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
 }
 
 /** Why there is no preview, with the question to answer when there is one. */
@@ -139,15 +165,6 @@ internal fun GroupingProblem(
     when (error) {
         is GroupingError.PdfSplitRequired -> {
             SplitQuestion(error, onSplit, modifier)
-        }
-
-        is GroupingError.FaceLimitExceeded -> {
-            MessageState(
-                icon = UiR.drawable.ui_error,
-                title = stringResource(R.string.import_too_many_title),
-                message = pluralStringResource(R.plurals.import_too_many, error.limit, error.limit, error.count),
-                modifier = modifier,
-            )
         }
 
         // The choices offered stay in the allowed range: only a category changed meanwhile leads here.
@@ -182,6 +199,8 @@ private fun SplitQuestion(
             Text(pluralStringResource(R.plurals.import_split_file, file.pageCount, file.name, file.pageCount))
         }
         HelpText(pluralStringResource(R.plurals.import_split_message, limit, limit))
-        NumberChips(error.allowed, selected = null, onSelect = onSplit)
+        NumberChips(error.allowed, selected = null, onSelect = onSplit) {
+            WholePdfChip(isSelected = false) { onSplit(WHOLE_PDF) }
+        }
     }
 }

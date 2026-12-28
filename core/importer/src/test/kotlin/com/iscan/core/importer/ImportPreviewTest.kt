@@ -43,22 +43,22 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `documents can be merged within the face limit`() {
+    fun `documents can be merged beyond the usual number of faces`() {
         val singles = groupFiles(files, faces(), Grouping.OneFilePerDocument).value()
 
         assertEquals(
             listOf(listOf("a"), listOf("b", "d"), listOf("c"), listOf("e")),
-            singles.merge(setOf(3, 1)).value().names,
+            singles.merge(setOf(3, 1)).names,
         )
-        assertEquals(GroupingError.FaceLimitExceeded(limit = 2, count = 3), preview.merge(setOf(0, 2)).error())
-        assertEquals(preview, preview.merge(setOf(1)).value())
+        assertEquals(listOf(listOf("a", "b", "e"), listOf("c", "d")), preview.merge(setOf(0, 2)).names)
+        assertEquals(preview, preview.merge(setOf(1)))
     }
 
     @Test
     fun `merging has no limit in a category with pages`() {
         val singles = groupFiles(files, pages, Grouping.OneFilePerDocument).value()
 
-        assertEquals(listOf(listOf("a", "b", "c", "d", "e")), singles.merge((0..4).toSet()).value().names)
+        assertEquals(listOf(listOf("a", "b", "c", "d", "e")), singles.merge((0..4).toSet()).names)
     }
 
     @Test

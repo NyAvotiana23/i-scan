@@ -39,7 +39,7 @@ class ScreenRecorder(
         check(name, picture)
     }
 
-    /** All the problems of a tour at once: each run on an emulator is long. */
+    /** All the problems of a tour at once: each run is long. */
     fun assertAccessible() {
         File(folder, "$look-accessibilite.txt").writeText(problems.joinToString("\n"))
         val errors =

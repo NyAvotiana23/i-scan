@@ -8,8 +8,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import com.iscan.feature.category.CategoryEditRoute
 import com.iscan.feature.category.CategoryListRoute
+import com.iscan.feature.category.TagListRoute
 import com.iscan.feature.category.categoryEditScreen
 import com.iscan.feature.category.categoryListScreen
+import com.iscan.feature.category.tagListScreen
 import com.iscan.feature.document.CorrectionRoute
 import com.iscan.feature.document.DocumentRoute
 import com.iscan.feature.document.DocumentScans
@@ -51,6 +53,7 @@ fun IScanNavHost() {
                     onImport = { open(ImportRoute) },
                     onExport = { open(ExportRoute(it.toLongArray())) },
                     onCategories = { open(CategoryListRoute) },
+                    onTags = { open(TagListRoute) },
                     onSettings = { open(SettingsRoute) },
                 ),
         )
@@ -84,6 +87,7 @@ private fun NavGraphBuilder.managementScreens(
         onCategory = { onOpen(CategoryEditRoute(it)) },
         onNewCategory = { onOpen(CategoryEditRoute()) },
     )
+    tagListScreen(onBack)
     categoryEditScreen(onBack = { navController.popBackStack<CategoryEditRoute>(inclusive = true) })
     settingsScreens(
         onBack = onBack,

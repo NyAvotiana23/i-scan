@@ -32,8 +32,9 @@ import com.iscan.core.ui.SectionTitle
 import com.iscan.core.ui.R as UiR
 
 /**
- * Text of the image. The lines read by the engine are always there, even once the text is corrected:
- * each can be chosen, which is also how TalkBack reaches the lines of the image.
+ * Text of the image, line by line: each can be chosen, which is also how TalkBack reaches the lines of the image.
+ *
+ * Once the user has added or removed lines, the corrected text comes first and the lines are those of the engine.
  */
 internal fun LazyListScope.textItems(
     state: PanelState,
@@ -42,7 +43,7 @@ internal fun LazyListScope.textItems(
     val image = state.image
     item(key = "text") { TextHeader(state, actions) }
     if (image.correctedText != null) {
-        item(key = "corrected") { CorrectedText(image, actions) }
+        item(key = "corrected") { CorrectedText(image, isApart = !state.lines.isEditable, actions) }
     }
     if (state.lines.lines.isNotEmpty()) {
         item(key = "lines-help") {
@@ -53,7 +54,8 @@ internal fun LazyListScope.textItems(
         }
     }
     items(state.lines.lines, key = { "line-${it.block}-${it.line}" }) { line ->
-        LineRow(line, state.lines.isSelected(line)) { state.lines.refOf(line)?.let(actions.toggle) }
+        val isManual = state.lines.refOf(line) in state.lines.manual
+        LineRow(line, state.lines.isSelected(line), isManual) { state.lines.refOf(line)?.let(actions.toggle) }
     }
     if (!image.isWaiting) {
         item(key = "rerun") {
@@ -95,11 +97,15 @@ private fun TextHeader(
 @Composable
 private fun CorrectedText(
     image: ImageContent,
+    /** The lines below are not the corrected ones. */
+    isApart: Boolean,
     actions: ContentActions,
 ) {
     Column {
-        SelectionContainer(Modifier.padding(horizontal = PANEL_PADDING)) {
-            Text(image.text.ifBlank { stringResource(R.string.document_text_empty) })
+        if (isApart) {
+            SelectionContainer(Modifier.padding(horizontal = PANEL_PADDING)) {
+                Text(image.text.ifBlank { stringResource(R.string.document_text_empty) })
+            }
         }
         if (image.needsReview) {
             Column(Modifier.padding(start = PANEL_PADDING, end = 4.dp)) {
@@ -116,10 +122,12 @@ private fun CorrectedText(
                 actions.correct(Correction.RestoreText(image.imageId))
             }
         }
-        SectionTitle(
-            text = stringResource(R.string.document_text_original),
-            modifier = Modifier.padding(horizontal = PANEL_PADDING, vertical = 8.dp),
-        )
+        if (isApart) {
+            SectionTitle(
+                text = stringResource(R.string.document_text_original),
+                modifier = Modifier.padding(horizontal = PANEL_PADDING, vertical = 8.dp),
+            )
+        }
     }
 }
 
@@ -136,6 +144,7 @@ private fun PanelButton(
 private fun LineRow(
     line: TextLine,
     isSelected: Boolean,
+    isManual: Boolean,
     onToggle: () -> Unit,
 ) {
     val background = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
@@ -149,7 +158,14 @@ private fun LineRow(
                 .padding(horizontal = PANEL_PADDING, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(line.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = line.text.ifBlank { stringResource(R.string.document_text_empty) },
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (isManual) ManualMark()
+        }
         if (isSelected) Icon(painterResource(UiR.drawable.ui_check), contentDescription = null)
     }
 }

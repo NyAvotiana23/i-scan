@@ -2,15 +2,10 @@ package com.iscan.feature.library
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,8 +24,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import com.iscan.core.model.Category
 import com.iscan.core.ui.ActionIcon
 import com.iscan.core.ui.R as UiR
 
@@ -60,6 +53,10 @@ internal fun LibraryTopBar(links: LibraryLinks) {
                         isMenuOpen = false
                         links.onCategories()
                     }
+                    LibraryMenuItem(UiR.drawable.ui_label, UiR.string.ui_tags) {
+                        isMenuOpen = false
+                        links.onTags()
+                    }
                     LibraryMenuItem(UiR.drawable.ui_settings, R.string.library_settings) {
                         isMenuOpen = false
                         links.onSettings()
@@ -88,52 +85,37 @@ private fun LibraryMenuItem(
 internal fun SelectionTopBar(
     count: Int,
     onClose: () -> Unit,
-    onExport: () -> Unit,
-    onMove: () -> Unit,
-    onDelete: () -> Unit,
+    actions: @Composable () -> Unit,
 ) {
     TopAppBar(
         title = {
             Text(
                 text = pluralStringResource(R.plurals.library_selected, count, count),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                // Smaller than the other titles: four actions share the bar with it.
+                style = MaterialTheme.typography.titleMedium,
             )
         },
         navigationIcon = {
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.library_clear_selection), onClose)
         },
-        actions = {
-            ActionIcon(UiR.drawable.ui_file_export, stringResource(R.string.library_export), onExport)
-            ActionIcon(UiR.drawable.ui_drive_file_move, stringResource(UiR.string.ui_change_category), onMove)
-            ActionIcon(UiR.drawable.ui_delete, stringResource(UiR.string.ui_delete), onDelete)
-        },
+        actions = { actions() },
         colors =
             TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
     )
 }
 
 @Composable
-internal fun CategoryFilters(
-    categories: List<Category>,
-    selected: Long?,
-    onSelect: (Long?) -> Unit,
-) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item { Filter(stringResource(R.string.library_filter_all), selected == null) { onSelect(null) } }
-        items(categories, key = { it.id }) { category ->
-            Filter(category.settings.name, selected == category.id) { onSelect(category.id) }
-        }
-    }
-}
-
-@Composable
-private fun Filter(
-    text: String,
-    isSelected: Boolean,
+internal fun SelectionAction(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
     onClick: () -> Unit,
-) {
-    FilterChip(selected = isSelected, onClick = onClick, label = { Text(text) })
+) = ActionIcon(icon, stringResource(label), onClick)
+
+/** Actions that ask something first. */
+@Composable
+internal fun SelectionActions(onChoose: (LibraryDialog) -> Unit) {
+    SelectionAction(UiR.drawable.ui_label, UiR.string.ui_tags) { onChoose(LibraryDialog.TAGS) }
+    SelectionAction(UiR.drawable.ui_drive_file_move, UiR.string.ui_change_category) { onChoose(LibraryDialog.MOVE) }
+    SelectionAction(UiR.drawable.ui_delete, UiR.string.ui_delete) { onChoose(LibraryDialog.DELETE) }
 }

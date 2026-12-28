@@ -36,6 +36,10 @@ internal data class ImageLines(
     val imageId: Long? = null,
     val lines: List<TextLine> = emptyList(),
     val selection: Set<LineRef> = emptySet(),
+    /** Each line has its corrected text, and can be corrected alone. */
+    val isEditable: Boolean = false,
+    /** Lines whose text was typed by the user. */
+    val manual: Set<LineRef> = emptySet(),
 ) {
     /** Chosen text, in reading order. */
     val selectedText: String
@@ -44,6 +48,32 @@ internal data class ImageLines(
     fun isSelected(line: TextLine): Boolean = refOf(line) in selection
 
     fun refOf(line: TextLine): LineRef? = imageId?.let { LineRef(it, line.block, line.line) }
+
+    /** What « Modifier » opens: the chosen line, or the whole [text] when there are several. */
+    fun editTarget(text: EditTarget.Text): EditTarget {
+        val index = lines.indexOfFirst(::isSelected)
+        return if (isEditable && selection.size == 1 && index >= 0) EditTarget.Line(text, index) else text
+    }
+
+    /** The same lines with the corrections of the user. */
+    fun corrected(content: DocumentContent?): ImageLines {
+        val image = content?.images?.firstOrNull { it.imageId == imageId }
+        // Lines and text come from two flows: during a new reading, they can be about different texts.
+        val texts = image?.lineTexts?.takeIf { it.size == lines.size } ?: return this
+        val original = image.originalText.orEmpty().split('\n')
+        return copy(
+            lines = lines.mapIndexed { index, line -> line.copy(text = texts[index]) },
+            isEditable = true,
+            manual =
+                lines
+                    .filterIndexed {
+                        index,
+                        _,
+                        ->
+                        texts[index] != original[index]
+                    }.mapNotNullTo(HashSet(), ::refOf),
+        )
+    }
 }
 
 internal data class ContentState(
@@ -82,7 +112,7 @@ internal class ContentViewModel
 
         val state: StateFlow<ContentState> =
             combine(contents.observe(documentId), shownLines, selection) { content, lines, selected ->
-                ContentState(content, lines.copy(selection = selected))
+                ContentState(content, lines.corrected(content).copy(selection = selected))
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), ContentState())
 
         /** After a new reading, a chosen line could designate another text. */

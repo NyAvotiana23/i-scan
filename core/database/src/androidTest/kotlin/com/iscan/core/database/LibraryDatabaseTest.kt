@@ -11,6 +11,7 @@ import com.iscan.core.model.CustomFieldDefinition
 import com.iscan.core.model.FieldRef
 import com.iscan.core.model.ImportState
 import com.iscan.core.model.Outcome
+import com.iscan.core.model.SearchScope
 import com.iscan.core.model.errorOrNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -144,7 +145,7 @@ class LibraryDatabaseTest {
                     1,
                     restored
                         .search()
-                        .observeMatches("\"martin*\"")
+                        .observeMatches("\"martin*\"", SearchScope.EVERYTHING)
                         .first()
                         .size,
                 )

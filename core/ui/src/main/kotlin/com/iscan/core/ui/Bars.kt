@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,6 +83,11 @@ fun ActionIcon(
         Icon(painterResource(icon), contentDescription = description)
     }
 }
+
+/** Closes a sheet with TalkBack too. The one of Material is only 32 dp wide. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetHandle() = BottomSheetDefaults.DragHandle(Modifier.padding(horizontal = 8.dp))
 
 private const val MAX_SHARE = 0.5f
 private val SHORT_WINDOW = 480.dp

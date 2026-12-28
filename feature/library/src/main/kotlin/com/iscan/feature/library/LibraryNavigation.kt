@@ -18,6 +18,7 @@ class LibraryLinks(
     /** Exports the given documents, or lets the user choose when the set is empty. */
     val onExport: (Set<Long>) -> Unit,
     val onCategories: () -> Unit,
+    val onTags: () -> Unit,
     val onSettings: () -> Unit,
 )
 

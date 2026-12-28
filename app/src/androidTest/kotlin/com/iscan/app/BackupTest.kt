@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * The backup with WorkManager, the real files and the real database, up to the confirmation.
  *
- * The replacement itself closes the application: `SelfCheck` does it in the minified version.
+ * The replacement itself closes the application: it is not tested here.
  */
 @HiltAndroidTest
 class BackupTest {
