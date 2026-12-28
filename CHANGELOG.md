@@ -4,6 +4,19 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.0.1]
+
+Version de vérification : i-Scan fonctionne exactement comme la 1.0.0, et tes documents restent en place.
+
+### Vérifié
+
+- L'APK publié de la 1.0.0 a été essayé de bout en bout sur un émulateur Android 15 avec Google Play : scanner de Google, import d'images et de PDF, lecture du texte, recherche, correction, export ZIP, puis sauvegarde et restauration après une réinstallation.
+- Un scan est bien enregistré quand Android ferme i-Scan derrière le scanner, et un import interrompu par un arrêt brutal reprend sans document en double.
+
+### Corrigé
+
+- Les contrôles automatiques du projet n'échouent plus à cause de l'émulateur : l'écran d'accueil d'Android ne prend plus la place de l'application, et les mesures attendent la base de données.
+
 ## [1.0.0]
 
 i-Scan sauvegarde et restaure toute ta bibliothèque, et devient plus confortable en paysage et avec TalkBack.
