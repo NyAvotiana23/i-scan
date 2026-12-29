@@ -1,9 +1,13 @@
 package com.iscan.feature.scan
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +36,27 @@ internal fun CategoryPanelScreen(
     viewModel: CategoryPanelViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
-    CategoryPanel(categories, onBack, onCategory, onNewCategory, onImport)
+    val isPhoto by viewModel.isPhoto.collectAsStateWithLifecycle()
+    CategoryPanel(categories, onBack, onCategory, onNewCategory, onImport) { ModeChoice(isPhoto, viewModel::setPhoto) }
+}
+
+/** The scanner finds the edges by itself; the free photo keeps the whole picture, to crop afterwards. */
+@Composable
+private fun ModeChoice(
+    isPhoto: Boolean,
+    onChoose: (Boolean) -> Unit,
+) {
+    SingleChoiceSegmentedButtonRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        listOf(false to R.string.scan_mode_scanner, true to R.string.scan_mode_photo).forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = isPhoto == value,
+                onClick = { onChoose(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+            ) { Text(stringResource(label)) }
+        }
+    }
 }
 
 @Composable
@@ -42,6 +66,7 @@ private fun CategoryPanel(
     onCategory: (Long) -> Unit,
     onNewCategory: () -> Unit,
     onImport: () -> Unit,
+    header: @Composable () -> Unit,
 ) {
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.scan_choose_title), onBack) },
@@ -56,22 +81,24 @@ private fun CategoryPanel(
             }
         },
     ) { padding ->
-        when {
-            categories == null -> {
-                LoadingState(Modifier.padding(padding))
-            }
+        Column(Modifier.padding(padding)) {
+            header()
+            when {
+                categories == null -> {
+                    LoadingState()
+                }
 
-            categories.isEmpty() -> {
-                MessageState(
-                    icon = UiR.drawable.ui_category,
-                    title = stringResource(R.string.scan_no_category_title),
-                    message = stringResource(R.string.scan_no_category_message),
-                    modifier = Modifier.padding(padding),
-                )
-            }
+                categories.isEmpty() -> {
+                    MessageState(
+                        icon = UiR.drawable.ui_category,
+                        title = stringResource(R.string.scan_no_category_title),
+                        message = stringResource(R.string.scan_no_category_message),
+                    )
+                }
 
-            else -> {
-                CategoryGrid(categories, onCategory, onNewCategory, Modifier.padding(padding))
+                else -> {
+                    CategoryGrid(categories, onCategory, onNewCategory)
+                }
             }
         }
     }

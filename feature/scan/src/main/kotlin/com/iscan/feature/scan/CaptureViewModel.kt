@@ -40,8 +40,9 @@ internal class CaptureViewModel
         private val documents: DocumentRepository,
         private val storage: StorageMonitor,
         private val recovery: ScanRecovery,
+        private val photoMode: PhotoMode,
     ) : ViewModel() {
-        private val session = CaptureSession(savedState)
+        private val session = CaptureSession(savedState).apply { if (isPhoto == null) isPhoto = photoMode.isOn }
         private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Preparing)
         val state: StateFlow<CaptureState> = mutableState.asStateFlow()
         private var following: Job? = null
@@ -65,6 +66,10 @@ internal class CaptureViewModel
             val limit = session.pageLimit(categories, documents)
             if (limit == null || limit < 1) {
                 mutableState.value = CaptureState.TargetMissing
+            } else if (session.isPhoto == true) {
+                val uri = photoMode.newPhoto()
+                session.photo = uri.toString()
+                mutableState.value = CaptureState.Ready(PhotoLaunch(uri))
             } else {
                 openScanner(limit).collect { mutableState.value = it.toState() }
             }
@@ -98,6 +103,12 @@ internal class CaptureViewModel
                     mutableState.value = CaptureState.Unavailable(ScannerProblem.UNKNOWN)
                 }
             }
+        }
+
+        /** Answer of the camera: true once the photo is written. */
+        fun onPhotoResult(isTaken: Boolean) {
+            val photo = session.photo
+            onScanResult(if (isTaken && photo != null) ScanResult.Scanned(listOf(ImageUri(photo))) else ScanResult.Cancelled)
         }
 
         /** The scanner always answers before the screen comes back: without an answer, it is no longer there. */

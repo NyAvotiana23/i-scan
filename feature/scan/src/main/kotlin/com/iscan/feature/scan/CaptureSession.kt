@@ -17,6 +17,8 @@ private const val FIRST_PART = "firstPartId"
 private const val LOW_SPACE = "ignoresLowSpace"
 private const val SOURCE = "source"
 private const val CONFIRMED = "wasConfirmed"
+private const val IS_PHOTO = "isPhoto"
+private const val PHOTO = "photo"
 
 /** What must survive if Android kills the application behind the scanner. Starts with the values of the route. */
 internal class CaptureSession(
@@ -81,6 +83,20 @@ internal class CaptureSession(
         get() = savedState[CONFIRMED] ?: false
         set(value) {
             savedState[CONFIRMED] = value
+        }
+
+    /** Chosen when the screen opens: it stays the same if Android recreates it. */
+    var isPhoto: Boolean?
+        get() = savedState[IS_PHOTO]
+        set(value) {
+            savedState[IS_PHOTO] = value
+        }
+
+    /** Where the camera writes the photo being taken. */
+    var photo: String?
+        get() = savedState[PHOTO]
+        set(value) {
+            savedState[PHOTO] = value
         }
 
     fun startBatch(source: DocumentSource) {

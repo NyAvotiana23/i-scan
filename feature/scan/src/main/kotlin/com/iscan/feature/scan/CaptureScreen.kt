@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,6 +98,7 @@ private fun ScannerHost(
     val activity: Activity? = LocalActivity.current
     val close by rememberUpdatedState(onClose)
     val launcher = rememberLauncherForActivityResult(viewModel.scanner.contract, viewModel::onScanResult)
+    val camera = rememberLauncherForActivityResult(TakePicture(), viewModel::onPhotoResult)
     // The lifecycle of the screen would not do: it also resumes at the end of the opening animation.
     val owner = activity as? LifecycleOwner ?: LocalLifecycleOwner.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, owner) { viewModel.onScreenResumed() }
@@ -111,7 +113,8 @@ private fun ScannerHost(
         when (state) {
             is CaptureState.Ready -> {
                 viewModel.onScannerOpened()
-                launcher.launch(state.launch)
+                val launch = state.launch
+                if (launch is PhotoLaunch) camera.launch(launch.uri) else launcher.launch(launch)
             }
 
             CaptureState.Closed -> {
