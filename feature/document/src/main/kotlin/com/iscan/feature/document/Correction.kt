@@ -4,6 +4,7 @@ import com.iscan.core.model.CorrectedElement
 import com.iscan.core.model.CorrectionError
 import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.CustomFieldError
+import com.iscan.core.model.FieldRef
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.ValueId
 
@@ -43,6 +44,16 @@ internal sealed interface Correction {
 
     data class RerunOcr(
         val imageId: Long,
+    ) : Correction
+
+    /** Empties the chosen lines. */
+    data object DeleteLines : Correction
+
+    /** A value typed nowhere: made from the chosen lines, for example. */
+    data class AddValue(
+        val partId: Long,
+        val field: FieldRef,
+        val value: String,
     ) : Correction
 }
 

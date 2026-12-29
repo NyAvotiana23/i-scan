@@ -66,12 +66,19 @@ internal fun OverviewScreen(
                 actions =
                     ConfirmationActions(
                         onNext = { links.onNext(current.category.id) },
-                        onView = { links.onView(current.id) },
+                        onOpen = { part ->
+                            if (part ==
+                                null
+                            ) {
+                                links.onView(current.id)
+                            } else {
+                                links.onPart(current.id, part)
+                            }
+                        },
                         onCorrect = { links.onCorrect(current.id, current.parts.firstOrNull()?.id) },
                         onFinish = links.onBack,
                         onScanFaces = { links.onScanFaces(current.id) },
                         onImportFaces = viewModel::addFaces,
-                        onPart = { links.onPart(current.id, it) },
                     ),
                 title = documentLabel(current.label, current.ocrStatus),
             )

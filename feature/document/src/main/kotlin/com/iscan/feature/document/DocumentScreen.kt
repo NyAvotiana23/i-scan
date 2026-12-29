@@ -83,7 +83,6 @@ private fun DocumentViews(
     val document = state.document
     var isAddingFace by rememberSaveable { mutableStateOf(false) }
     var croppedPart by rememberSaveable { mutableStateOf<Long?>(null) }
-    val cacheDir = LocalContext.current.cacheDir
     val menu: @Composable (Long?) -> Unit = { partId ->
         DocumentMenu(document, partId) { action ->
             when (action) {
@@ -115,19 +114,34 @@ private fun DocumentViews(
     if (isAddingFace) {
         AddFaceSheet({ scans.addParts(document.id) }, viewModel::addFaces, onDismiss = { isAddingFace = false })
     }
-    val cropped = document.parts.firstOrNull { it.id == croppedPart }?.images?.singleOrNull()
-    if (cropped != null) {
-        CropDialog(
-            file = cropped.file,
-            onCrop = { box ->
-                viewModel.crop(croppedPart ?: return@CropDialog, cropped.file, box, cacheDir)
-                croppedPart = null
-            },
-            onDismiss = { croppedPart = null },
-        )
-    }
+    CropEditor(document, croppedPart, viewModel) { croppedPart = null }
     LabelEditor(models)
     DocumentDialogs(state, navigation.dialog, viewModel, onDismiss = { navigation.dialog = null })
+}
+
+/** Frame over the image of [partId], when the user asked to crop it. */
+@Composable
+private fun CropEditor(
+    document: Document,
+    partId: Long?,
+    viewModel: DocumentViewModel,
+    onClose: () -> Unit,
+) {
+    val image =
+        document.parts
+            .firstOrNull { it.id == partId }
+            ?.images
+            ?.singleOrNull()
+    val cacheDir = LocalContext.current.cacheDir
+    if (partId == null || image == null) return
+    CropDialog(
+        file = image.file,
+        onCrop = { box ->
+            viewModel.crop(partId, image.file, box, cacheDir)
+            onClose()
+        },
+        onDismiss = onClose,
+    )
 }
 
 internal val Document.isBook: Boolean

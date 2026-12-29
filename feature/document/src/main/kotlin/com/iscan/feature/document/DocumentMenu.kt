@@ -69,7 +69,11 @@ private fun PartItems(
 ) {
     val redo = if (document.isBook) R.string.document_redo_page else R.string.document_redo_face
     // ponytail: only a face or page in one image; cropping one of several would replace them all.
-    if (document.parts.firstOrNull { it.id == partId }?.images?.size == 1) {
+    if (document.parts
+            .firstOrNull { it.id == partId }
+            ?.images
+            ?.size == 1
+    ) {
         MenuItem(UiR.drawable.ui_crop, stringResource(R.string.document_crop)) { onChoose(MenuAction.Crop(partId)) }
     }
     MenuItem(UiR.drawable.ui_refresh, stringResource(redo)) {

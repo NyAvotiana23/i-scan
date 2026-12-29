@@ -8,6 +8,10 @@ private const val FILTER = "filter"
 private const val QUERY = "query"
 private const val SCOPE = "scope"
 private const val TAG_FILTER = "tags"
+private const val FOLDER = "folder"
+
+/** Stands for the documents that are in no folder. */
+internal const val UNFILED = -1L
 
 /** Search and filters of the library, kept when Android closes the application. */
 internal class LibraryQuery(
@@ -19,6 +23,11 @@ internal class LibraryQuery(
     val text: StateFlow<String> = savedState.getStateFlow(QUERY, "")
     val scope: StateFlow<SearchScope> = savedState.getStateFlow(SCOPE, SearchScope.EVERYTHING)
     val tags: StateFlow<LongArray> = savedState.getStateFlow(TAG_FILTER, longArrayOf())
+
+    /** Null for the list of folders, [UNFILED] for the documents in none. */
+    val folder: StateFlow<Long?> = savedState.getStateFlow(FOLDER, null)
+
+    fun open(folderId: Long?) = save(FOLDER, folderId)
 
     fun search(text: String) = save(QUERY, text)
 

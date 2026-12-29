@@ -16,7 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -33,6 +36,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.model.ImageUri
+import com.iscan.core.model.ScanResult
 import com.iscan.core.ui.BackTopBar
 
 private const val PERCENT = 100f
@@ -58,12 +63,11 @@ internal fun CaptureScreen(
                 actions =
                     ConfirmationActions(
                         onNext = { viewModel.scanNext(document) },
-                        onView = { onView(document.id) },
+                        onOpen = { part -> if (part == null) onView(document.id) else onPart(document.id, part) },
                         onCorrect = { onCorrect(document.id, current.firstPartId) },
                         onFinish = { onFinish(document.id) },
                         onScanFaces = { viewModel.scanNext(document, isSameDocument = true) },
                         onImportFaces = { viewModel.importFaces(document, it) },
-                        onPart = { onPart(document.id, it) },
                     ),
             )
         }
@@ -98,7 +102,13 @@ private fun ScannerHost(
     val activity: Activity? = LocalActivity.current
     val close by rememberUpdatedState(onClose)
     val launcher = rememberLauncherForActivityResult(viewModel.scanner.contract, viewModel::onScanResult)
-    val camera = rememberLauncherForActivityResult(TakePicture(), viewModel::onPhotoResult)
+    // Saved: Android can close the application while the camera is open.
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera =
+        rememberLauncherForActivityResult(TakePicture()) { isTaken ->
+            val taken = photo?.takeIf { isTaken }
+            viewModel.onScanResult(taken?.let { ScanResult.Scanned(listOf(ImageUri(it))) } ?: ScanResult.Cancelled)
+        }
     // The lifecycle of the screen would not do: it also resumes at the end of the opening animation.
     val owner = activity as? LifecycleOwner ?: LocalLifecycleOwner.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, owner) { viewModel.onScreenResumed() }
@@ -114,7 +124,12 @@ private fun ScannerHost(
             is CaptureState.Ready -> {
                 viewModel.onScannerOpened()
                 val launch = state.launch
-                if (launch is PhotoLaunch) camera.launch(launch.uri) else launcher.launch(launch)
+                if (launch is PhotoLaunch) {
+                    photo = launch.uri.toString()
+                    camera.launch(launch.uri)
+                } else {
+                    launcher.launch(launch)
+                }
             }
 
             CaptureState.Closed -> {

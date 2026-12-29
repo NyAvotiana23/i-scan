@@ -49,7 +49,14 @@ class CaptureViewModelTest {
     ) = SavedStateHandle(mapOf("target" to target, "targetId" to id))
 
     private fun viewModel(savedState: SavedStateHandle) =
-        CaptureViewModel(savedState, FakeDocumentScanner(), categories, documents, storage, recovery, ScannerOnly)
+        CaptureViewModel(
+            savedState,
+            FakeDocumentScanner(),
+            categories,
+            documents,
+            recovery,
+            ScannerOnly(storage),
+        )
 
     /** Does what the screen does until the scanner is open. */
     private suspend fun CaptureViewModel.openScanner() {
@@ -306,8 +313,14 @@ class CaptureViewModelTest {
 }
 
 /** The scanner, as long as nobody chooses the free photo. */
-private object ScannerOnly : PhotoMode {
-    override var isOn = false
+private class ScannerOnly(
+    private val storage: StorageMonitor,
+) : CaptureOptions {
+    override var isPhoto = false
+
+    override suspend fun hasSpaceForScan() = storage.hasSpaceForScan()
 
     override fun newPhoto(): android.net.Uri = error("Not in photo mode")
+
+    override suspend fun file(documentId: Long) = Unit
 }

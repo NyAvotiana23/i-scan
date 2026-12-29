@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.iscan.core.ui.ActionIcon
+import com.iscan.core.ui.BackTopBar
 import com.iscan.core.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,7 +33,7 @@ import com.iscan.core.ui.R as UiR
 internal fun LibraryTopBar(links: LibraryLinks) {
     var isMenuOpen by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text(stringResource(R.string.library_title), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(R.string.library_folders_title), Modifier.semantics { heading() }) },
         actions = {
             Box {
                 ActionIcon(
@@ -118,4 +119,28 @@ internal fun SelectionActions(onChoose: (LibraryDialog) -> Unit) {
     SelectionAction(UiR.drawable.ui_label, UiR.string.ui_tags) { onChoose(LibraryDialog.TAGS) }
     SelectionAction(UiR.drawable.ui_drive_file_move, UiR.string.ui_change_category) { onChoose(LibraryDialog.MOVE) }
     SelectionAction(UiR.drawable.ui_delete, UiR.string.ui_delete) { onChoose(LibraryDialog.DELETE) }
+}
+
+/** Inside a folder: its name, the way up, and what can be done to it. */
+@Composable
+internal fun FolderTopBar(
+    folders: FolderView,
+    onUp: () -> Unit,
+    onChoose: (LibraryDialog) -> Unit,
+) {
+    val folder = folders.currentFolder
+    BackTopBar(
+        title = folder?.name ?: stringResource(R.string.library_unfiled),
+        onBack = onUp,
+        subtitle = folder?.parentId?.let { parent -> folders.all.firstOrNull { it.id == parent }?.name },
+    ) {
+        if (folder != null) {
+            ActionIcon(UiR.drawable.ui_edit, stringResource(R.string.library_rename_folder), {
+                onChoose(LibraryDialog.RENAME_FOLDER)
+            })
+            ActionIcon(UiR.drawable.ui_delete, stringResource(R.string.library_delete_folder), {
+                onChoose(LibraryDialog.DELETE_FOLDER)
+            })
+        }
+    }
 }

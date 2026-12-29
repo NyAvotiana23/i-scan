@@ -3,14 +3,14 @@ package com.iscan.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.iscan.core.model.BatchId
 import com.iscan.core.model.Category
 import com.iscan.core.model.CategoryRepository
 import com.iscan.core.model.DocumentError
 import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSummary
+import com.iscan.core.model.Folder
+import com.iscan.core.model.FolderRepository
 import com.iscan.core.model.PendingScan
-import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.SearchRepository
 import com.iscan.core.model.SearchScope
 import com.iscan.core.model.Tag
@@ -46,6 +46,7 @@ internal data class LibraryState(
     /** Where [query] is searched. */
     val scope: SearchScope,
     val tags: TagFilter,
+    val folders: FolderView,
 ) {
     /** Only the categories worth filtering, plus the current one so that it can be left. */
     val filters: List<Category>
@@ -89,12 +90,85 @@ internal data class TagFilter(
     }
 }
 
+/** Folders, and where the library is among them. */
+internal data class FolderView(
+    val all: List<Folder>,
+    /** Null for the list of folders, [UNFILED] for the documents in none. */
+    val current: Long?,
+    val places: Map<Long, Long>,
+    /** Documents in no folder, wherever the search found them. */
+    val unfiledCount: Int,
+) {
+    val currentFolder: Folder?
+        get() = all.firstOrNull { it.id == current }
+
+    /** Folders shown above the documents. */
+    val children: List<Folder>
+        get() = if (current == UNFILED) emptyList() else all.filter { it.parentId == current }
+
+    /** Folders inside [folderId], at any depth, and itself. */
+    fun withDescendants(folderId: Long): Set<Long> {
+        val found = mutableSetOf(folderId)
+        while (true) {
+            val more = all.filter { it.parentId in found && it.id !in found }.ifEmpty { return found }
+            more.mapTo(found) { it.id }
+        }
+    }
+
+    /** Each folder below its parent, with its depth, for a choice in a list. */
+    fun tree(
+        parentId: Long? = null,
+        depth: Int = 0,
+    ): List<Pair<Folder, Int>> =
+        all.filter { it.parentId == parentId }.flatMap { listOf(it to depth) + tree(it.id, depth + 1) }
+
+    fun count(folderId: Long): Int {
+        val inside = withDescendants(folderId)
+        return places.values.count { it in inside }
+    }
+}
+
 private data class Results(
     val documents: List<DocumentSummary>,
     val filter: Long?,
     val query: String,
     val scope: SearchScope,
 )
+
+private data class Pending(
+    val found: Results,
+    val categories: List<Category>,
+    val selection: LongArray,
+    val refusal: DocumentError?,
+    val tags: TagFilter,
+)
+
+/** The search finds documents in every folder; otherwise the library shows one folder. */
+private fun Pending.toState(place: FolderView): LibraryState {
+    val isSearching = found.query.isNotBlank()
+    val shown = found.documents.filter { tags.accepts(it.id) && (isSearching || place.isShowing(it.id)) }
+    // A document deleted elsewhere, or that the search hides, leaves the selection.
+    val present = if (selection.isEmpty()) emptySet() else shown.mapTo(HashSet()) { it.id }
+    return LibraryState(
+        documents = shown,
+        categories = categories,
+        filter = found.filter,
+        query = found.query,
+        selection = selection.filterTo(LinkedHashSet()) { it in present },
+        refusal = refusal,
+        scope = found.scope,
+        tags = tags,
+        folders = place.copy(unfiledCount = found.documents.count { it.id !in place.places }),
+    )
+}
+
+/** Whether the library, in the folder it shows, lists this document. */
+private fun FolderView.isShowing(documentId: Long): Boolean =
+    when (current) {
+        null -> false
+        UNFILED -> documentId !in places
+        else -> places[documentId] == current
+    }
 
 internal data class InterruptedScans(
     val pending: List<PendingScan> = emptyList(),
@@ -109,9 +183,9 @@ internal class LibraryViewModel
         private val savedState: SavedStateHandle,
         private val documents: DocumentRepository,
         categories: CategoryRepository,
-        private val recovery: ScanRecovery,
         search: SearchRepository,
         tags: TagRepository,
+        folders: FolderRepository,
     ) : ViewModel() {
         private val selection: StateFlow<LongArray> = savedState.getStateFlow(SELECTION, longArrayOf())
         private val refusal = MutableStateFlow<DocumentError?>(null)
@@ -130,6 +204,13 @@ internal class LibraryViewModel
                 TagFilter(all, assignments, chosen.filterTo(HashSet()) { id -> all.any { it.id == id } })
             }
 
+        private val folderView: Flow<FolderView> =
+            combine(folders.observeAll(), folders.observePlaces(), query.folder) { all, places, current ->
+                // A folder deleted meanwhile leaves the library at the top.
+                val shown = current?.takeIf { it == UNFILED || all.any { folder -> folder.id == it } }
+                FolderView(all, shown, places, unfiledCount = 0)
+            }
+
         /** Null while loading. */
         val state: StateFlow<LibraryState?> =
             combine(
@@ -138,39 +219,9 @@ internal class LibraryViewModel
                 selection,
                 refusal,
                 tagFilter,
-            ) { found, all, selected, error, tagged ->
-                val shown = found.documents.filter { tagged.accepts(it.id) }
-                // A document deleted elsewhere, or that the search hides, leaves the selection.
-                val present = if (selected.isEmpty()) emptySet() else shown.mapTo(HashSet()) { it.id }
-                LibraryState(
-                    documents = shown,
-                    categories = all,
-                    filter = found.filter,
-                    query = found.query,
-                    selection = selected.filterTo(LinkedHashSet()) { it in present },
-                    refusal = error,
-                    scope = found.scope,
-                    tags = tagged,
-                )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
-
-        /** Scans whose saving was interrupted, shown until the user has dealt with them. */
-        val interrupted: StateFlow<InterruptedScans> =
-            combine(recovery.pending, recovery.recovered) { pending, recovered ->
-                InterruptedScans(pending, recovered.size)
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), InterruptedScans())
-
-        fun retryInterrupted(batchId: BatchId) {
-            viewModelScope.launch { recovery.retry(batchId) }
-        }
-
-        fun discardInterrupted(batchId: BatchId) {
-            viewModelScope.launch { recovery.discard(batchId) }
-        }
-
-        fun dismissRecovered() {
-            viewModelScope.launch { recovery.dismissRecovered() }
-        }
+            ) { found, all, selected, error, tagged -> Pending(found, all, selected, error, tagged) }
+                .combine(folderView, Pending::toState)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), null)
 
         fun toggle(documentId: Long) {
             val current = selection.value.toSet()
@@ -196,6 +247,15 @@ internal class LibraryViewModel
                 refusal.value = documents.changeCategory(ids, categoryId).errorOrNull()
                 if (refusal.value == null) clearSelection()
             }
+        }
+
+        /** Opens a folder; null goes back to the list of folders. */
+        fun openFolder(folderId: Long?) = query.open(folderId)
+
+        /** Goes to the folder above, or to the list of folders. */
+        fun goUp() {
+            val view = state.value?.folders ?: return
+            query.open(view.currentFolder?.parentId)
         }
 
         fun dismissRefusal() {

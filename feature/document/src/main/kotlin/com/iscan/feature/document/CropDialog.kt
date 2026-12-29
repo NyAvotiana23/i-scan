@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +54,8 @@ import kotlin.math.abs
 private const val PREVIEW_PX = 1600
 
 private const val CROP_QUALITY = 95
+private const val SHADE_ALPHA = 0.5f
+private const val CORNERS = 4
 
 /** Smallest side of the frame, as a share of the image. */
 private const val MIN_SIDE = 0.05f
@@ -78,7 +81,10 @@ internal fun CropDialog(
                     val image = preview
                     if (image == null) LoadingState() else CropFrame(image, box) { box = it }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     OutlinedButton(onDismiss, Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(com.iscan.core.ui.R.string.ui_cancel))
                     }
@@ -111,7 +117,10 @@ private fun CropFrame(
             Canvas(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { start -> corner = nearestCorner(current, start, Size(size.width.toFloat(), size.height.toFloat()), grab) },
+                        onDragStart = { start ->
+                            corner =
+                                nearestCorner(current, start, Size(size.width.toFloat(), size.height.toFloat()), grab)
+                        },
                         onDragEnd = { corner = null },
                     ) { change, drag ->
                         change.consume()
@@ -120,22 +129,25 @@ private fun CropFrame(
                         onChange(dragged(current, corner, dx, dy))
                     }
                 },
-            ) {
-                val left = box.x * size.width
-                val top = box.y * size.height
-                val right = (box.x + box.width) * size.width
-                val bottom = (box.y + box.height) * size.height
-                val shade = Color.Black.copy(alpha = 0.5f)
-                drawRect(shade, Offset.Zero, Size(size.width, top))
-                drawRect(shade, Offset(0f, bottom), Size(size.width, size.height - bottom))
-                drawRect(shade, Offset(0f, top), Size(left, bottom - top))
-                drawRect(shade, Offset(right, top), Size(size.width - right, bottom - top))
-                drawRect(Color.White, Offset(left, top), Size(right - left, bottom - top), style = Stroke(3.dp.toPx()))
-                listOf(Offset(left, top), Offset(right, top), Offset(left, bottom), Offset(right, bottom)).forEach {
-                    drawCircle(Color.White, 10.dp.toPx(), it)
-                }
-            }
+            ) { drawFrame(box) }
         }
+    }
+}
+
+/** Darkens what is cut away, and draws the frame with its corners. */
+private fun DrawScope.drawFrame(box: RelativeBox) {
+    val left = box.x * size.width
+    val top = box.y * size.height
+    val right = (box.x + box.width) * size.width
+    val bottom = (box.y + box.height) * size.height
+    val shade = Color.Black.copy(alpha = SHADE_ALPHA)
+    drawRect(shade, Offset.Zero, Size(size.width, top))
+    drawRect(shade, Offset(0f, bottom), Size(size.width, size.height - bottom))
+    drawRect(shade, Offset(0f, top), Size(left, bottom - top))
+    drawRect(shade, Offset(right, top), Size(size.width - right, bottom - top))
+    drawRect(Color.White, Offset(left, top), Size(right - left, bottom - top), style = Stroke(3.dp.toPx()))
+    listOf(Offset(left, top), Offset(right, top), Offset(left, bottom), Offset(right, bottom)).forEach {
+        drawCircle(Color.White, 10.dp.toPx(), it)
     }
 }
 
@@ -148,7 +160,7 @@ private fun nearestCorner(
 ): Int? {
     val xs = listOf(box.x, box.x + box.width).map { it * size.width }
     val ys = listOf(box.y, box.y + box.height).map { it * size.height }
-    return (0..3).firstOrNull { abs(point.x - xs[it % 2]) < grab && abs(point.y - ys[it / 2]) < grab }
+    return (0 until CORNERS).firstOrNull { abs(point.x - xs[it % 2]) < grab && abs(point.y - ys[it / 2]) < grab }
 }
 
 internal fun dragged(
@@ -167,8 +179,20 @@ internal fun dragged(
     var top = box.y
     var right = box.x + box.width
     var bottom = box.y + box.height
-    if (corner % 2 == 0) left = (left + dx).coerceIn(0f, right - MIN_SIDE) else right = (right + dx).coerceIn(left + MIN_SIDE, 1f)
-    if (corner / 2 == 0) top = (top + dy).coerceIn(0f, bottom - MIN_SIDE) else bottom = (bottom + dy).coerceIn(top + MIN_SIDE, 1f)
+    if (corner % 2 ==
+        0
+    ) {
+        left = (left + dx).coerceIn(0f, right - MIN_SIDE)
+    } else {
+        right = (right + dx).coerceIn(left + MIN_SIDE, 1f)
+    }
+    if (corner / 2 ==
+        0
+    ) {
+        top = (top + dy).coerceIn(0f, bottom - MIN_SIDE)
+    } else {
+        bottom = (bottom + dy).coerceIn(top + MIN_SIDE, 1f)
+    }
     return RelativeBox(left, top, right - left, bottom - top)
 }
 
@@ -186,21 +210,28 @@ internal fun crop(
     box: RelativeBox,
     target: File,
 ): Boolean {
-    val decoder = runCatching { BitmapRegionDecoder.newInstance(source.path) }.getOrNull() ?: return false
-    try {
-        val rect =
-            Rect(
-                (box.x * decoder.width).toInt(),
-                (box.y * decoder.height).toInt(),
-                ((box.x + box.width) * decoder.width).toInt(),
-                ((box.y + box.height) * decoder.height).toInt(),
-            )
-        val bitmap = decoder.decodeRegion(rect, null) ?: return false
+    val decoder = openDecoder(source) ?: return false
+    val bitmap =
+        try {
+            val rect =
+                Rect(
+                    (box.x * decoder.width).toInt(),
+                    (box.y * decoder.height).toInt(),
+                    ((box.x + box.width) * decoder.width).toInt(),
+                    ((box.y + box.height) * decoder.height).toInt(),
+                )
+            decoder.decodeRegion(rect, null)
+        } finally {
+            decoder.recycle()
+        }
+    bitmap?.let {
         target.parentFile?.mkdirs()
-        target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, CROP_QUALITY, it) }
-        bitmap.recycle()
-        return true
-    } finally {
-        decoder.recycle()
+        target.outputStream().use { out -> it.compress(Bitmap.CompressFormat.JPEG, CROP_QUALITY, out) }
+        it.recycle()
     }
+    return bitmap != null
 }
+
+@Suppress("DEPRECATION") // The replacement needs Android 12.
+private fun openDecoder(source: File): BitmapRegionDecoder? =
+    runCatching { BitmapRegionDecoder.newInstance(source.path, false) }.getOrNull()

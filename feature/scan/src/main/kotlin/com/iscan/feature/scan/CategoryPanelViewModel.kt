@@ -18,12 +18,12 @@ internal class CategoryPanelViewModel
     @Inject
     constructor(
         categories: CategoryRepository,
-        private val photoMode: PhotoMode,
+        private val options: CaptureOptions,
     ) : ViewModel() {
-        val isPhoto = MutableStateFlow(photoMode.isOn)
+        val isPhoto = MutableStateFlow(options.isPhoto)
 
         fun setPhoto(isOn: Boolean) {
-            photoMode.isOn = isOn
+            options.isPhoto = isOn
             isPhoto.value = isOn
         }
 

@@ -37,7 +37,8 @@ internal fun CategoryPanelScreen(
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val isPhoto by viewModel.isPhoto.collectAsStateWithLifecycle()
-    CategoryPanel(categories, onBack, onCategory, onNewCategory, onImport) { ModeChoice(isPhoto, viewModel::setPhoto) }
+    val links = PanelLinks(onBack, onCategory, onNewCategory, onImport)
+    CategoryPanel(categories, links) { ModeChoice(isPhoto, viewModel::setPhoto) }
 }
 
 /** The scanner finds the edges by itself; the free photo keeps the whole picture, to crop afterwards. */
@@ -49,33 +50,39 @@ private fun ModeChoice(
     SingleChoiceSegmentedButtonRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        listOf(false to R.string.scan_mode_scanner, true to R.string.scan_mode_photo).forEachIndexed { index, (value, label) ->
+        val labels = listOf(R.string.scan_mode_scanner, R.string.scan_mode_photo)
+        labels.forEachIndexed { index, label ->
+            val value = index == 1
             SegmentedButton(
                 selected = isPhoto == value,
                 onClick = { onChoose(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
             ) { Text(stringResource(label)) }
         }
     }
 }
 
+private class PanelLinks(
+    val onBack: () -> Unit,
+    val onCategory: (Long) -> Unit,
+    val onNewCategory: () -> Unit,
+    val onImport: () -> Unit,
+)
+
 @Composable
 private fun CategoryPanel(
     categories: List<Category>?,
-    onBack: () -> Unit,
-    onCategory: (Long) -> Unit,
-    onNewCategory: () -> Unit,
-    onImport: () -> Unit,
+    links: PanelLinks,
     header: @Composable () -> Unit,
 ) {
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.scan_choose_title), onBack) },
+        topBar = { BackTopBar(stringResource(R.string.scan_choose_title), links.onBack) },
         bottomBar = {
             BottomActions {
                 if (categories?.isEmpty() == true) {
-                    PrimaryAction(stringResource(UiR.string.ui_new_category), onNewCategory)
+                    PrimaryAction(stringResource(UiR.string.ui_new_category), links.onNewCategory)
                 }
-                TextButton(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                TextButton(links.onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.scan_import_existing))
                 }
             }
@@ -97,7 +104,7 @@ private fun CategoryPanel(
                 }
 
                 else -> {
-                    CategoryGrid(categories, onCategory, onNewCategory)
+                    CategoryGrid(categories, links.onCategory, links.onNewCategory)
                 }
             }
         }

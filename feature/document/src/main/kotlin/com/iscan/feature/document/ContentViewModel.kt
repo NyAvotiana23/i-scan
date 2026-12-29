@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.iscan.core.model.ContentRepository
+import com.iscan.core.model.CorrectionOutcome
 import com.iscan.core.model.DocumentContent
 import com.iscan.core.model.FieldRef
+import com.iscan.core.model.ImageContent
 import com.iscan.core.model.LineRef
 import com.iscan.core.model.Outcome
 import com.iscan.core.model.TextLine
@@ -53,6 +55,12 @@ internal data class ImageLines(
     fun editTarget(text: EditTarget.Text): EditTarget {
         val index = lines.indexOfFirst(::isSelected)
         return if (isEditable && selection.size == 1 && index >= 0) EditTarget.Line(text, index) else text
+    }
+
+    /** Text of [image] with the chosen lines emptied, or null when the lines can no longer be told apart. */
+    fun withoutSelection(image: ImageContent): String? {
+        val texts = image.lineTexts?.takeIf { isEditable && it.size == lines.size } ?: return null
+        return texts.mapIndexed { index, line -> if (isSelected(lines[index])) "" else line }.joinToString("\n")
     }
 
     /** The same lines with the corrections of the user. */
@@ -144,51 +152,60 @@ internal class ContentViewModel
             }
         }
 
-        /** « Utiliser comme Instagram… »: the chosen text becomes the address of that network or contact. */
-        fun useSelectionAs(
-            quick: QuickField,
-            partId: Long,
-        ) {
-            val text = state.value.lines.selectedText
-            viewModelScope.launch {
-                val outcome = values.addValue(documentId, partId, FieldRef.BuiltIn(quick.type), quick.valueOf(text))
-                if (outcome is Outcome.Success) clearSelection()
-                messageChannel.send(outcome.toMessage())
-            }
-        }
-
-        /** Empties the chosen lines: the others keep their place on the image. */
-        fun deleteSelection() {
-            val shown = state.value
-            val image = shown.content?.images?.firstOrNull { it.imageId == shown.lines.imageId } ?: return
-            val texts = image.lineTexts?.takeIf { shown.lines.isEditable } ?: return
-            val lines = shown.lines.lines
-            val text =
-                texts
-                    .mapIndexed { index, line -> if (shown.lines.isSelected(lines[index])) "" else line }
-                    .joinToString("\n")
-            viewModelScope.launch {
-                val outcome = contents.correctText(image.imageId, text)
-                if (outcome is Outcome.Success) clearSelection()
-                messageChannel.send(outcome.toMessage())
-            }
-        }
-
         fun correct(correction: Correction) {
-            viewModelScope.launch { messageChannel.send(perform(correction)) }
+            viewModelScope.launch {
+                val message = perform(correction)
+                // The chosen lines were used up.
+                if (correction == Correction.DeleteLines && message is ContentMessage.Saved) clearSelection()
+                messageChannel.send(message)
+            }
         }
 
         private suspend fun perform(correction: Correction): ContentMessage =
             when (correction) {
-                is Correction.Confirm -> values.confirmValue(documentId, correction.id).toMessage()
-                is Correction.Remove -> values.removeValue(documentId, correction.id).toMessage()
-                is Correction.Restore -> values.restoreValue(documentId, correction.id).toMessage()
-                is Correction.ConfirmText -> contents.confirmText(correction.imageId).toMessage()
-                is Correction.RestoreText -> contents.restoreText(correction.imageId).toMessage()
-                Correction.RestoreLabel -> contents.setLabel(documentId, null).toMessage()
-                is Correction.Undo -> undo(correction)
-                is Correction.ConvertField -> convert(correction.name)
-                is Correction.RerunOcr -> rerun(correction.imageId)
+                is Correction.Confirm -> {
+                    values.confirmValue(documentId, correction.id).toMessage()
+                }
+
+                is Correction.Remove -> {
+                    values.removeValue(documentId, correction.id).toMessage()
+                }
+
+                is Correction.Restore -> {
+                    values.restoreValue(documentId, correction.id).toMessage()
+                }
+
+                is Correction.ConfirmText -> {
+                    contents.confirmText(correction.imageId).toMessage()
+                }
+
+                is Correction.RestoreText -> {
+                    contents.restoreText(correction.imageId).toMessage()
+                }
+
+                Correction.RestoreLabel -> {
+                    contents.setLabel(documentId, null).toMessage()
+                }
+
+                is Correction.Undo -> {
+                    undo(correction)
+                }
+
+                is Correction.ConvertField -> {
+                    convert(correction.name)
+                }
+
+                is Correction.RerunOcr -> {
+                    rerun(correction.imageId)
+                }
+
+                is Correction.AddValue -> {
+                    values.add(documentId, correction).toMessage()
+                }
+
+                Correction.DeleteLines -> {
+                    contents.emptyChosenLines(state.value)?.toMessage() ?: ContentMessage.Unchanged
+                }
             }
 
         private suspend fun undo(correction: Correction.Undo): ContentMessage =
@@ -204,3 +221,14 @@ internal class ContentViewModel
         private suspend fun rerun(imageId: Long): ContentMessage =
             contents.rerunOcr(setOf(imageId)).errorOrNull()?.let(ContentMessage::Refused) ?: ContentMessage.OcrStarted
     }
+
+private suspend fun ValueRepository.add(
+    documentId: Long,
+    correction: Correction.AddValue,
+): CorrectionOutcome = addValue(documentId, correction.partId, correction.field, correction.value)
+
+/** Empties the chosen lines: the others keep their place on the image. Null when there is nothing to do. */
+private suspend fun ContentRepository.emptyChosenLines(shown: ContentState): CorrectionOutcome? {
+    val image = shown.content?.images?.firstOrNull { it.imageId == shown.lines.imageId } ?: return null
+    return shown.lines.withoutSelection(image)?.let { correctText(image.imageId, it) }
+}

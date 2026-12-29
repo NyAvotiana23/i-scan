@@ -11,6 +11,7 @@ import com.iscan.core.model.DraftRepository
 import com.iscan.core.model.ExportPresetRepository
 import com.iscan.core.model.ExportStore
 import com.iscan.core.model.FieldRepository
+import com.iscan.core.model.FolderRepository
 import com.iscan.core.model.ImportStore
 import com.iscan.core.model.LibraryDatabase
 import com.iscan.core.model.OcrTaskStore
@@ -75,6 +76,9 @@ internal interface DatabaseModule {
 internal interface TagModule {
     @Binds
     fun tagRepository(repository: RoomTagRepository): TagRepository
+
+    @Binds
+    fun folderRepository(repository: RoomFolderRepository): FolderRepository
 }
 
 @Module

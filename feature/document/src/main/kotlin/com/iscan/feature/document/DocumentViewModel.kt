@@ -1,5 +1,6 @@
 package com.iscan.feature.document
 
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,19 +12,18 @@ import com.iscan.core.model.DocumentRepository
 import com.iscan.core.model.DocumentSource
 import com.iscan.core.model.ImageUri
 import com.iscan.core.model.Outcome
-import com.iscan.core.model.StorageError
-import android.net.Uri
 import com.iscan.core.model.RelativeBox
+import com.iscan.core.model.StorageError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 internal const val DOCUMENT_ID = "documentId"

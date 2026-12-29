@@ -16,7 +16,6 @@ import com.iscan.core.model.ScanPreparation
 import com.iscan.core.model.ScanRecovery
 import com.iscan.core.model.ScanResult
 import com.iscan.core.model.ScannerProblem
-import com.iscan.core.model.StorageMonitor
 import com.iscan.core.scanner.DocumentScanner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -38,11 +37,10 @@ internal class CaptureViewModel
         val scanner: DocumentScanner,
         private val categories: CategoryRepository,
         private val documents: DocumentRepository,
-        private val storage: StorageMonitor,
         private val recovery: ScanRecovery,
-        private val photoMode: PhotoMode,
+        private val options: CaptureOptions,
     ) : ViewModel() {
-        private val session = CaptureSession(savedState).apply { if (isPhoto == null) isPhoto = photoMode.isOn }
+        private val session = CaptureSession(savedState).apply { if (isPhoto == null) isPhoto = options.isPhoto }
         private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Preparing)
         val state: StateFlow<CaptureState> = mutableState.asStateFlow()
         private var following: Job? = null
@@ -59,7 +57,7 @@ internal class CaptureViewModel
 
         /** Runs while the screen shows [CaptureState.Preparing]; [openScanner] receives the page limit. */
         suspend fun prepare(openScanner: (pageLimit: Int) -> Flow<ScanPreparation>) {
-            if (!session.ignoresLowSpace && !storage.hasSpaceForScan()) {
+            if (!session.ignoresLowSpace && !options.hasSpaceForScan()) {
                 mutableState.value = CaptureState.LowSpace
                 return
             }
@@ -67,9 +65,7 @@ internal class CaptureViewModel
             if (limit == null || limit < 1) {
                 mutableState.value = CaptureState.TargetMissing
             } else if (session.isPhoto == true) {
-                val uri = photoMode.newPhoto()
-                session.photo = uri.toString()
-                mutableState.value = CaptureState.Ready(PhotoLaunch(uri))
+                mutableState.value = CaptureState.Ready(PhotoLaunch(options.newPhoto()))
             } else {
                 openScanner(limit).collect { mutableState.value = it.toState() }
             }
@@ -105,12 +101,6 @@ internal class CaptureViewModel
             }
         }
 
-        /** Answer of the camera: true once the photo is written. */
-        fun onPhotoResult(isTaken: Boolean) {
-            val photo = session.photo
-            onScanResult(if (isTaken && photo != null) ScanResult.Scanned(listOf(ImageUri(photo))) else ScanResult.Cancelled)
-        }
-
         /** The scanner always answers before the screen comes back: without an answer, it is no longer there. */
         fun onScreenResumed() {
             if (state.value == CaptureState.Scanning) onScanResult(ScanResult.Failed)
@@ -122,6 +112,8 @@ internal class CaptureViewModel
             viewModelScope.launch {
                 when (val outcome = session.saveImages(documents)) {
                     is Outcome.Success -> {
+                        val documentId = outcome.value?.documentId
+                        if (session.target == ScanTarget.NEW_DOCUMENT && documentId != null) options.file(documentId)
                         session.firstPartId = outcome.value?.let { session.firstNewPart(it, documents) }
                         session.images = emptyList()
                         session.saved = outcome.value

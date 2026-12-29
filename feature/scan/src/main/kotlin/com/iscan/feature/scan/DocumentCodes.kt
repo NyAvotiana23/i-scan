@@ -93,8 +93,14 @@ internal class CodesViewModel
             documentId
                 .filterNotNull()
                 .flatMapLatest { contents.observe(it) }
-                .map { content -> content?.parts.orEmpty().flatMap { it.images }.flatMap { it.codes }.distinct() }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), emptyList())
+                .map { content ->
+                    content
+                        ?.parts
+                        .orEmpty()
+                        .flatMap { it.images }
+                        .flatMap { it.codes }
+                        .distinct()
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_DELAY_MS), emptyList())
 
         fun show(id: Long) {
             documentId.value = id

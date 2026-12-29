@@ -8,6 +8,7 @@ import com.iscan.core.model.SearchScope
 import com.iscan.core.model.Tag
 import com.iscan.core.ui.testing.FakeCategoryRepository
 import com.iscan.core.ui.testing.FakeDocumentRepository
+import com.iscan.core.ui.testing.FakeFolderRepository
 import com.iscan.core.ui.testing.FakeScanRecovery
 import com.iscan.core.ui.testing.FakeSearchRepository
 import com.iscan.core.ui.testing.FakeTagRepository
@@ -37,6 +38,7 @@ class LibraryViewModelTest {
             categories = listOf(card, flyer, empty),
         )
     private val recovery = FakeScanRecovery()
+    private val scans by lazy { InterruptedViewModel(recovery) }
     private val twoPending =
         listOf(
             PendingScan(BatchId("a"), DocumentError.NotFound),
@@ -51,12 +53,13 @@ class LibraryViewModelTest {
         )
     private val viewModel by lazy {
         LibraryViewModel(
-            SavedStateHandle(),
+            // The documents in no folder: the list of folders shows none.
+            SavedStateHandle(mapOf("folder" to UNFILED)),
             documents,
             FakeCategoryRepository(card, flyer, empty),
-            recovery,
             FakeSearchRepository(documents),
             tags,
+            FakeFolderRepository(),
         )
     }
 
@@ -149,9 +152,9 @@ class LibraryViewModelTest {
         runTest {
             recovery.pending.value = twoPending
 
-            viewModel.retryInterrupted(BatchId("b"))
+            scans.retry(BatchId("b"))
 
-            val interrupted = viewModel.interrupted.first { it.recoveredCount == 1 }
+            val interrupted = scans.interrupted.first { it.recoveredCount == 1 }
             assertEquals(twoPending.take(1), interrupted.pending)
         }
 
@@ -160,10 +163,10 @@ class LibraryViewModelTest {
         runTest {
             recovery.pending.value = twoPending
 
-            viewModel.discardInterrupted(BatchId("a"))
+            scans.discard(BatchId("a"))
 
             assertEquals(listOf(BatchId("a")), recovery.discarded)
-            assertEquals(twoPending.drop(1), viewModel.interrupted.first { it.pending.size == 1 }.pending)
+            assertEquals(twoPending.drop(1), scans.interrupted.first { it.pending.size == 1 }.pending)
         }
 
     @Test

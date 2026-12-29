@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -135,7 +134,7 @@ private fun TagNames(names: List<String>) {
                 text = name,
                 modifier =
                     Modifier
-                        .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 style = MaterialTheme.typography.labelLarge,

@@ -65,7 +65,13 @@ internal fun SelectionBar(
     BottomActions {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.document_clear_selection), actions.onClear)
-            actions.onDelete?.let { ActionIcon(UiR.drawable.ui_delete, stringResource(R.string.document_delete_lines), it) }
+            actions.onDelete?.let {
+                ActionIcon(
+                    UiR.drawable.ui_delete,
+                    stringResource(R.string.document_delete_lines),
+                    it,
+                )
+            }
             OutlinedButton(
                 onClick = actions.onEdit,
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -76,25 +82,7 @@ internal fun SelectionBar(
             }
         }
     }
-    if (isChoosing) {
-        FieldPicker(
-            text = lines.selectedText,
-            sheet = sheet,
-            onUse = {
-                isChoosing = false
-                actions.onUse(it)
-            },
-            onNewField = {
-                isChoosing = false
-                actions.onNewField(lines.selectedText)
-            },
-            onQuick = {
-                isChoosing = false
-                actions.onQuick(it)
-            },
-            onDismiss = { isChoosing = false },
-        )
-    }
+    if (isChoosing) FieldPicker(lines.selectedText, sheet, actions, onClose = { isChoosing = false })
 }
 
 /** The company comes first: it is what needs a correction most often. */
@@ -103,13 +91,15 @@ internal fun SelectionBar(
 private fun FieldPicker(
     text: String,
     sheet: FieldSheet?,
-    onUse: (FieldRef) -> Unit,
-    onNewField: () -> Unit,
-    onQuick: (QuickField) -> Unit,
-    onDismiss: () -> Unit,
+    actions: SelectionActions,
+    onClose: () -> Unit,
 ) {
+    val choose = { action: () -> Unit ->
+        onClose()
+        action()
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = { SheetHandle() },
     ) {
@@ -127,20 +117,22 @@ private fun FieldPicker(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            // The logo beside the text is not read: the user says which one it was.
-            FlowRow(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QuickField.entries.forEach { quick ->
-                    AssistChip(onClick = { onQuick(quick) }, label = { Text(stringResource(quick.label)) })
-                }
-            }
+            QuickChoices { quick -> choose { actions.onQuick(quick) } }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             val fields = listOf(FieldRef.Company) + sheet?.run { fields + freeFields }.orEmpty().map { it.field }
-            fields.forEach { field -> FieldChoice(fieldTitle(field, sheet)) { onUse(field) } }
+            fields.forEach { field -> FieldChoice(fieldTitle(field, sheet)) { choose { actions.onUse(field) } } }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            FieldChoice(stringResource(R.string.document_add_free_field), onNewField)
+            FieldChoice(stringResource(R.string.document_add_free_field)) { choose { actions.onNewField(text) } }
+        }
+    }
+}
+
+/** The logo beside the text is not read: the user says which one it was. */
+@Composable
+private fun QuickChoices(onChoose: (QuickField) -> Unit) {
+    FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickField.entries.forEach { quick ->
+            AssistChip(onClick = { onChoose(quick) }, label = { Text(stringResource(quick.label)) })
         }
     }
 }
