@@ -96,7 +96,7 @@ private fun EditorFields(
     viewModel: EditorViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val isText = editor.target is EditTarget.Text
+    val isText = editor.target is EditTarget.Text || editor.target is EditTarget.NewLines
     // A page of text scrolls inside its own field.
     Column(if (isText) modifier else modifier.verticalScroll(rememberScrollState())) {
         val focus = remember { FocusRequester() }
@@ -137,6 +137,7 @@ private fun valueLabel(
     when (target) {
         is EditTarget.Text -> stringResource(R.string.document_text)
         is EditTarget.Line -> stringResource(R.string.document_line)
+        is EditTarget.NewLines -> stringResource(R.string.document_new_lines)
         EditTarget.Label -> stringResource(R.string.document_label)
         is EditTarget.NewFreeField -> stringResource(R.string.document_free_value)
         else -> target.field?.let { fieldTitle(it, sheet) }.orEmpty()

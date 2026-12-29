@@ -36,6 +36,8 @@ import androidx.room3.migration.Migration
         PresetCategoryEntity::class,
         TagEntity::class,
         DocumentTagEntity::class,
+        FolderEntity::class,
+        DocumentFolderEntity::class,
     ],
     version = IScanDatabase.VERSION,
     autoMigrations = [
@@ -46,6 +48,8 @@ import androidx.room3.migration.Migration
         AutoMigration(from = 3, to = 4),
         // Tags, and the search in one kind of information.
         AutoMigration(from = 4, to = 5, spec = AddTags::class),
+        // Folders, and the folder of each document.
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @Suppress("TooManyFunctions") // One accessor per group of queries: it holds no logic.
@@ -90,8 +94,10 @@ internal abstract class IScanDatabase : RoomDatabase() {
 
     abstract fun tags(): TagDao
 
+    abstract fun folders(): FolderDao
+
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
         const val FILE_NAME = "i-scan.db"
         val MIGRATIONS = emptyList<Migration>()
     }

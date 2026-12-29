@@ -7,6 +7,11 @@
     <string name="scan_import_existing">Importer des scans existants</string>
 
     <string name="scan_title">Scan</string>
+    <string name="scan_open_part">ouvrir en grand</string>
+    <string name="scan_codes">QR codes</string>
+    <string name="scan_mode_scanner">Scanner (cadre auto)</string>
+    <string name="scan_mode_photo">Photo libre</string>
+    <string name="scan_open_code">Ouvrir</string>
     <string name="scan_opening">Ouverture du scanner…</string>
     <string name="scan_downloading_title">Installation du scanner</string>
     <string name="scan_downloading_message">Google Play services installe le scanner. Cela n’arrive qu’une fois. Gardez une connexion internet.</string>

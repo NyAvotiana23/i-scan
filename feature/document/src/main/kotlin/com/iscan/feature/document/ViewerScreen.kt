@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.iscan.core.model.Document
+import com.iscan.core.model.FieldRef
 import com.iscan.core.model.LineRef
 import com.iscan.core.model.ScanImage
 import com.iscan.core.ui.ActionIcon
@@ -240,6 +241,12 @@ private fun selectionActions(
         models.content.clearSelection()
     },
     onClear = models.content::clearSelection,
+    onDelete = { models.content.correct(Correction.DeleteLines) }.takeIf { lines.isEditable },
+    onQuick = { quick ->
+        val value = quick.valueOf(lines.selectedText)
+        models.content.correct(Correction.AddValue(slide.part.id, FieldRef.BuiltIn(quick.type), value))
+        models.content.clearSelection()
+    },
 )
 
 /** « Back », from the system or from the arrow: ends the typing, then the selection, then leaves. */

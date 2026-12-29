@@ -13,6 +13,8 @@ internal enum class DocumentView { PAGES, IMAGES, REORDER }
 /** Where the user is inside the detail. */
 internal class DocumentViewState(
     private val isBook: Boolean,
+    /** Opened on one face or page: the list of pages is not where it started. */
+    private val startsOnPart: Boolean,
     private val startsCorrecting: Boolean,
     private val onLeave: () -> Unit,
     states: SavedStates,
@@ -31,7 +33,7 @@ internal class DocumentViewState(
     var openedPage by states.openedPage
         private set
 
-    private val firstView = if (isBook) DocumentView.PAGES else DocumentView.IMAGES
+    private val firstView = if (isBook && !startsOnPart) DocumentView.PAGES else DocumentView.IMAGES
 
     var view: DocumentView
         // The category can change while the screen is open: only a book has a list of pages.
@@ -67,14 +69,15 @@ internal fun rememberDocumentNavigation(
     isBook: Boolean,
     correction: CorrectionRoute?,
     onLeave: () -> Unit,
+    startPart: Long? = null,
 ): DocumentViewState {
     val startsCorrecting = correction != null
     val states =
         DocumentViewState.SavedStates(
             view = rememberSaveable { mutableStateOf(DocumentView.IMAGES.takeIf { startsCorrecting }) },
-            openedPage = rememberSaveable { mutableStateOf(correction?.partId) },
+            openedPage = rememberSaveable { mutableStateOf(correction?.partId ?: startPart) },
             isCorrecting = rememberSaveable { mutableStateOf(startsCorrecting) },
             dialog = rememberSaveable { mutableStateOf(null) },
         )
-    return DocumentViewState(isBook, startsCorrecting, onLeave, states)
+    return DocumentViewState(isBook, startPart != null, startsCorrecting, onLeave, states)
 }

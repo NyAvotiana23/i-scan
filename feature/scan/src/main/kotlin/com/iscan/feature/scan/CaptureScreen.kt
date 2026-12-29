@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -32,6 +36,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iscan.core.model.ImageUri
+import com.iscan.core.model.ScanResult
 import com.iscan.core.ui.BackTopBar
 
 private const val PERCENT = 100f
@@ -42,6 +48,7 @@ internal fun CaptureScreen(
     onFinish: (documentId: Long) -> Unit,
     onView: (documentId: Long) -> Unit,
     onCorrect: (documentId: Long, partId: Long?) -> Unit,
+    onPart: (documentId: Long, partId: Long) -> Unit,
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -56,7 +63,7 @@ internal fun CaptureScreen(
                 actions =
                     ConfirmationActions(
                         onNext = { viewModel.scanNext(document) },
-                        onView = { onView(document.id) },
+                        onOpen = { part -> if (part == null) onView(document.id) else onPart(document.id, part) },
                         onCorrect = { onCorrect(document.id, current.firstPartId) },
                         onFinish = { onFinish(document.id) },
                         onScanFaces = { viewModel.scanNext(document, isSameDocument = true) },
@@ -95,6 +102,13 @@ private fun ScannerHost(
     val activity: Activity? = LocalActivity.current
     val close by rememberUpdatedState(onClose)
     val launcher = rememberLauncherForActivityResult(viewModel.scanner.contract, viewModel::onScanResult)
+    // Saved: Android can close the application while the camera is open.
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera =
+        rememberLauncherForActivityResult(TakePicture()) { isTaken ->
+            val taken = photo?.takeIf { isTaken }
+            viewModel.onScanResult(taken?.let { ScanResult.Scanned(listOf(ImageUri(it))) } ?: ScanResult.Cancelled)
+        }
     // The lifecycle of the screen would not do: it also resumes at the end of the opening animation.
     val owner = activity as? LifecycleOwner ?: LocalLifecycleOwner.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, owner) { viewModel.onScreenResumed() }
@@ -109,7 +123,13 @@ private fun ScannerHost(
         when (state) {
             is CaptureState.Ready -> {
                 viewModel.onScannerOpened()
-                launcher.launch(state.launch)
+                val launch = state.launch
+                if (launch is PhotoLaunch) {
+                    photo = launch.uri.toString()
+                    camera.launch(launch.uri)
+                } else {
+                    launcher.launch(launch)
+                }
             }
 
             CaptureState.Closed -> {

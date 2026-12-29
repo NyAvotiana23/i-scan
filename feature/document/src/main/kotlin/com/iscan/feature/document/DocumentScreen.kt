@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,13 +27,17 @@ import com.iscan.core.ui.documentLabel
 import com.iscan.core.ui.formatDate
 import com.iscan.core.ui.R as UiR
 
-/** @param correction opened only to correct: leaving the correction leaves the screen. */
+/**
+ * @param correction opened only to correct: leaving the correction leaves the screen.
+ * @param startPart face or page to show first, full screen.
+ */
 @Composable
 internal fun DocumentScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     scans: DocumentScans,
     correction: CorrectionRoute? = null,
+    startPart: Long? = null,
     viewModel: DocumentViewModel = hiltViewModel(),
     models: ContentModels = rememberContentModels(),
 ) {
@@ -59,7 +64,7 @@ internal fun DocumentScreen(
         }
 
         is DocumentState.Content -> {
-            val navigation = rememberDocumentNavigation(current.document.isBook, correction, onBack)
+            val navigation = rememberDocumentNavigation(current.document.isBook, correction, onBack, startPart)
             DocumentViews(current, navigation, viewModel, models, scans)
         }
     }
@@ -77,6 +82,7 @@ private fun DocumentViews(
     val pageListState = rememberLazyGridState()
     val document = state.document
     var isAddingFace by rememberSaveable { mutableStateOf(false) }
+    var croppedPart by rememberSaveable { mutableStateOf<Long?>(null) }
     val menu: @Composable (Long?) -> Unit = { partId ->
         DocumentMenu(document, partId) { action ->
             when (action) {
@@ -84,6 +90,7 @@ private fun DocumentViews(
                 is MenuAction.Ask -> navigation.dialog = action.dialog
                 MenuAction.Reorder -> navigation.view = DocumentView.REORDER
                 MenuAction.ChangeLabel -> models.editor.open(EditTarget.Label)
+                is MenuAction.Crop -> croppedPart = action.partId
             }
         }
     }
@@ -107,8 +114,34 @@ private fun DocumentViews(
     if (isAddingFace) {
         AddFaceSheet({ scans.addParts(document.id) }, viewModel::addFaces, onDismiss = { isAddingFace = false })
     }
+    CropEditor(document, croppedPart, viewModel) { croppedPart = null }
     LabelEditor(models)
     DocumentDialogs(state, navigation.dialog, viewModel, onDismiss = { navigation.dialog = null })
+}
+
+/** Frame over the image of [partId], when the user asked to crop it. */
+@Composable
+private fun CropEditor(
+    document: Document,
+    partId: Long?,
+    viewModel: DocumentViewModel,
+    onClose: () -> Unit,
+) {
+    val image =
+        document.parts
+            .firstOrNull { it.id == partId }
+            ?.images
+            ?.singleOrNull()
+    val cacheDir = LocalContext.current.cacheDir
+    if (partId == null || image == null) return
+    CropDialog(
+        file = image.file,
+        onCrop = { box ->
+            viewModel.crop(partId, image.file, box, cacheDir)
+            onClose()
+        },
+        onDismiss = onClose,
+    )
 }
 
 internal val Document.isBook: Boolean

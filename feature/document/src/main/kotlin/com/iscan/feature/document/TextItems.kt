@@ -55,6 +55,8 @@ internal fun LazyListScope.textItems(
     }
     items(state.lines.lines, key = { "line-${it.block}-${it.line}" }) { line ->
         val isManual = state.lines.refOf(line) in state.lines.manual
+        // Deleted by the user: « Annuler » or « Texte d'origine » bring it back.
+        if (isManual && line.text.isBlank()) return@items
         LineRow(line, state.lines.isSelected(line), isManual) { state.lines.refOf(line)?.let(actions.toggle) }
     }
     if (!image.isWaiting) {
@@ -88,8 +90,11 @@ private fun TextHeader(
                 )
             }
         }
-        if (state.isCorrecting) {
-            PanelButton(R.string.document_correct_text) { actions.edit(state.textTarget) }
+        FlowRow {
+            if (state.isCorrecting) {
+                PanelButton(R.string.document_correct_text) { actions.edit(state.textTarget) }
+            }
+            PanelButton(R.string.document_add_lines) { actions.edit(EditTarget.NewLines(state.textTarget)) }
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +49,9 @@ internal class SelectionActions(
     val onNewField: (text: String) -> Unit,
     val onEdit: () -> Unit,
     val onClear: () -> Unit,
+    /** Null when the lines can no longer be told apart. */
+    val onDelete: (() -> Unit)?,
+    val onQuick: (QuickField) -> Unit,
 )
 
 /** Replaces the actions of the screen while lines are chosen. As high as them, so that the image does not move. */
@@ -60,6 +65,13 @@ internal fun SelectionBar(
     BottomActions {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.document_clear_selection), actions.onClear)
+            actions.onDelete?.let {
+                ActionIcon(
+                    UiR.drawable.ui_delete,
+                    stringResource(R.string.document_delete_lines),
+                    it,
+                )
+            }
             OutlinedButton(
                 onClick = actions.onEdit,
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -70,21 +82,7 @@ internal fun SelectionBar(
             }
         }
     }
-    if (isChoosing) {
-        FieldPicker(
-            text = lines.selectedText,
-            sheet = sheet,
-            onUse = {
-                isChoosing = false
-                actions.onUse(it)
-            },
-            onNewField = {
-                isChoosing = false
-                actions.onNewField(lines.selectedText)
-            },
-            onDismiss = { isChoosing = false },
-        )
-    }
+    if (isChoosing) FieldPicker(lines.selectedText, sheet, actions, onClose = { isChoosing = false })
 }
 
 /** The company comes first: it is what needs a correction most often. */
@@ -93,12 +91,15 @@ internal fun SelectionBar(
 private fun FieldPicker(
     text: String,
     sheet: FieldSheet?,
-    onUse: (FieldRef) -> Unit,
-    onNewField: () -> Unit,
-    onDismiss: () -> Unit,
+    actions: SelectionActions,
+    onClose: () -> Unit,
 ) {
+    val choose = { action: () -> Unit ->
+        onClose()
+        action()
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = { SheetHandle() },
     ) {
@@ -116,10 +117,22 @@ private fun FieldPicker(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            val fields = listOf(FieldRef.Company) + sheet?.run { fields + freeFields }.orEmpty().map { it.field }
-            fields.forEach { field -> FieldChoice(fieldTitle(field, sheet)) { onUse(field) } }
+            QuickChoices { quick -> choose { actions.onQuick(quick) } }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            FieldChoice(stringResource(R.string.document_add_free_field), onNewField)
+            val fields = listOf(FieldRef.Company) + sheet?.run { fields + freeFields }.orEmpty().map { it.field }
+            fields.forEach { field -> FieldChoice(fieldTitle(field, sheet)) { choose { actions.onUse(field) } } }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            FieldChoice(stringResource(R.string.document_add_free_field)) { choose { actions.onNewField(text) } }
+        }
+    }
+}
+
+/** The logo beside the text is not read: the user says which one it was. */
+@Composable
+private fun QuickChoices(onChoose: (QuickField) -> Unit) {
+    FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        QuickField.entries.forEach { quick ->
+            AssistChip(onClick = { onChoose(quick) }, label = { Text(stringResource(quick.label)) })
         }
     }
 }

@@ -28,9 +28,12 @@ import com.iscan.feature.library.LibraryRoute
 import com.iscan.feature.library.libraryScreen
 import com.iscan.feature.scan.CaptureRoute
 import com.iscan.feature.scan.CategoryPanelRoute
+import com.iscan.feature.scan.OverviewLinks
+import com.iscan.feature.scan.OverviewRoute
 import com.iscan.feature.scan.ScanTarget
 import com.iscan.feature.scan.captureScreen
 import com.iscan.feature.scan.categoryPanelScreen
+import com.iscan.feature.scan.overviewScreen
 import com.iscan.feature.settings.CustomFieldRoute
 import com.iscan.feature.settings.LicenseFiles
 import com.iscan.feature.settings.RestoreResult
@@ -47,7 +50,7 @@ fun IScanNavHost() {
     NavHost(navController = navController, startDestination = LibraryRoute) {
         libraryScreen(
             onScan = { open(CategoryPanelRoute) },
-            onDocument = { open(DocumentRoute(it)) },
+            onDocument = { open(OverviewRoute(it)) },
             links =
                 LibraryLinks(
                     onImport = { open(ImportRoute) },
@@ -123,6 +126,17 @@ private fun NavGraphBuilder.scanScreens(
         onView = { documentId -> navController.onTap { viewDocument(documentId) } },
         // The confirmation stays behind: the next scan is one step away.
         onCorrect = { document, part -> navController.onTap { navigate(CorrectionRoute(document, part)) } },
+        onPart = { document, part -> navController.onTap { navigate(DocumentRoute(document, part)) } },
+    )
+    overviewScreen(
+        OverviewLinks(
+            onBack = onBack,
+            onNext = { navController.scan(ScanTarget.NEW_DOCUMENT, it) },
+            onScanFaces = { navController.scan(ScanTarget.MORE_PARTS, it) },
+            onView = { navController.onTap { navigate(DocumentRoute(it)) } },
+            onCorrect = { document, part -> navController.onTap { navigate(CorrectionRoute(document, part)) } },
+            onPart = { document, part -> navController.onTap { navigate(DocumentRoute(document, part)) } },
+        ),
     )
 }
 
@@ -144,9 +158,11 @@ private fun NavController.closeDocument() {
 private fun NavController.viewDocument(documentId: Long) =
     navigate(DocumentRoute(documentId)) { popUpTo<LibraryRoute>() }
 
-/** Goes back to the document when the scan was started from its screen, and to the library otherwise. */
+/** Goes back to the document when the scan was started from one of its screens, and to the library otherwise. */
 private fun NavController.finishScan(documentId: Long) {
-    if (!popBackStack(DocumentRoute(documentId), inclusive = false)) {
+    if (!popBackStack(DocumentRoute(documentId), inclusive = false) &&
+        !popBackStack(OverviewRoute(documentId), inclusive = false)
+    ) {
         popBackStack<LibraryRoute>(inclusive = false)
     }
 }

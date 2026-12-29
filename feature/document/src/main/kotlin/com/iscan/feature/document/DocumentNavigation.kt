@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DocumentRoute(
     val documentId: Long,
+    /** Opens this face or page full screen; going back then leaves the screen. */
+    val partId: Long? = null,
 )
 
 /** Opens the correction directly; leaving it goes back to the previous screen. */
@@ -32,7 +34,9 @@ fun NavGraphBuilder.documentScreen(
     onDeleted: () -> Unit,
     scans: DocumentScans,
 ) {
-    composable<DocumentRoute> { DocumentScreen(onBack, onDeleted, scans) }
+    composable<DocumentRoute> { entry ->
+        DocumentScreen(onBack, onDeleted, scans, startPart = entry.toRoute<DocumentRoute>().partId)
+    }
     composable<CorrectionRoute> { entry ->
         DocumentScreen(onBack, onDeleted, scans, correction = entry.toRoute<CorrectionRoute>())
     }

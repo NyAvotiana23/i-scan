@@ -23,6 +23,11 @@ internal sealed interface EditTarget {
         val index: Int,
     ) : EditTarget
 
+    /** Lines typed by the user, added at the end of [text]. */
+    data class NewLines(
+        val text: Text,
+    ) : EditTarget
+
     /** Only for a document in pages. */
     data object Label : EditTarget
 
@@ -60,7 +65,13 @@ internal data class EditInput(
 
 /** Text of an image that is typed, as a whole or in part. */
 internal val EditTarget.text: EditTarget.Text?
-    get() = this as? EditTarget.Text ?: (this as? EditTarget.Line)?.text
+    get() =
+        when (this) {
+            is EditTarget.Text -> this
+            is EditTarget.Line -> text
+            is EditTarget.NewLines -> text
+            else -> null
+        }
 
 internal val EditTarget.hasName: Boolean
     get() = this is EditTarget.NewFreeField || (this is EditTarget.Value && field is FieldRef.Free)
@@ -71,6 +82,7 @@ internal val EditTarget.draftKey: String
         when (this) {
             is EditTarget.Text -> "text:$partId:$position"
             is EditTarget.Line -> "line:${text.partId}:${text.position}:$index"
+            is EditTarget.NewLines -> "newlines:${text.partId}:${text.position}"
             EditTarget.Label -> "label"
             is EditTarget.NewValue -> "add:$partId:${field.draftKey}"
             is EditTarget.NewFreeField -> "free:$partId"
@@ -98,6 +110,7 @@ internal fun DocumentContent.inputOf(target: EditTarget): EditInput? =
     when (target) {
         is EditTarget.Text -> imageOf(target)?.let { EditInput(it.text) }
         is EditTarget.Line -> imageOf(target.text)?.lineTexts?.getOrNull(target.index)?.let { EditInput(it) }
+        is EditTarget.NewLines -> imageOf(target.text)?.let { EditInput("") }
         EditTarget.Label -> EditInput(label.orEmpty())
         is EditTarget.NewValue -> EditInput("")
         is EditTarget.NewFreeField -> EditInput("", name = "")
@@ -124,6 +137,7 @@ internal fun DocumentContent.editTargets(): Sequence<EditTarget> =
             part.images.forEachIndexed { position, image ->
                 val text = EditTarget.Text(part.partId, position)
                 yield(text)
+                yield(EditTarget.NewLines(text))
                 image.lineTexts
                     .orEmpty()
                     .indices
@@ -169,6 +183,10 @@ internal fun DocumentContent.partIdOf(target: EditTarget): Long? =
         }
 
         is EditTarget.Line -> {
+            target.text.partId
+        }
+
+        is EditTarget.NewLines -> {
             target.text.partId
         }
 

@@ -47,4 +47,28 @@
     <string name="library_pending_of">Scan en attente %1$d/%2$d.</string>
     <string name="library_pending_document_missing">Le document ou la page à compléter a été supprimé.</string>
     <string name="library_pending_category_missing">Sa catégorie a été supprimée.</string>
+    <string name="library_folders_title">Dossiers</string>
+    <string name="library_unfiled">Non classés</string>
+    <string name="library_new_folder">Nouveau dossier</string>
+    <string name="library_new_subfolder">Nouveau sous-dossier</string>
+    <string name="library_folder_name">Nom du dossier</string>
+    <string name="library_rename_folder">Renommer le dossier</string>
+    <string name="library_delete_folder">Supprimer le dossier</string>
+    <string name="library_delete_folder_title">Supprimer « %1$s » ?</string>
+    <string name="library_delete_folder_message">Ses sous-dossiers sont supprimés aussi. Les scans restent, dans « Non classés ».</string>
+    <string name="library_file">Ranger dans un dossier</string>
+    <string name="library_file_title">Ranger dans…</string>
+    <plurals name="library_folder_count">
+        <item quantity="one">%1$d scan</item>
+        <item quantity="other">%1$d scans</item>
+    </plurals>
+    <string name="library_no_folder_title">Aucun dossier</string>
+    <string name="library_no_folder_message">Créez un dossier, ouvrez-le, puis scannez : les scans y seront rangés.</string>
+    <string name="library_empty_folder_title">Dossier vide</string>
+    <string name="library_empty_folder_message">Les scans faits depuis ce dossier y sont rangés.</string>
+    <string name="library_filing_title">Ranger vos scans dans un dossier ?</string>
+    <string name="library_filing_message">Les scans sont maintenant rangés dans des dossiers. Vos scans actuels peuvent aller dans un dossier, ou rester dans « Non classés ». Vous pourrez les déplacer plus tard.</string>
+    <string name="library_filing_default">Mes anciens scans</string>
+    <string name="library_filing_yes">Ranger</string>
+    <string name="library_filing_no">Laisser non classés</string>
 </resources>

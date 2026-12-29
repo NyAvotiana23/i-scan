@@ -4,6 +4,26 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.3.0]
+
+Tes scans se rangent dans des dossiers, et chaque flyer s'ouvre sur l'écran qui suit un scan.
+
+### Ajouté
+
+- Dossiers et sous-dossiers. L'application s'ouvre sur la liste des dossiers ; un scan fait depuis un dossier y est rangé. Sélectionne des scans puis **Ranger dans un dossier** pour les déplacer. Les scans hors dossier sont dans **Non classés**.
+- Mode **Photo libre**, à côté de **Scanner (cadre auto)** quand tu choisis la catégorie : l'appareil photo du téléphone, sans cadre. Tu recadres ensuite.
+- **Recadrer**, dans le menu ⋮ d'une face ou d'une page, à tout moment. Le texte est relu après.
+- **Ajouter du texte** sous le texte d'une image, et la corbeille pour supprimer les lignes choisies.
+- Dans **Utiliser comme…** : Instagram, Facebook, TikTok, LinkedIn, WhatsApp, Site web, E-mail. Le texte écrit à côté d'un logo devient la bonne adresse, par exemple `@monsalon` donne `instagram.com/monsalon`.
+- Les QR codes lus s'affichent sur l'écran qui suit un scan, avec **Ouvrir** pour un lien.
+
+### Modifié
+
+- Toucher un flyer dans la liste ouvre l'écran qui suit un scan, avec **Terminer**. Toucher une image l'ouvre en grand ; le retour y ramène.
+- Les libellés s'affichent en pastilles dans la liste.
+
+À la première ouverture, i-Scan propose de ranger tes scans actuels dans un dossier, ou de les laisser dans **Non classés**.
+
 ## [1.2.0]
 
 Les libellés suivent tes documents dans les exports.
