@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +51,7 @@ internal class SelectionActions(
     val onClear: () -> Unit,
     /** Null when the lines can no longer be told apart. */
     val onDelete: (() -> Unit)?,
+    val onQuick: (QuickField) -> Unit,
 )
 
 /** Replaces the actions of the screen while lines are chosen. As high as them, so that the image does not move. */
@@ -85,6 +88,10 @@ internal fun SelectionBar(
                 isChoosing = false
                 actions.onNewField(lines.selectedText)
             },
+            onQuick = {
+                isChoosing = false
+                actions.onQuick(it)
+            },
             onDismiss = { isChoosing = false },
         )
     }
@@ -98,6 +105,7 @@ private fun FieldPicker(
     sheet: FieldSheet?,
     onUse: (FieldRef) -> Unit,
     onNewField: () -> Unit,
+    onQuick: (QuickField) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -119,6 +127,16 @@ private fun FieldPicker(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // The logo beside the text is not read: the user says which one it was.
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickField.entries.forEach { quick ->
+                    AssistChip(onClick = { onQuick(quick) }, label = { Text(stringResource(quick.label)) })
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             val fields = listOf(FieldRef.Company) + sheet?.run { fields + freeFields }.orEmpty().map { it.field }
             fields.forEach { field -> FieldChoice(fieldTitle(field, sheet)) { onUse(field) } }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

@@ -241,6 +241,7 @@ private fun selectionActions(
     },
     onClear = models.content::clearSelection,
     onDelete = models.content::deleteSelection.takeIf { lines.isEditable },
+    onQuick = { models.content.useSelectionAs(it, slide.part.id) },
 )
 
 /** « Back », from the system or from the arrow: ends the typing, then the selection, then leaves. */

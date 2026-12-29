@@ -144,6 +144,19 @@ internal class ContentViewModel
             }
         }
 
+        /** « Utiliser comme Instagram… »: the chosen text becomes the address of that network or contact. */
+        fun useSelectionAs(
+            quick: QuickField,
+            partId: Long,
+        ) {
+            val text = state.value.lines.selectedText
+            viewModelScope.launch {
+                val outcome = values.addValue(documentId, partId, FieldRef.BuiltIn(quick.type), quick.valueOf(text))
+                if (outcome is Outcome.Success) clearSelection()
+                messageChannel.send(outcome.toMessage())
+            }
+        }
+
         /** Empties the chosen lines: the others keep their place on the image. */
         fun deleteSelection() {
             val shown = state.value

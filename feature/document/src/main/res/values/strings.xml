@@ -71,6 +71,13 @@
     <string name="document_line">Texte de la ligne</string>
     <string name="document_new_lines">Texte à ajouter, une ligne par ligne</string>
     <string name="document_add_lines">Ajouter du texte</string>
+    <string name="document_quick_instagram">Instagram</string>
+    <string name="document_quick_facebook">Facebook</string>
+    <string name="document_quick_tiktok">TikTok</string>
+    <string name="document_quick_linkedin">LinkedIn</string>
+    <string name="document_quick_whatsapp">WhatsApp</string>
+    <string name="document_quick_website">Site web</string>
+    <string name="document_quick_email">E-mail</string>
     <string name="document_delete_lines">Supprimer les lignes choisies</string>
     <string name="document_text_corrected">Texte corrigé</string>
     <string name="document_text_original">Texte d’origine</string>
