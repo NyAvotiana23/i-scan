@@ -53,6 +53,17 @@ fun NavGraphBuilder.captureScreen(
     onFinish: (documentId: Long) -> Unit,
     onView: (documentId: Long) -> Unit,
     onCorrect: (documentId: Long, partId: Long?) -> Unit,
+    onPart: (documentId: Long, partId: Long) -> Unit,
 ) {
-    composable<CaptureRoute> { CaptureScreen(onClose, onFinish, onView, onCorrect) }
+    composable<CaptureRoute> { CaptureScreen(onClose, onFinish, onView, onCorrect, onPart) }
+}
+
+/** A document opened from the library, shown like after its scan. */
+@Serializable
+data class OverviewRoute(
+    val documentId: Long,
+)
+
+fun NavGraphBuilder.overviewScreen(links: OverviewLinks) {
+    composable<OverviewRoute> { OverviewScreen(links) }
 }

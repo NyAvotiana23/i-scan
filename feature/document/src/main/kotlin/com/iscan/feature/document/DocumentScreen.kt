@@ -26,13 +26,17 @@ import com.iscan.core.ui.documentLabel
 import com.iscan.core.ui.formatDate
 import com.iscan.core.ui.R as UiR
 
-/** @param correction opened only to correct: leaving the correction leaves the screen. */
+/**
+ * @param correction opened only to correct: leaving the correction leaves the screen.
+ * @param startPart face or page to show first, full screen.
+ */
 @Composable
 internal fun DocumentScreen(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     scans: DocumentScans,
     correction: CorrectionRoute? = null,
+    startPart: Long? = null,
     viewModel: DocumentViewModel = hiltViewModel(),
     models: ContentModels = rememberContentModels(),
 ) {
@@ -59,7 +63,7 @@ internal fun DocumentScreen(
         }
 
         is DocumentState.Content -> {
-            val navigation = rememberDocumentNavigation(current.document.isBook, correction, onBack)
+            val navigation = rememberDocumentNavigation(current.document.isBook, correction, onBack, startPart)
             DocumentViews(current, navigation, viewModel, models, scans)
         }
     }

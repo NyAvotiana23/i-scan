@@ -42,6 +42,7 @@ internal fun CaptureScreen(
     onFinish: (documentId: Long) -> Unit,
     onView: (documentId: Long) -> Unit,
     onCorrect: (documentId: Long, partId: Long?) -> Unit,
+    onPart: (documentId: Long, partId: Long) -> Unit,
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -61,6 +62,7 @@ internal fun CaptureScreen(
                         onFinish = { onFinish(document.id) },
                         onScanFaces = { viewModel.scanNext(document, isSameDocument = true) },
                         onImportFaces = { viewModel.importFaces(document, it) },
+                        onPart = { onPart(document.id, it) },
                     ),
             )
         }

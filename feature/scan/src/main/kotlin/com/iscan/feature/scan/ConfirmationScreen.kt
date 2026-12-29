@@ -1,6 +1,7 @@
 package com.iscan.feature.scan
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -60,14 +62,21 @@ internal class ConfirmationActions(
     val onFinish: () -> Unit,
     val onScanFaces: () -> Unit,
     val onImportFaces: (List<ImageUri>) -> Unit,
+    /** Opens one face or page full screen. */
+    val onPart: (partId: Long) -> Unit,
 )
 
-/** Shown after each saved scan: one tap opens the scanner for the next one. */
+/**
+ * Shown after each saved scan, and for a document opened from the library: one tap opens the scanner for the next one.
+ *
+ * @param title replaces « saved » when the document was not just scanned.
+ */
 @Composable
 internal fun ConfirmationScreen(
     document: Document,
     missingImages: List<Int>,
     actions: ConfirmationActions,
+    title: String? = null,
 ) {
     val isBook = document.category.settings.organization == Organization.PAGES
     var isAddingFace by rememberSaveable { mutableStateOf(false) }
@@ -94,13 +103,13 @@ internal fun ConfirmationScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook) }
+            item(span = { GridItemSpan(maxLineSpan) }) { ConfirmationHeader(document, isBook, title) }
             item(span = { GridItemSpan(maxLineSpan) }) { ReadLabel(document, actions.onCorrect) }
             if (missingImages.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { TagSuggestions(document.id, Modifier.padding(bottom = 8.dp)) }
-            items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) }
+            items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) { actions.onPart(part.id) } }
             // A book has its own button at the bottom.
             if (!isBook) item(key = "add") { AddFaceTile { isAddingFace = true } }
         }
@@ -129,6 +138,7 @@ private fun AddFaceTile(onClick: () -> Unit) {
 private fun ConfirmationHeader(
     document: Document,
     isBook: Boolean,
+    title: String?,
 ) {
     val count = document.parts.size
     val plural = if (isBook) R.plurals.scan_saved_pages else R.plurals.scan_saved_faces
@@ -143,7 +153,7 @@ private fun ConfirmationHeader(
                 },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(stringResource(R.string.scan_saved_title), style = MaterialTheme.typography.headlineSmall)
+        Text(title ?: stringResource(R.string.scan_saved_title), style = MaterialTheme.typography.headlineSmall)
         Text(
             text = "${document.code} · ${pluralStringResource(plural, count, count)}",
             style = MaterialTheme.typography.bodyLarge,
@@ -190,9 +200,18 @@ private fun MissingImages(positions: List<Int>) {
 private fun PartPreview(
     part: Part,
     isBook: Boolean,
+    onOpen: () -> Unit,
 ) {
     val fallback = stringResource(if (isBook) R.string.scan_page else R.string.scan_face, part.position)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier =
+            Modifier.clickable(
+                onClickLabel = stringResource(R.string.scan_open_part),
+                role = Role.Button,
+                onClick = onOpen,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Thumbnail(
             file = part.images.firstOrNull()?.thumbnail,
             modifier = Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_RATIO),
