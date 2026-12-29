@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +82,8 @@ private fun DocumentViews(
     val pageListState = rememberLazyGridState()
     val document = state.document
     var isAddingFace by rememberSaveable { mutableStateOf(false) }
+    var croppedPart by rememberSaveable { mutableStateOf<Long?>(null) }
+    val cacheDir = LocalContext.current.cacheDir
     val menu: @Composable (Long?) -> Unit = { partId ->
         DocumentMenu(document, partId) { action ->
             when (action) {
@@ -88,6 +91,7 @@ private fun DocumentViews(
                 is MenuAction.Ask -> navigation.dialog = action.dialog
                 MenuAction.Reorder -> navigation.view = DocumentView.REORDER
                 MenuAction.ChangeLabel -> models.editor.open(EditTarget.Label)
+                is MenuAction.Crop -> croppedPart = action.partId
             }
         }
     }
@@ -110,6 +114,17 @@ private fun DocumentViews(
     }
     if (isAddingFace) {
         AddFaceSheet({ scans.addParts(document.id) }, viewModel::addFaces, onDismiss = { isAddingFace = false })
+    }
+    val cropped = document.parts.firstOrNull { it.id == croppedPart }?.images?.singleOrNull()
+    if (cropped != null) {
+        CropDialog(
+            file = cropped.file,
+            onCrop = { box ->
+                viewModel.crop(croppedPart ?: return@CropDialog, cropped.file, box, cacheDir)
+                croppedPart = null
+            },
+            onDismiss = { croppedPart = null },
+        )
     }
     LabelEditor(models)
     DocumentDialogs(state, navigation.dialog, viewModel, onDismiss = { navigation.dialog = null })

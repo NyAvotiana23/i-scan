@@ -71,6 +71,9 @@
     <string name="document_line">Texte de la ligne</string>
     <string name="document_new_lines">Texte à ajouter, une ligne par ligne</string>
     <string name="document_add_lines">Ajouter du texte</string>
+    <string name="document_crop">Recadrer</string>
+    <string name="document_crop_help">Faites glisser un coin pour recadrer, ou l’intérieur du cadre pour le déplacer. Le texte sera relu.</string>
+    <string name="document_crop_done">Recadrer</string>
     <string name="document_quick_instagram">Instagram</string>
     <string name="document_quick_facebook">Facebook</string>
     <string name="document_quick_tiktok">TikTok</string>

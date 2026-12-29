@@ -12,5 +12,9 @@ internal sealed interface MenuAction {
 
     data object Reorder : MenuAction
 
+    class Crop(
+        val partId: Long,
+    ) : MenuAction
+
     data object ChangeLabel : MenuAction
 }
