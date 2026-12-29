@@ -109,6 +109,7 @@ internal fun ConfirmationScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) { MissingImages(missingImages) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { TagSuggestions(document.id, Modifier.padding(bottom = 8.dp)) }
+            item(span = { GridItemSpan(maxLineSpan) }) { DocumentCodes(document.id, Modifier.padding(bottom = 8.dp)) }
             items(document.parts, key = { it.id }) { part -> PartPreview(part, isBook) { actions.onPart(part.id) } }
             // A book has its own button at the bottom.
             if (!isBook) item(key = "add") { AddFaceTile { isAddingFace = true } }
