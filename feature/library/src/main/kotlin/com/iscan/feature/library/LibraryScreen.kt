@@ -224,8 +224,16 @@ private fun EmptyLibrary(
 ) {
     val empty = emptyTextOf(state)
     // Without the words typed: TalkBack would repeat it at each letter.
-    MessageState(empty.icon, stringResource(empty.title), stringResource(empty.message), modifier)
+    MessageState(empty.icon, stringResource(empty.title), stringResource(empty.message), modifier, photos[empty.title])
 }
+
+/** Photos of the empty states that invite to start, by title. The others, such as a search, keep their icon. */
+private val photos =
+    mapOf(
+        R.string.library_empty_title to R.drawable.library_photo_empty,
+        R.string.library_no_folder_title to R.drawable.library_photo_no_folder,
+        R.string.library_empty_folder_title to R.drawable.library_photo_empty_folder,
+    )
 
 private class EmptyText(
     @param:DrawableRes val icon: Int,

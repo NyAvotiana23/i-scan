@@ -4,6 +4,14 @@ Toutes les évolutions notables de i-Scan. Le format suit [Keep a Changelog](htt
 
 La section d'une version devient telle quelle le texte de sa GitHub Release.
 
+## [1.4.0]
+
+Les écrans vides s'illustrent de photos.
+
+### Ajouté
+
+- Des photos sur les écrans vides : bibliothèque sans document, aucun dossier, dossier vide, aucun libellé. Photos [Unsplash](https://unsplash.com/license) en WebP, 54 Ko en tout.
+
 ## [1.3.0]
 
 Tes scans se rangent dans des dossiers, et chaque flyer s'ouvre sur l'écran qui suit un scan.

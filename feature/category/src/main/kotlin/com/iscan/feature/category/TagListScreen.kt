@@ -71,6 +71,7 @@ internal fun TagListScreen(
                     title = stringResource(R.string.tag_empty_title),
                     message = stringResource(R.string.tag_empty_message),
                     modifier = Modifier.padding(padding),
+                    photo = R.drawable.tag_photo_empty,
                 )
             }
 
