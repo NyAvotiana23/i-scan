@@ -240,6 +240,7 @@ private fun selectionActions(
         models.content.clearSelection()
     },
     onClear = models.content::clearSelection,
+    onDelete = models.content::deleteSelection.takeIf { lines.isEditable },
 )
 
 /** « Back », from the system or from the arrow: ends the typing, then the selection, then leaves. */

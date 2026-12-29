@@ -69,6 +69,9 @@
 
     <string name="document_text">Texte</string>
     <string name="document_line">Texte de la ligne</string>
+    <string name="document_new_lines">Texte à ajouter, une ligne par ligne</string>
+    <string name="document_add_lines">Ajouter du texte</string>
+    <string name="document_delete_lines">Supprimer les lignes choisies</string>
     <string name="document_text_corrected">Texte corrigé</string>
     <string name="document_text_original">Texte d’origine</string>
     <string name="document_text_empty">Texte vide</string>

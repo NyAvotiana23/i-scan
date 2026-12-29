@@ -47,6 +47,8 @@ internal class SelectionActions(
     val onNewField: (text: String) -> Unit,
     val onEdit: () -> Unit,
     val onClear: () -> Unit,
+    /** Null when the lines can no longer be told apart. */
+    val onDelete: (() -> Unit)?,
 )
 
 /** Replaces the actions of the screen while lines are chosen. As high as them, so that the image does not move. */
@@ -60,6 +62,7 @@ internal fun SelectionBar(
     BottomActions {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ActionIcon(UiR.drawable.ui_close, stringResource(R.string.document_clear_selection), actions.onClear)
+            actions.onDelete?.let { ActionIcon(UiR.drawable.ui_delete, stringResource(R.string.document_delete_lines), it) }
             OutlinedButton(
                 onClick = actions.onEdit,
                 modifier = Modifier.heightIn(min = 48.dp),

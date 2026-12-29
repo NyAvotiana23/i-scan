@@ -144,6 +144,23 @@ internal class ContentViewModel
             }
         }
 
+        /** Empties the chosen lines: the others keep their place on the image. */
+        fun deleteSelection() {
+            val shown = state.value
+            val image = shown.content?.images?.firstOrNull { it.imageId == shown.lines.imageId } ?: return
+            val texts = image.lineTexts?.takeIf { shown.lines.isEditable } ?: return
+            val lines = shown.lines.lines
+            val text =
+                texts
+                    .mapIndexed { index, line -> if (shown.lines.isSelected(lines[index])) "" else line }
+                    .joinToString("\n")
+            viewModelScope.launch {
+                val outcome = contents.correctText(image.imageId, text)
+                if (outcome is Outcome.Success) clearSelection()
+                messageChannel.send(outcome.toMessage())
+            }
+        }
+
         fun correct(correction: Correction) {
             viewModelScope.launch { messageChannel.send(perform(correction)) }
         }

@@ -158,6 +158,10 @@ internal class EditorViewModel
                     storeText(target.text) { it.withLine(target.index, value) }
                 }
 
+                is EditTarget.NewLines -> {
+                    storeText(target.text) { it.withAddedLines(value) }
+                }
+
                 EditTarget.Label -> {
                     contents.setLabel(documentId, value.ifBlank { null })
                 }
@@ -226,6 +230,14 @@ private fun ImageContent.withLine(
     // A line break would shift every line below it.
     lines[index] = line.replace('\n', ' ')
     return lines.joinToString("\n")
+}
+
+/** Blank lines typed by mistake are not added. */
+private fun ImageContent.withAddedLines(added: String): String? {
+    val lines = added.lines().filter { it.isNotBlank() }.ifEmpty { return null }
+    // An image without text has one empty line: it is not kept above the new ones.
+    val current = if (text.isBlank()) emptyList() else text.split('\n')
+    return (current + lines).joinToString("\n")
 }
 
 /** Field whose format can be checked. */
